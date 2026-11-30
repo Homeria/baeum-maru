@@ -1,17 +1,14 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { Gender } from "../../../api/generated/Gender";
 import type { MemberResponse } from "../../../api/generated/MemberResponse";
 import { NO_FORM_ERRORS } from "../../../components/form/formErrors";
 import { Drawer } from "../../../components/overlay/Drawer";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import { DateField } from "../../../components/ui/DateField";
-import { Radio } from "../../../components/ui/Radio";
-import { TextField } from "../../../components/ui/TextField";
 import { useCan } from "../../gate/auth/useCan";
 import { createMember, deleteMember, updateMember } from "./api";
+import { MemberFields } from "./MemberFields";
 import {
   EMPTY_MEMBER_FORM,
   firstErrorField,
@@ -23,12 +20,6 @@ import {
   type MemberFormValues,
 } from "./memberFormData";
 import styles from "./MemberForm.module.css";
-
-const GENDER_OPTIONS: readonly { value: Gender | ""; label: string }[] = [
-  { value: "", label: "선택 안 함" },
-  { value: "male", label: "남" },
-  { value: "female", label: "여" },
-];
 
 /** {@link MemberForm}의 속성. */
 export interface MemberFormProps {
@@ -166,81 +157,14 @@ export function MemberForm({
       }
     >
       <form id={formId} className={styles.form} onSubmit={submit} noValidate>
-        <TextField
-          ref={(element) => {
-            inputs.current.memberNo = element;
+        <MemberFields
+          values={values}
+          fieldErrors={errors.fields}
+          onChange={change}
+          onInputRef={(field, element) => {
+            inputs.current[field] = element;
           }}
-          label="회원번호"
-          required
-          autoComplete="off"
-          value={values.memberNo}
-          onChange={(event) => change("memberNo", event.target.value)}
-          error={errors.fields.memberNo}
         />
-
-        <TextField
-          ref={(element) => {
-            inputs.current.name = element;
-          }}
-          label="이름"
-          required
-          autoComplete="off"
-          value={values.name}
-          onChange={(event) => change("name", event.target.value)}
-          error={errors.fields.name}
-        />
-
-        <TextField
-          ref={(element) => {
-            inputs.current.phoneNumber = element;
-          }}
-          label="연락처"
-          required
-          inputMode="tel"
-          autoComplete="off"
-          value={values.phoneNumber}
-          onChange={(event) => change("phoneNumber", event.target.value)}
-          error={errors.fields.phoneNumber}
-        />
-
-        <DateField
-          ref={(element) => {
-            inputs.current.birthDate = element;
-          }}
-          label="생년월일"
-          placeholder="예: 1955-03-15"
-          value={values.birthDate}
-          onChange={(value) => change("birthDate", value)}
-          error={errors.fields.birthDate}
-        />
-
-        <fieldset className={styles.fieldset}>
-          <legend className={styles.legend}>성별</legend>
-          <div className={styles.choices}>
-            {GENDER_OPTIONS.map((option, index) => (
-              <Radio
-                key={option.value}
-                ref={
-                  index === 0
-                    ? (element) => {
-                        inputs.current.gender = element;
-                      }
-                    : undefined
-                }
-                name="member-gender"
-                value={option.value}
-                label={option.label}
-                checked={values.gender === option.value}
-                onChange={() => change("gender", option.value)}
-              />
-            ))}
-          </div>
-          {errors.fields.gender && (
-            <p className={styles.fieldError} role="alert">
-              {errors.fields.gender}
-            </p>
-          )}
-        </fieldset>
 
         {errors.form && <NoticeBanner tone="error" message={errors.form} />}
       </form>
