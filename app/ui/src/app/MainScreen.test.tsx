@@ -36,6 +36,9 @@ vi.mock("../features/workspace/members/MembersPage", () => ({
 vi.mock("../features/workspace/courses/CoursesPage", () => ({
   CoursesPage: () => <p>강좌 화면</p>,
 }));
+vi.mock("../features/workspace/intake/IntakePage", () => ({
+  IntakePage: () => <p>신규 접수 화면</p>,
+}));
 vi.mock("../features/workspace/staff/StaffAdminPage", () => ({
   StaffAdminPage: ({ activeTab }: { activeTab?: string }) => (
     <p>직원 관리 화면: {activeTab}</p>
@@ -93,11 +96,14 @@ test("관리자 메뉴·연결 끊김·기기 승인 요청 하단 알림을 표
     "승인을 기다리는 기기가 2대 있습니다",
   );
 
+  await user.click(within(nav).getByRole("button", { name: "신규 접수" }));
+  expect(screen.getByText("신규 접수 화면")).toBeInTheDocument();
+
   await user.click(screen.getByRole("button", { name: "확인하기" }));
   expect(screen.getByText("직원 관리 화면: devices")).toBeInTheDocument();
 });
 
-test("조회 전용 역할에게는 직원 관리 메뉴를 숨기고 머리줄에 조회 전용 꼬리표를 띄운다", () => {
+test("조회 전용 역할에게는 직원 관리와 신규 접수 메뉴를 숨기고 머리줄에 조회 전용 꼬리표를 띄운다", () => {
   vi.mocked(useIsHostPc).mockReturnValue(true);
   vi.mocked(useChangeNotices).mockReturnValue("open");
   vi.mocked(useOpenRequestCount).mockReturnValue(0);
@@ -116,6 +122,9 @@ test("조회 전용 역할에게는 직원 관리 메뉴를 숨기고 머리줄�
   const nav = screen.getByRole("navigation", { name: "업무 메뉴" });
   expect(
     within(nav).queryByRole("button", { name: "직원 관리" }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(nav).queryByRole("button", { name: "신규 접수" }),
   ).not.toBeInTheDocument();
   expect(
     screen.getByText("지금 역할로는 보기만 할 수 있습니다"),

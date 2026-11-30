@@ -18,6 +18,7 @@ import { useChangeNotices } from "../features/workspace/changes/useChangeNotices
 import { CoursesPage } from "../features/workspace/courses/CoursesPage";
 import { useOpenRequestCount } from "../features/workspace/devices/useOpenRequestCount";
 import { HostStatus } from "../features/workspace/host/HostStatus";
+import { IntakePage } from "../features/workspace/intake/IntakePage";
 import { MembersPage } from "../features/workspace/members/MembersPage";
 import { ReferenceDataPage } from "../features/workspace/reference-data/ReferenceDataPage";
 import { SelectionResultsPage } from "../features/workspace/selection-results/SelectionResultsPage";
@@ -31,6 +32,7 @@ type MenuKey =
   | "members"
   | "courses"
   | "applications"
+  | "intake"
   | "selection"
   | "selectionResults"
   | "referenceData"
@@ -40,6 +42,7 @@ const MENU_TITLES: Record<MenuKey, string> = {
   members: "회원",
   courses: "강좌",
   applications: "신청",
+  intake: "신규 접수",
   selection: "추첨",
   selectionResults: "선발 결과",
   referenceData: "기초 정보",
@@ -73,6 +76,7 @@ export function MainScreen({ session }: MainScreenProps) {
   );
 
   const role = session.staff.role;
+  const canIntake = can(role, "editMembers") && can(role, "takeApplications");
   const manageStaff = can(role, "manageStaff");
   const manageBackups = can(role, "manageBackups");
   const host = useIsHostPc();
@@ -96,6 +100,7 @@ export function MainScreen({ session }: MainScreenProps) {
         { key: "members", label: "회원" },
         { key: "courses", label: "강좌" },
         { key: "applications", label: "신청" },
+        ...(canIntake ? [{ key: "intake" as const, label: "신규 접수" }] : []),
         { key: "selection", label: "추첨" },
         { key: "selectionResults", label: "선발 결과" },
       ],
@@ -185,6 +190,8 @@ export function MainScreen({ session }: MainScreenProps) {
         <CoursesPage />
       ) : menu === "applications" ? (
         <ApplicationsPage />
+      ) : menu === "intake" && canIntake ? (
+        <IntakePage />
       ) : menu === "selection" ? (
         <SelectionPage />
       ) : menu === "selectionResults" ? (
