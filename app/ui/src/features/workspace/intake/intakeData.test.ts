@@ -1,0 +1,171 @@
+import { expect, test } from "vitest";
+import { HostError } from "../../../api/client";
+import type { AdditionalOutcomeResponse } from "../../../api/generated/AdditionalOutcomeResponse";
+import type { CourseResponse } from "../../../api/generated/CourseResponse";
+import { EMPTY_MEMBER_FORM } from "../members/memberFormData";
+import {
+  hasIntakeInput,
+  intakeFormErrorsFrom,
+  intakeSubmittedNotice,
+  toIntakeRequest,
+} from "./intakeData";
+
+const SAMPLE_COURSES: CourseResponse[] = [
+  {
+    id: 100,
+    termId: 1,
+    subjectId: 1,
+    subjectName: "서예",
+    level: "초급",
+    section: "1반",
+    capacity: 20,
+    schedules: [],
+  },
+  {
+    id: 101,
+    termId: 1,
+    subjectId: 2,
+    subjectName: "요가",
+    level: null,
+    section: null,
+    capacity: 15,
+    schedules: [],
+  },
+];
+
+test("신규 접수 요청을 만들 때 빈 선택 칸은 null로 두고 마감 강좌의 우선 배정 사유는 뺀다", () => {
+  const additional = new Map<number, AdditionalOutcomeResponse>([
+    [101, { kind: "selected" }],
+  ]);
+  const priorities = new Map<number, readonly number[]>([
+    [100, [7]],
+    [101, [7]],
+  ]);
+
+  expect(
+    toIntakeRequest({
+      member: {
+        memberNo: "M010",
+        name: "김철수",
+        phoneNumber: "010-1111-2222",
+        birthDate: "",
+        gender: "",
+      },
+      courseIds: [100, 101],
+      priorities,
+      overrideReason: null,
+      canAssign: true,
+      additional,
+    }),
+  ).toEqual({
+    memberNo: "M010",
+    name: "김철수",
+    phoneNumber: "010-1111-2222",
+    birthDate: null,
+    gender: null,
+    courseIds: [100, 101],
+    overrideReason: null,
+    priorities: [{ courseId: 100, reasonIds: [7] }],
+  });
+});
+
+test("우선 배정 권한이 없으면 사유가 남아 있어도 요청에는 비워 보낸다", () => {
+  const priorities = new Map<number, readonly number[]>([[100, [7]]]);
+
+  expect(
+    toIntakeRequest({
+      member: {
+        ...EMPTY_MEMBER_FORM,
+        memberNo: "M011",
+        name: "이영희",
+        phoneNumber: "010-3333-4444",
+      },
+      courseIds: [100],
+      priorities,
+      overrideReason: "강사 허락",
+      canAssign: false,
+      additional: new Map(),
+    }).priorities,
+  ).toEqual([]);
+});
+
+test("신규 접수 오류는 회원 칸 오류와 회원번호 중복을 칸에 붙이고 비회원 입력 오류는 전체 문구로 둔다", () => {
+  expect(
+    intakeFormErrorsFrom(
+      new HostError(422, "입력 값을 확인해 주세요", "INVALID_INPUT", "BR-M4", [
+        { field: "memberNo", message: "회원번호를 적어 주세요" },
+        { field: "courseIds", message: "신청할 강좌를 하나 이상 골라 주세요" },
+      ]),
+    ),
+  ).toEqual({
+    fields: { memberNo: "회원번호를 적어 주세요" },
+    form: "신청할 강좌를 하나 이상 골라 주세요",
+  });
+
+  expect(
+    intakeFormErrorsFrom(
+      new HostError(
+        409,
+        "이미 있는 회원번호입니다",
+        "DUPLICATE_MEMBER_NO",
+        "BR-M2",
+      ),
+    ),
+  ).toEqual({
+    fields: { memberNo: "이미 있는 회원번호입니다" },
+    form: null,
+  });
+
+  expect(
+    intakeFormErrorsFrom(
+      new HostError(422, "입력 값을 확인해 주세요", "INVALID_INPUT", null, [
+        { field: "courseIds", message: "신청할 강좌를 하나 이상 골라 주세요" },
+      ]),
+    ),
+  ).toEqual({
+    fields: {},
+    form: "신청할 강좌를 하나 이상 골라 주세요",
+  });
+});
+
+test("입력 여부는 회원 칸이나 고른 강좌가 하나라도 있으면 참이다", () => {
+  expect(hasIntakeInput(EMPTY_MEMBER_FORM, [])).toBe(false);
+  expect(hasIntakeInput({ ...EMPTY_MEMBER_FORM, name: "김" }, [])).toBe(true);
+  expect(hasIntakeInput(EMPTY_MEMBER_FORM, [100])).toBe(true);
+});
+
+test("완료 요약은 새 회원 이름·번호와 일반·추가 신청 결과를 함께 만든다", () => {
+  const previews = new Map<number, AdditionalOutcomeResponse>([
+    [101, { kind: "selected" }],
+  ]);
+
+  expect(
+    intakeSubmittedNotice(
+      "홍길동",
+      "M015",
+      [
+        { id: 1, courseId: 100, additional: null },
+        {
+          id: 2,
+          courseId: 101,
+          additional: { kind: "waitlisted", waitlistNumber: 2 },
+        },
+      ],
+      previews,
+      SAMPLE_COURSES,
+    ),
+  ).toEqual([
+    "홍길동 (M015)님을 등록하고 1건 신청했습니다",
+    "요가: 자리가 방금 찼습니다. 대기 2번째로 받았습니다",
+  ]);
+
+  expect(
+    intakeSubmittedNotice(
+      "김영희",
+      "M016",
+      [{ id: 3, courseId: 101, additional: { kind: "selected" } }],
+      previews,
+      SAMPLE_COURSES,
+    ),
+  ).toEqual(["김영희 (M016)님을 등록했습니다", "요가: 추가 신청, 바로 당첨"]);
+});
