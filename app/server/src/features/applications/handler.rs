@@ -1,33 +1,36 @@
 //! 신청: 회원별 목록·신청은 `/api/terms/{termId}/applications`,
 //! 강좌별 인원은 `/api/terms/{termId}/application-counts`, 지우기는 `/api/applications/{id}`,
-//! 우선 배정 사유 바꾸기는 `/api/applications/{id}/priority-reasons`.
+//! 우선 배정 사유 바꾸기는 `/api/applications/{id}/priority-reasons`,
+//! 신규 접수(새 회원과 신청을 함께)는 `/api/terms/{termId}/intakes`.
 
 use axum::Json;
 use axum::Router;
 use axum::extract::FromRef;
 use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
-use axum::routing::{delete, get, put};
-use baeum_domain::{Action, Reason};
+use axum::routing::{delete, get, post, put};
+use baeum_domain::{Action, NewMember, Reason};
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
 use super::dto::{
     ApplicationCountListResponse, ApplicationCountResponse, ApplicationListResponse,
-    ApplicationResponse, CoursePrioritiesRequest, DeleteApplicationRequest, ListApplicationsParams,
-    SetPriorityReasonsRequest, SetPriorityReasonsResponse, SubmitApplicationsRequest,
-    SubmitApplicationsResponse, SubmittedResponse,
+    ApplicationResponse, CoursePrioritiesRequest, DeleteApplicationRequest, IntakeRequest,
+    IntakeResponse, ListApplicationsParams, SetPriorityReasonsRequest, SetPriorityReasonsResponse,
+    SubmitApplicationsRequest, SubmitApplicationsResponse, SubmittedResponse,
 };
-use super::error::{DeleteApplicationError, SetPrioritiesError, SubmitError};
+use super::error::{DeleteApplicationError, IntakeError, SetPrioritiesError, SubmitError};
 use super::repository;
 use super::service::priorities as application_priorities;
-use super::service::{self, CoursePriorities, NewApplications};
+use super::service::{self, CoursePriorities, IntakeApplications, NewApplications};
 use crate::features::auth::middleware::CurrentStaff;
+use crate::features::members::handler::field_name as member_field_name;
 use crate::features::terms::handler::require_term;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::{ApiError, RuleViolationResponse, field_error};
+use crate::infra::clock::local_date;
 
 /// 신청 요청 주소. 로그인한 요청만 받는 묶음에 들어간다 (ADR 0023).
 pub(crate) fn routes<S>(notices: &ChangeNotices) -> Router<S>
@@ -40,6 +43,15 @@ where
             "/api/terms/{term_id}/applications",
             notifies(
                 get(list_applications).post(submit_applications),
+                notices,
+                ChangeKind::Application,
+            ),
+        )
+        .route(
+            "/api/terms/{term_id}/intakes",
+            // 회원과 신청을 함께 저장하므로 두 알림을 다 보낸다
+            notifies(
+                notifies(post(take_intake), notices, ChangeKind::Member),
                 notices,
                 ChangeKind::Application,
             ),
@@ -139,6 +151,78 @@ async fn submit_applications(
         StatusCode::CREATED,
         Json(SubmitApplicationsResponse {
             items: submitted.into_iter().map(SubmittedResponse::from).collect(),
+        }),
+    ))
+}
+
+/// 새 회원과 그 회원의 신청을 한 번에 저장한다(신규 접수). 성공하면 201과 새 회원 id, 새 신청 id들.
+///
+/// 회원 칸과 신청 칸의 입력 오류는 한 422에 함께 담는다. 그 밖의 오류는 회원 등록, 신청과 같고,
+/// 하나라도 막히면 회원도 신청도 저장하지 않는다.
+async fn take_intake(
+    State(db): State<SqlitePool>,
+    staff: CurrentStaff,
+    term_id: Result<Path<i64>, PathRejection>,
+    body: Result<Json<IntakeRequest>, JsonRejection>,
+) -> Result<impl IntoResponse, ApiError> {
+    staff.require(Action::EditMembers)?;
+    staff.require(Action::TakeApplications)?;
+    let Path(term_id) = term_id?;
+    let Json(request) = body?;
+    let now = OffsetDateTime::now_utc();
+    // 생년월일은 이 PC의 날짜로 비교 (회원 등록과 같다)
+    let member = NewMember::parse(request.member.as_input(), local_date(now))
+        .map_err(|errors| ApiError::invalid_input(errors, member_field_name));
+    let choices = check_choices(
+        staff,
+        &request.course_ids,
+        request.override_reason.as_deref(),
+        &request.priorities,
+    );
+    let (member, reason) = match (member, choices) {
+        (Ok(member), Ok(reason)) => (member, reason),
+        (Err(ApiError::InvalidInput(mut fields)), Err(ApiError::InvalidInput(more))) => {
+            fields.extend(more);
+            return Err(ApiError::InvalidInput(fields));
+        }
+        // 신청 칸의 권한 오류는 회원 칸 입력 오류보다 먼저 알린다
+        (_, Err(error)) | (Err(error), Ok(_)) => return Err(error),
+    };
+    require_term(&db, term_id).await?;
+    let priorities = course_priorities(&request.priorities);
+
+    let applications = IntakeApplications {
+        term_id,
+        course_ids: &request.course_ids,
+        override_reason: reason.as_ref().map(Reason::as_str),
+        staff_id: staff.id,
+        priorities: &priorities,
+    };
+    let intake = service::intake(&db, &member, applications, now).await?;
+    tracing::info!(
+        staff_id = staff.id,
+        term_id,
+        member_id = intake.member_id,
+        count = intake.submitted.len(),
+        additional = intake
+            .submitted
+            .iter()
+            .filter(|item| item.additional.is_some())
+            .count(),
+        overridden = reason.is_some(),
+        "신규 접수 저장"
+    );
+    let location = format!("/api/members/{}", intake.member_id);
+    Ok((
+        StatusCode::CREATED,
+        [(header::LOCATION, location)],
+        Json(IntakeResponse {
+            member_id: intake.member_id,
+            items: intake
+                .submitted
+                .into_iter()
+                .map(SubmittedResponse::from)
+                .collect(),
         }),
     ))
 }
@@ -253,6 +337,16 @@ fn course_priorities(priorities: &[CoursePrioritiesRequest]) -> Vec<CoursePriori
 /// 사유 칸을 확인한다. 비었으면 `None`, 너무 길면 `field` 칸의 422.
 fn parse_reason(input: Option<&str>, field: &'static str) -> Result<Option<Reason>, ApiError> {
     Reason::parse(input.unwrap_or("")).map_err(|error| field_error(field, error.to_string()))
+}
+
+impl From<IntakeError> for ApiError {
+    fn from(error: IntakeError) -> Self {
+        match error {
+            IntakeError::Member(error) => error.into(),
+            IntakeError::Applications(error) => error.into(),
+            IntakeError::Db(error) => ApiError::internal(error),
+        }
+    }
 }
 
 impl From<SubmitError> for ApiError {

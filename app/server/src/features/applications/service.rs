@@ -1,17 +1,20 @@
-//! 신청 저장(규칙 확인과 규칙 예외, 추가 신청)과 지우기(삭제 기록). 트랜잭션을 열고 규칙
+//! 신청 저장(규칙 확인과 규칙 예외, 추가 신청), 신규 접수(새 회원과 신청을 함께), 지우기(삭제 기록). 트랜잭션을 열고 규칙
 //! 확인(`baeum-domain`)과 repository를 엮는다. 우선 배정 사유 바꾸기는 `service/priorities.rs`.
 
 pub(crate) mod priorities;
 
 use std::collections::BTreeSet;
 
-use baeum_domain::{AdditionalOutcome, ApplicationRule, CourseForRules, check_application};
+use baeum_domain::{
+    AdditionalOutcome, ApplicationRule, CourseForRules, NewMember, check_application,
+};
 use sqlx::{SqliteConnection, SqlitePool};
 use time::OffsetDateTime;
 
-use super::error::{DeleteApplicationError, SubmitError};
+use super::error::{DeleteApplicationError, IntakeError, SubmitError};
 use super::repository;
 use super::repository::priorities as priority_sql;
+use crate::features::members::repository as members_sql;
 use crate::infra::clock;
 use crate::infra::db::timestamp_text;
 
@@ -36,6 +39,36 @@ pub struct CoursePriorities<'a> {
     /// [`NewApplications::course_ids`]에 있는 강좌.
     pub course_id: i64,
     pub reason_ids: &'a [i64],
+}
+
+/// 신규 접수로 새 회원이 내는 신청. [`NewApplications`]에서 회원만 빠졌다.
+#[derive(Debug, Clone, Copy)]
+pub struct IntakeApplications<'a> {
+    pub term_id: i64,
+    pub course_ids: &'a [i64],
+    pub override_reason: Option<&'a str>,
+    pub staff_id: i64,
+    pub priorities: &'a [CoursePriorities<'a>],
+}
+
+impl<'a> IntakeApplications<'a> {
+    fn for_member(self, member_id: i64) -> NewApplications<'a> {
+        NewApplications {
+            term_id: self.term_id,
+            member_id,
+            course_ids: self.course_ids,
+            override_reason: self.override_reason,
+            staff_id: self.staff_id,
+            priorities: self.priorities,
+        }
+    }
+}
+
+/// 신규 접수로 저장한 새 회원과 그 신청.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Intake {
+    pub member_id: i64,
+    pub submitted: Vec<Submitted>,
 }
 
 /// 저장한 신청 하나.
@@ -201,6 +234,24 @@ async fn submit_in(
         });
     }
     Ok(submitted)
+}
+
+/// 새 회원을 저장하고 그 회원의 신청을 저장한다(신규 접수). 한 트랜잭션이라 하나라도 막히면
+/// 둘 다 저장하지 않는다. 신청 규칙과 추가 신청은 [`submit`]과 같다.
+pub async fn intake(
+    pool: &SqlitePool,
+    member: &NewMember,
+    applications: IntakeApplications<'_>,
+    now: OffsetDateTime,
+) -> Result<Intake, IntakeError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let member_id = members_sql::insert_in(&mut tx, member, now).await?;
+    let submitted = submit_in(&mut tx, applications.for_member(member_id), now).await?;
+    tx.commit().await?;
+    Ok(Intake {
+        member_id,
+        submitted,
+    })
 }
 
 /// 접수됨 신청을 지우고 삭제 기록을 남긴다(BR-D1~D3). 규칙 예외도 함께 지워진다.

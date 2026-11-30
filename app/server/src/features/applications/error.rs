@@ -2,6 +2,8 @@
 
 use baeum_domain::RuleViolation;
 
+use crate::features::members::error::SaveMemberError;
+
 /// 신청을 저장하지 못했다.
 #[derive(Debug, thiserror::Error)]
 pub enum SubmitError {
@@ -29,6 +31,17 @@ pub enum SubmitError {
     #[error("신청 규칙을 어겼습니다")]
     RulesBroken(Vec<RuleViolation>),
     #[error("신청을 저장하지 못했습니다: {0}")]
+    Db(#[from] sqlx::Error),
+}
+
+/// 신규 접수(새 회원과 신청)를 저장하지 못했다. 둘 다 저장하지 않았다.
+#[derive(Debug, thiserror::Error)]
+pub enum IntakeError {
+    #[error(transparent)]
+    Member(#[from] SaveMemberError),
+    #[error(transparent)]
+    Applications(#[from] SubmitError),
+    #[error("신규 접수를 저장하지 못했습니다: {0}")]
     Db(#[from] sqlx::Error),
 }
 
