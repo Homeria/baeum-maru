@@ -57,7 +57,7 @@ pub struct MemberRequest {
 }
 
 impl MemberRequest {
-    pub(super) fn as_input(&self) -> MemberInput<'_> {
+    pub(crate) fn as_input(&self) -> MemberInput<'_> {
         MemberInput {
             member_no: &self.member_no,
             name: &self.name,

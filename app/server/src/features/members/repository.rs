@@ -1,7 +1,7 @@
 //! 회원 저장, 찾기, 고치기, 지우기.
 
 use baeum_domain::{Gender, NewMember, Personal};
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 use time::{Date, OffsetDateTime};
 
 use super::error::SaveMemberError;
@@ -12,6 +12,16 @@ use crate::infra::db::{DeleteError, timestamp_text};
 /// `now`는 `created_at`과 `updated_at`에 같이 들어간다.
 pub async fn insert(
     pool: &SqlitePool,
+    member: &NewMember,
+    now: OffsetDateTime,
+) -> Result<i64, SaveMemberError> {
+    let mut conn = pool.acquire().await?;
+    insert_in(&mut conn, member, now).await
+}
+
+/// [`insert`]를 주어진 연결에서 한다. 신청과 한 트랜잭션에서 저장할 때 쓴다(신규 접수).
+pub(crate) async fn insert_in(
+    conn: &mut SqliteConnection,
     member: &NewMember,
     now: OffsetDateTime,
 ) -> Result<i64, SaveMemberError> {
@@ -28,7 +38,7 @@ pub async fn insert(
     .bind(member.gender().map(|gender| gender_text(*gender.expose())))
     .bind(&now)
     .bind(&now)
-    .execute(pool)
+    .execute(conn)
     .await?;
     Ok(result.last_insert_rowid())
 }

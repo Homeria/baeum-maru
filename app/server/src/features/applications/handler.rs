@@ -16,7 +16,7 @@ use time::OffsetDateTime;
 
 use super::dto::{
     ApplicationCountListResponse, ApplicationCountResponse, ApplicationListResponse,
-    ApplicationResponse, DeleteApplicationRequest, ListApplicationsParams,
+    ApplicationResponse, CoursePrioritiesRequest, DeleteApplicationRequest, ListApplicationsParams,
     SetPriorityReasonsRequest, SetPriorityReasonsResponse, SubmitApplicationsRequest,
     SubmitApplicationsResponse, SubmittedResponse,
 };
@@ -105,29 +105,14 @@ async fn submit_applications(
     staff.require(Action::TakeApplications)?;
     let Path(term_id) = term_id?;
     let Json(request) = body?;
-    if request.course_ids.is_empty() {
-        return Err(field_error(
-            "courseIds",
-            "강좌를 하나 이상 골라 주세요".to_owned(),
-        ));
-    }
-    let reason = parse_reason(request.override_reason.as_deref(), "overrideReason")?;
-    if reason.is_some() {
-        staff.require(Action::OverrideRules)?;
-    }
-    if request.priorities.iter().any(|p| !p.reason_ids.is_empty()) {
-        staff.require(Action::AssignPriority)?;
-    }
+    let reason = check_choices(
+        staff,
+        &request.course_ids,
+        request.override_reason.as_deref(),
+        &request.priorities,
+    )?;
     require_term(&db, term_id).await?;
-
-    let priorities: Vec<CoursePriorities<'_>> = request
-        .priorities
-        .iter()
-        .map(|p| CoursePriorities {
-            course_id: p.course_id,
-            reason_ids: &p.reason_ids,
-        })
-        .collect();
+    let priorities = course_priorities(&request.priorities);
 
     let new = NewApplications {
         term_id,
@@ -228,6 +213,41 @@ async fn set_priority_reasons(
     Ok(Json(SetPriorityReasonsResponse {
         lottery_cancelled: result.lottery_cancelled,
     }))
+}
+
+/// 신청 칸(고른 강좌, 규칙 예외 사유, 우선 배정 사유)을 확인하고 칸마다 필요한 권한을 본다.
+/// 확인한 규칙 예외 사유를 돌려준다.
+fn check_choices(
+    staff: CurrentStaff,
+    course_ids: &[i64],
+    override_reason: Option<&str>,
+    priorities: &[CoursePrioritiesRequest],
+) -> Result<Option<Reason>, ApiError> {
+    if course_ids.is_empty() {
+        return Err(field_error(
+            "courseIds",
+            "강좌를 하나 이상 골라 주세요".to_owned(),
+        ));
+    }
+    let reason = parse_reason(override_reason, "overrideReason")?;
+    if reason.is_some() {
+        staff.require(Action::OverrideRules)?;
+    }
+    if priorities.iter().any(|p| !p.reason_ids.is_empty()) {
+        staff.require(Action::AssignPriority)?;
+    }
+    Ok(reason)
+}
+
+/// 요청의 우선 배정 사유를 service가 받는 모양으로 바꾼다.
+fn course_priorities(priorities: &[CoursePrioritiesRequest]) -> Vec<CoursePriorities<'_>> {
+    priorities
+        .iter()
+        .map(|p| CoursePriorities {
+            course_id: p.course_id,
+            reason_ids: &p.reason_ids,
+        })
+        .collect()
 }
 
 /// 사유 칸을 확인한다. 비었으면 `None`, 너무 길면 `field` 칸의 422.
