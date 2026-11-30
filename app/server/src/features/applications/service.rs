@@ -1,17 +1,20 @@
-//! 신청 저장(규칙 확인과 규칙 예외, 추가 신청)과 지우기(삭제 기록). 트랜잭션을 열고 규칙
+//! 신청 저장(규칙 확인과 규칙 예외, 추가 신청), 신규 접수(새 회원과 신청을 함께), 지우기(삭제 기록). 트랜잭션을 열고 규칙
 //! 확인(`baeum-domain`)과 repository를 엮는다. 우선 배정 사유 바꾸기는 `service/priorities.rs`.
 
 pub(crate) mod priorities;
 
 use std::collections::BTreeSet;
 
-use baeum_domain::{AdditionalOutcome, ApplicationRule, CourseForRules, check_application};
-use sqlx::SqlitePool;
+use baeum_domain::{
+    AdditionalOutcome, ApplicationRule, CourseForRules, NewMember, check_application,
+};
+use sqlx::{SqliteConnection, SqlitePool};
 use time::OffsetDateTime;
 
-use super::error::{DeleteApplicationError, SubmitError};
+use super::error::{DeleteApplicationError, IntakeError, SubmitError};
 use super::repository;
 use super::repository::priorities as priority_sql;
+use crate::features::members::repository as members_sql;
 use crate::infra::clock;
 use crate::infra::db::timestamp_text;
 
@@ -38,6 +41,36 @@ pub struct CoursePriorities<'a> {
     pub reason_ids: &'a [i64],
 }
 
+/// 신규 접수로 새 회원이 내는 신청. [`NewApplications`]에서 회원만 빠졌다.
+#[derive(Debug, Clone, Copy)]
+pub struct IntakeApplications<'a> {
+    pub term_id: i64,
+    pub course_ids: &'a [i64],
+    pub override_reason: Option<&'a str>,
+    pub staff_id: i64,
+    pub priorities: &'a [CoursePriorities<'a>],
+}
+
+impl<'a> IntakeApplications<'a> {
+    fn for_member(self, member_id: i64) -> NewApplications<'a> {
+        NewApplications {
+            term_id: self.term_id,
+            member_id,
+            course_ids: self.course_ids,
+            override_reason: self.override_reason,
+            staff_id: self.staff_id,
+            priorities: self.priorities,
+        }
+    }
+}
+
+/// 신규 접수로 저장한 새 회원과 그 신청.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Intake {
+    pub member_id: i64,
+    pub submitted: Vec<Submitted>,
+}
+
 /// 저장한 신청 하나.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Submitted {
@@ -60,11 +93,22 @@ pub async fn submit(
     now: OffsetDateTime,
 ) -> Result<Vec<Submitted>, SubmitError> {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    if !repository::member_exists(&mut tx, new.member_id).await? {
+    let submitted = submit_in(&mut tx, new, now).await?;
+    tx.commit().await?;
+    Ok(submitted)
+}
+
+/// [`submit`]을 열린 트랜잭션 안에서 한다. 커밋은 부른 쪽이 한다.
+async fn submit_in(
+    conn: &mut SqliteConnection,
+    new: NewApplications<'_>,
+    now: OffsetDateTime,
+) -> Result<Vec<Submitted>, SubmitError> {
+    if !repository::member_exists(conn, new.member_id).await? {
         return Err(SubmitError::MemberNotFound);
     }
 
-    let courses = repository::term_courses(&mut tx, new.term_id).await?;
+    let courses = repository::term_courses(conn, new.term_id).await?;
     let missing: Vec<i64> = new
         .course_ids
         .iter()
@@ -74,8 +118,8 @@ pub async fn submit(
     if !missing.is_empty() {
         return Err(SubmitError::CourseNotFound(missing));
     }
-    let drawn_ids = repository::drawn_course_ids(&mut tx, new.term_id).await?;
-    let closed_ids = repository::closed_course_ids(&mut tx, new.term_id).await?;
+    let drawn_ids = repository::drawn_course_ids(conn, new.term_id).await?;
+    let closed_ids = repository::closed_course_ids(conn, new.term_id).await?;
     let (closed, drawn): (Vec<i64>, Vec<i64>) = new
         .course_ids
         .iter()
@@ -96,7 +140,7 @@ pub async fn submit(
         return Err(SubmitError::PriorityForAdditional(for_additional));
     }
     if !closed.is_empty() {
-        let ends_on = repository::term_ends_on(&mut tx, new.term_id).await?;
+        let ends_on = repository::term_ends_on(conn, new.term_id).await?;
         if clock::local_date(now) > ends_on {
             return Err(SubmitError::TermEnded(closed));
         }
@@ -115,12 +159,12 @@ pub async fn submit(
         .iter()
         .flat_map(|priority| priority.reason_ids.iter().copied())
         .collect();
-    let missing = priority_sql::missing_reasons(&mut tx, &reason_ids).await?;
+    let missing = priority_sql::missing_reasons(conn, &reason_ids).await?;
     if !missing.is_empty() {
         return Err(SubmitError::PriorityReasonNotFound(missing));
     }
 
-    let applied_ids = repository::applied_course_ids(&mut tx, new.term_id, new.member_id).await?;
+    let applied_ids = repository::applied_course_ids(conn, new.term_id, new.member_id).await?;
     // 고른 강좌는 위에서, 신청한 강좌는 같은 학기 강좌라서 `courses`에 반드시 있다
     let for_rules = |id: &i64| courses[id].for_rules(*id);
     let applied: Vec<CourseForRules<'_>> = applied_ids.iter().map(for_rules).collect();
@@ -137,12 +181,12 @@ pub async fn submit(
     let mut submitted = Vec::with_capacity(new.course_ids.len());
     for &course_id in new.course_ids {
         let additional = if closed_ids.contains(&course_id) {
-            Some(repository::additional_outcome_for(&mut tx, course_id).await?)
+            Some(repository::additional_outcome_for(conn, course_id).await?)
         } else {
             None
         };
         let id = repository::insert_application(
-            &mut tx,
+            conn,
             new.member_id,
             course_id,
             additional,
@@ -151,7 +195,7 @@ pub async fn submit(
         )
         .await?;
         if let Some(outcome) = additional {
-            repository::insert_additional(&mut tx, id, outcome).await?;
+            repository::insert_additional(conn, id, outcome).await?;
         }
         if let Some(reason) = reason {
             let mut rules: Vec<ApplicationRule> = violations
@@ -162,7 +206,7 @@ pub async fn submit(
             rules.sort();
             rules.dedup();
             for rule in rules {
-                repository::insert_rule_override(&mut tx, id, rule, reason, new.staff_id, &now)
+                repository::insert_rule_override(conn, id, rule, reason, new.staff_id, &now)
                     .await?;
             }
         }
@@ -181,7 +225,7 @@ pub async fn submit(
             .flat_map(|priority| priority.reason_ids.iter().copied())
             .collect();
         for reason_id in reasons {
-            priority_sql::attach(&mut tx, &target, reason_id).await?;
+            priority_sql::attach(conn, &target, reason_id).await?;
         }
         submitted.push(Submitted {
             id,
@@ -189,9 +233,25 @@ pub async fn submit(
             additional,
         });
     }
-
-    tx.commit().await?;
     Ok(submitted)
+}
+
+/// 새 회원을 저장하고 그 회원의 신청을 저장한다(신규 접수). 한 트랜잭션이라 하나라도 막히면
+/// 둘 다 저장하지 않는다. 신청 규칙과 추가 신청은 [`submit`]과 같다.
+pub async fn intake(
+    pool: &SqlitePool,
+    member: &NewMember,
+    applications: IntakeApplications<'_>,
+    now: OffsetDateTime,
+) -> Result<Intake, IntakeError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let member_id = members_sql::insert_in(&mut tx, member, now).await?;
+    let submitted = submit_in(&mut tx, applications.for_member(member_id), now).await?;
+    tx.commit().await?;
+    Ok(Intake {
+        member_id,
+        submitted,
+    })
 }
 
 /// 접수됨 신청을 지우고 삭제 기록을 남긴다(BR-D1~D3). 규칙 예외도 함께 지워진다.

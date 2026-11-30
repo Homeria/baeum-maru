@@ -104,38 +104,14 @@ async fn notify(State(target): State<Target>, request: Request, next: Next) -> R
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
-    use axum::body::Body;
-    use axum::http::{Response, StatusCode};
-    use tokio_stream::StreamExt;
-
-    use crate::server::test_support::{app, create_room, create_subject, create_term, get, post};
-
-    /// 응답 흐름에서 다음 알림 이름을 꺼낸다. 확인 신호(주석 줄)는 건너뛴다.
-    async fn next_change(body: &mut axum::body::BodyDataStream) -> Option<String> {
-        loop {
-            let chunk = tokio::time::timeout(Duration::from_secs(2), body.next())
-                .await
-                .ok()??
-                .ok()?;
-            let text = String::from_utf8(chunk.to_vec()).ok()?;
-            if let Some(data) = text.lines().find_map(|line| line.strip_prefix("data: ")) {
-                return Some(data.to_owned());
-            }
-        }
-    }
-
-    async fn open(router: axum::Router) -> Response<Body> {
-        let response = get(router, "/api/changes").await;
-        assert_eq!(response.status(), StatusCode::OK);
-        response
-    }
+    use crate::server::test_support::{
+        app, create_room, create_subject, create_term, get, next_change, open_changes, post,
+    };
 
     #[tokio::test]
     async fn saved_change_is_announced_by_kind() {
         let (_dir, _db, router) = app().await;
-        let mut stream = open(router.clone()).await.into_body().into_data_stream();
+        let mut stream = open_changes(router.clone()).await;
 
         create_room(router).await;
 
@@ -145,7 +121,7 @@ mod tests {
     #[tokio::test]
     async fn failed_change_is_not_announced() {
         let (_dir, _db, router) = app().await;
-        let mut stream = open(router.clone()).await.into_body().into_data_stream();
+        let mut stream = open_changes(router.clone()).await;
 
         let refused = post(router.clone(), "/api/rooms", r#"{"name":""}"#).await;
         create_subject(router, "서예").await;
@@ -161,7 +137,7 @@ mod tests {
     #[tokio::test]
     async fn reading_is_not_announced() {
         let (_dir, _db, router) = app().await;
-        let mut stream = open(router.clone()).await.into_body().into_data_stream();
+        let mut stream = open_changes(router.clone()).await;
 
         get(router.clone(), "/api/rooms").await;
         create_term(router).await;

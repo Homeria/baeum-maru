@@ -7,8 +7,9 @@
 //! 요청에 `Authorization` 머리글이 이미 있으면 그것을 쓴다.
 
 use std::net::{Ipv4Addr, SocketAddr};
+use std::time::Duration;
 
-use axum::body::Body;
+use axum::body::{Body, BodyDataStream};
 use axum::extract::ConnectInfo;
 use axum::extract::connect_info::MockConnectInfo;
 use axum::http::request::Builder;
@@ -18,6 +19,7 @@ use axum::{Extension, Router};
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
+use tokio_stream::StreamExt;
 use tower::ServiceExt;
 use tower_http::set_header::SetRequestHeaderLayer;
 
@@ -211,4 +213,25 @@ async fn send(router: Router, request: Builder, body: Body) -> Response<Body> {
         .body(body)
         .unwrap();
     router.oneshot(request).await.unwrap()
+}
+
+/// 변경 알림 흐름(`/api/changes`)을 연다.
+pub async fn open_changes(router: Router) -> BodyDataStream {
+    let response = get(router, "/api/changes").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    response.into_body().into_data_stream()
+}
+
+/// 변경 알림 흐름에서 다음 알림 이름을 꺼낸다. 확인 신호(주석 줄)는 건너뛴다. 2초 안에 없으면 `None`.
+pub async fn next_change(body: &mut BodyDataStream) -> Option<String> {
+    loop {
+        let chunk = tokio::time::timeout(Duration::from_secs(2), body.next())
+            .await
+            .ok()??
+            .ok()?;
+        let text = String::from_utf8(chunk.to_vec()).ok()?;
+        if let Some(data) = text.lines().find_map(|line| line.strip_prefix("data: ")) {
+            return Some(data.to_owned());
+        }
+    }
 }

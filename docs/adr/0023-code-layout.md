@@ -247,3 +247,8 @@ service 층을 만들기 전에(#96, 2026-11-25) 이렇게 정했다.
 - `api/`에는 여러 기능이 함께 쓰는 공통 요청·앱 명령 도구 여덟(`client`, `session`, `appCommands`, `pickFolder`, `saveFile`, `changes`, `version`, `runMode`)과 `generated/`만 남기고, 기능 전용 API는 각 기능 폴더의 `api.ts`(보조 파일은 `setupApi.ts`·`recoveryApi.ts`·`approvalApi.ts`·`rostersApi.ts`)로 옮겼다.
 - 신청과 추첨이 서로 부르던 읽기 API(`listApplicationCounts`, `listSelections`)는 두 기능이 이미 부르는 `workspace/courses/api.ts`로 모아 순환을 없앴다(#105의 `courseStatusData.ts`와 같은 기준). `runMode`도 넘기기·실행 모드·기기·`app/`이 함께 써 `api/runMode.ts`에 두어 `handover` ↔ `run-mode` 순환을 끊었다.
 - 기능 폴더 안은 대부분 파일이 10개 안쪽이고 이어지는 화면 개편에서 부품이 정리되므로 모두 평평하게 둔다.
+
+신규 접수를 만들기 전에(#132, 2026-11-30) 이렇게 정했다.
+
+- 신규 접수(새 회원 등록과 신청을 한 트랜잭션으로)는 따로 기능 폴더를 두지 않고 `features/applications/`에 둔다. 따로 두면 그 기능이 신청 service를 불러야 해서 "기능끼리 service를 부르지 않는다"를 어긴다.
+- 신청 service가 트랜잭션을 열고 `members`의 repository 저장 함수를 부른 뒤 신청을 저장한다. 의존 방향 표에 "`applications` → `members`"를 더한다. 회원 기능은 신청 기능을 부르지 않으므로 순환은 없다.

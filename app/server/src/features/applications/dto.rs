@@ -5,6 +5,7 @@ use ts_rs::TS;
 
 use super::repository::{ApplicationRecord, CourseCount};
 use super::service::Submitted;
+use crate::features::members::dto::MemberRequest;
 use crate::features::selection_results::dto::AdditionalOutcomeResponse;
 use crate::http::error::ApplicationRuleCode;
 use crate::infra::db::timestamp_text;
@@ -23,6 +24,27 @@ pub struct ListApplicationsParams {
 pub struct SubmitApplicationsRequest {
     #[ts(type = "number")]
     pub member_id: i64,
+    /// 고른 순서. 한 개 이상.
+    #[ts(type = "number[]")]
+    pub course_ids: Vec<i64>,
+    /// 규칙 예외 사유(BR-A6). 규칙을 어기지 않았으면 `null`.
+    pub override_reason: Option<String>,
+    /// 고른 강좌마다 붙일 우선 배정 사유(BR-S12). 사유를 붙이지 않는 강좌는 빼도 된다.
+    pub priorities: Vec<CoursePrioritiesRequest>,
+}
+
+/// `POST /api/terms/{termId}/intakes` 본문. 확인 전이다.
+///
+/// 회원 칸은 `POST /api/members`, 신청 칸은 `POST /api/terms/{termId}/applications`(`memberId` 빼고)와
+/// 같고 한 층에 둔다. 입력 오류의 칸 이름도 두 요청과 같다.
+///
+/// 회원 정보가 그대로 들어 있어 `Debug`를 붙이지 않는다 (로그에 찍히지 않게).
+#[derive(Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct IntakeRequest {
+    #[serde(flatten)]
+    pub member: MemberRequest,
     /// 고른 순서. 한 개 이상.
     #[ts(type = "number[]")]
     pub course_ids: Vec<i64>,
@@ -73,6 +95,16 @@ pub struct DeleteApplicationRequest {
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 pub struct SubmitApplicationsResponse {
+    pub items: Vec<SubmittedResponse>,
+}
+
+/// `POST /api/terms/{termId}/intakes` 응답. 새 회원 id와 새 신청(고른 순서).
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct IntakeResponse {
+    #[ts(type = "number")]
+    pub member_id: i64,
     pub items: Vec<SubmittedResponse>,
 }
 
