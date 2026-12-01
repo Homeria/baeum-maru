@@ -26,6 +26,14 @@ body:
         - [ ]
     validations:
       required: true
+  - type: textarea
+    id: sketch
+    attributes:
+      label: 서버·화면 스케치 (새 기능을 함께 만들 때)
+      description: 서버와 화면이 함께 처음 생기는 새 기능이면 적어 주세요. 한 PR로 함께 만듭니다 (AGENTS.md 작업 방식).
+      value: |
+        - 서버 (API 주소, 요청·응답 모양, 오류, 규칙):
+        - 화면 (어느 탭에 무엇을):
   - type: dropdown
     id: rule-change
     attributes:
