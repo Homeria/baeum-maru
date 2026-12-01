@@ -16,6 +16,7 @@ import { listCourses } from "./api";
 import { CourseForm } from "./CourseForm";
 import { usedTimeRanges } from "./courseFormData";
 import { CourseList } from "./CourseList";
+import { TermSetupDialog } from "./TermSetupDialog";
 import styles from "./CoursesPage.module.css";
 
 type CourseDrawerState =
@@ -46,6 +47,7 @@ export function CoursesPage() {
   const rooms = useQuery({ queryKey: ["rooms"], queryFn: listRooms });
   const [drawer, setDrawer] = useState<CourseDrawerState>(null);
   const [courseNotice, setCourseNotice] = useState<string | null>(null);
+  const [settingUpTerm, setSettingUpTerm] = useState(false);
 
   if (terms.isPending) {
     return <NoticeBanner message="학기를 불러오는 중입니다…" />;
@@ -113,6 +115,12 @@ export function CoursesPage() {
         notice={notice}
         onNotice={setNotice}
         canEdit={canEdit}
+        onStartSetup={() => {
+          setNotice(null);
+          setCourseNotice(null);
+          setDrawer(null);
+          setSettingUpTerm(true);
+        }}
       />
 
       {courseNotice && <NoticeBanner message={courseNotice} />}
@@ -174,6 +182,20 @@ export function CoursesPage() {
             </Drawer>
           )}
         </>
+      )}
+      {canEdit && settingUpTerm && (
+        <TermSetupDialog
+          terms={terms.data.items}
+          showBuilding={showBuilding}
+          onCompleted={(termId, nextNotice) => {
+            setSettingUpTerm(false);
+            setNotice(nextNotice);
+            setSelectedId(termId);
+            setDrawer(null);
+            setCourseNotice(null);
+          }}
+          onCancel={() => setSettingUpTerm(false)}
+        />
       )}
     </div>
   );

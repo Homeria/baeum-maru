@@ -1,4 +1,7 @@
-//! 강좌: 목록·등록은 `/api/terms/{termId}/courses`, 보기·고치기·지우기는 `/api/courses/{id}`.
+//! 강좌: 목록·등록은 `/api/terms/{termId}/courses`, 보기·고치기·지우기는 `/api/courses/{id}`,
+//! 새 학기 준비(학기와 가져온 강좌를 함께)는 `/api/term-setups`.
+
+use std::collections::HashSet;
 
 use axum::Json;
 use axum::Router;
@@ -7,15 +10,19 @@ use axum::extract::rejection::{JsonRejection, PathRejection};
 use axum::extract::{Path, State};
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
-use axum::routing::get;
-use baeum_domain::{Action, CourseError, NewCourse};
+use axum::routing::{get, post};
+use baeum_domain::{Action, CourseError, NewCourse, NewTerm};
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
-use super::dto::{CourseListResponse, CourseRequest, CourseResponse, CreateCourseResponse};
-use super::error::{MissingReference, SaveCourseError};
-use super::repository;
+use super::dto::{
+    CourseListResponse, CourseRequest, CourseResponse, CreateCourseResponse, TermSetupRequest,
+    TermSetupResponse,
+};
+use super::error::{CourseChoiceError, MissingReference, SaveCourseError, TermSetupError};
+use super::repository::{self, CourseCopy};
 use crate::features::auth::middleware::CurrentStaff;
+use crate::features::terms::handler::field_name as term_field_name;
 use crate::features::terms::repository as terms;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::ApiError;
@@ -39,6 +46,15 @@ where
             "/api/courses/{id}",
             notifies(
                 get(get_course).patch(update_course).delete(delete_course),
+                notices,
+                ChangeKind::Course,
+            ),
+        )
+        .route(
+            "/api/term-setups",
+            // 학기와 강좌를 함께 저장하므로 두 알림을 다 보낸다
+            notifies(
+                notifies(post(setup_term), notices, ChangeKind::Term),
                 notices,
                 ChangeKind::Course,
             ),
@@ -134,6 +150,110 @@ async fn delete_course(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// 새 학기를 만들며 다른 학기의 강좌를 골라 가져온다(새 학기 준비, BR-T7). 성공하면 201.
+///
+/// 학기 칸과 가져올 강좌 칸의 입력 오류는 한 422에 함께 담는다. 가져올 학기가 없으면 404.
+async fn setup_term(
+    State(db): State<SqlitePool>,
+    staff: CurrentStaff,
+    body: Result<Json<TermSetupRequest>, JsonRejection>,
+) -> Result<impl IntoResponse, ApiError> {
+    staff.require(Action::EditCourses)?;
+    let Json(request) = body?;
+    let source = match request.from_term_id {
+        Some(from_term_id) => Some(source_course_ids(&db, from_term_id).await?),
+        None => None,
+    };
+    let term = NewTerm::parse(request.term.as_input())
+        .map_err(|errors| ApiError::invalid_input(errors, term_field_name));
+    let choice = check_course_choice(&request.course_ids, source.as_deref())
+        .map_err(|errors| ApiError::invalid_input(errors, course_choice_field_name));
+    let term = match (term, choice) {
+        (Ok(term), Ok(())) => term,
+        (Err(ApiError::InvalidInput(mut fields)), Err(ApiError::InvalidInput(more))) => {
+            fields.extend(more);
+            return Err(ApiError::InvalidInput(fields));
+        }
+        (Err(error), _) | (Ok(_), Err(error)) => return Err(error),
+    };
+
+    let copy = request.from_term_id.map(|from_term_id| CourseCopy {
+        from_term_id,
+        course_ids: &request.course_ids,
+    });
+    // BR-C1: 빼면 끄기 (학기 등록과 같다)
+    let confirmation_required = request.term.confirmation_required.unwrap_or(false);
+    let term_id = repository::setup_term(
+        &db,
+        &term,
+        confirmation_required,
+        copy,
+        OffsetDateTime::now_utc(),
+    )
+    .await?;
+    let course_count = request.course_ids.len();
+    tracing::info!(
+        staff_id = staff.id,
+        term_id,
+        from_term_id = ?request.from_term_id,
+        course_count,
+        "새 학기 준비"
+    );
+
+    let location = format!("/api/terms/{term_id}");
+    Ok((
+        StatusCode::CREATED,
+        [(header::LOCATION, location)],
+        Json(TermSetupResponse {
+            term_id,
+            course_count,
+        }),
+    ))
+}
+
+/// 가져올 학기의 강좌 id. 학기가 없으면 404.
+async fn source_course_ids(db: &SqlitePool, term_id: i64) -> Result<Vec<i64>, ApiError> {
+    terms::get(db, term_id)
+        .await
+        .map_err(ApiError::internal)?
+        .ok_or(ApiError::TermNotFound)?;
+    repository::ids_in_term(db, term_id)
+        .await
+        .map_err(ApiError::internal)
+}
+
+/// 가져올 강좌를 확인한다. `source`는 가져올 학기의 강좌 id이고, 학기를 고르지 않았으면 `None`.
+/// 비어 있으면 학기만 만들므로 통과한다.
+fn check_course_choice(
+    course_ids: &[i64],
+    source: Option<&[i64]>,
+) -> Result<(), Vec<CourseChoiceError>> {
+    if course_ids.is_empty() {
+        return Ok(());
+    }
+    let Some(source) = source else {
+        return Err(vec![CourseChoiceError::NoSourceTerm]);
+    };
+    let mut errors = Vec::new();
+    let mut seen = HashSet::new();
+    if !course_ids.iter().all(|id| seen.insert(id)) {
+        errors.push(CourseChoiceError::Repeated);
+    }
+    if !course_ids.iter().all(|id| source.contains(id)) {
+        errors.push(CourseChoiceError::NotInTerm);
+    }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors)
+    }
+}
+
+/// 가져올 강좌의 잘못은 모두 `courseIds` 칸이다.
+fn course_choice_field_name(_: &CourseChoiceError) -> &'static str {
+    "courseIds"
+}
+
 /// 본문을 업무 규칙으로 확인한다. 요일 번호가 틀리면 400, 칸이 틀리면 422.
 fn parse(request: &CourseRequest) -> Result<NewCourse, ApiError> {
     let input = request.as_input().ok_or(ApiError::MalformedRequest)?;
@@ -171,6 +291,18 @@ impl From<SaveCourseError> for ApiError {
             }
             SaveCourseError::Duplicate => ApiError::DuplicateCourse,
             SaveCourseError::Db(error) => ApiError::internal(error),
+        }
+    }
+}
+
+impl From<TermSetupError> for ApiError {
+    fn from(error: TermSetupError) -> Self {
+        match error {
+            TermSetupError::Term(error) => ApiError::from(error),
+            TermSetupError::Course(error) => {
+                ApiError::invalid_input(vec![error], course_choice_field_name)
+            }
+            TermSetupError::Db(error) => ApiError::internal(error),
         }
     }
 }

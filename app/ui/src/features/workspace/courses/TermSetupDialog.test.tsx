@@ -1,0 +1,342 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, test, vi } from "vitest";
+import { HostError } from "../../../api/client";
+import type { CourseResponse } from "../../../api/generated/CourseResponse";
+import type { TermResponse } from "../../../api/generated/TermResponse";
+import { createTermSetup, listCourses } from "./api";
+import { TermSetupDialog } from "./TermSetupDialog";
+
+vi.mock("./api", () => ({
+  listCourses: vi.fn(),
+  createTermSetup: vi.fn(),
+}));
+
+const TERM_RECENT: TermResponse = {
+  id: 2,
+  name: "2027년 1학기",
+  startsOn: "2027-03-02",
+  endsOn: "2027-06-30",
+  confirmationRequired: true,
+};
+
+const TERM_OLD: TermResponse = {
+  id: 1,
+  name: "2026년 2학기",
+  startsOn: "2026-09-01",
+  endsOn: "2026-12-20",
+  confirmationRequired: false,
+};
+
+const COURSE_A: CourseResponse = {
+  id: 101,
+  termId: 2,
+  subjectId: 10,
+  subjectName: "서예",
+  level: "초급",
+  section: "1반",
+  capacity: 20,
+  schedules: [
+    {
+      weekday: 1,
+      start: "10:00",
+      end: "11:00",
+      room: { id: 20, building: "본관", name: "201호" },
+    },
+  ],
+};
+
+const COURSE_B: CourseResponse = {
+  id: 102,
+  termId: 2,
+  subjectId: 11,
+  subjectName: "요가",
+  level: null,
+  section: null,
+  capacity: 15,
+  schedules: [
+    {
+      weekday: 3,
+      start: "14:00",
+      end: "15:00",
+      room: { id: 21, building: "별관", name: "강당" },
+    },
+  ],
+};
+
+const COURSE_OLD: CourseResponse = {
+  id: 201,
+  termId: 1,
+  subjectId: 12,
+  subjectName: "노래교실",
+  level: null,
+  section: null,
+  capacity: 30,
+  schedules: [
+    {
+      weekday: 5,
+      start: "13:00",
+      end: "14:30",
+      room: null,
+    },
+  ],
+};
+
+function renderDialog(
+  terms: readonly TermResponse[] = [TERM_RECENT, TERM_OLD],
+  options: {
+    showBuilding?: boolean;
+    onCompleted?: (termId: number, notice: string) => void;
+    onCancel?: () => void;
+  } = {},
+) {
+  const onCompleted = options.onCompleted ?? vi.fn();
+  const onCancel = options.onCancel ?? vi.fn();
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <TermSetupDialog
+        terms={terms}
+        showBuilding={options.showBuilding ?? false}
+        onCompleted={onCompleted}
+        onCancel={onCancel}
+      />
+    </QueryClientProvider>,
+  );
+  return { onCompleted, onCancel };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(listCourses).mockImplementation(async (termId) => {
+    if (termId === TERM_RECENT.id) {
+      return { items: [COURSE_A, COURSE_B] };
+    }
+    if (termId === TERM_OLD.id) {
+      return { items: [COURSE_OLD] };
+    }
+    return { items: [] };
+  });
+  vi.mocked(createTermSetup).mockResolvedValue({ termId: 3, courseCount: 1 });
+});
+
+test("3단계를 거쳐 새 학기와 고른 지난 학기 강좌를 함께 저장한다", async () => {
+  const user = userEvent.setup();
+  const { onCompleted } = renderDialog([TERM_RECENT, TERM_OLD], {
+    showBuilding: true,
+  });
+
+  const dialog = screen.getByRole("dialog", { name: "새 학기 준비" });
+  const nameInput = within(dialog).getByLabelText("이름");
+  expect(nameInput).toHaveFocus();
+  // 최근 학기의 확정 받기(켜짐)가 미리 채워진다
+  expect(
+    within(dialog).getByRole("checkbox", { name: "확정 받기" }),
+  ).toBeChecked();
+
+  await user.type(nameInput, "2027년 2학기");
+  await user.type(within(dialog).getByLabelText("시작일"), "20270901");
+  await user.type(within(dialog).getByLabelText("종료일"), "20271220");
+  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+
+  // 2단계: 최근 학기 강좌가 모두 체크된 채 보인다
+  const callig = await within(dialog).findByRole("checkbox", {
+    name: "서예 초급 1반",
+  });
+  const yoga = within(dialog).getByRole("checkbox", { name: "요가" });
+  expect(callig).toBeChecked();
+  expect(yoga).toBeChecked();
+  expect(
+    within(dialog).getByText("정원 20명 · 월 10:00~11:00 · 본관 201호"),
+  ).toBeInTheDocument();
+  expect(within(dialog).getByText("선택 2 / 전체 2개")).toBeInTheDocument();
+
+  // 요가는 빼고 서예만 남긴다
+  await user.click(yoga);
+  expect(within(dialog).getByText("선택 1 / 전체 2개")).toBeInTheDocument();
+  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+
+  // 3단계 확인 요약
+  expect(
+    within(dialog).getByText("학기 1개, 강좌 1개를 만듭니다."),
+  ).toBeInTheDocument();
+  expect(within(dialog).getByText("2027년 1학기에서 1개")).toBeInTheDocument();
+
+  await user.click(
+    within(dialog).getByRole("button", { name: "새 학기 만들기" }),
+  );
+
+  expect(createTermSetup).toHaveBeenCalledWith({
+    name: "2027년 2학기",
+    startsOn: "2027-09-01",
+    endsOn: "2027-12-20",
+    confirmationRequired: true,
+    fromTermId: TERM_RECENT.id,
+    courseIds: [COURSE_A.id],
+  });
+  expect(onCompleted).toHaveBeenCalledWith(
+    3,
+    "준비했습니다: 2027년 2학기 (강좌 1개 가져옴)",
+  );
+});
+
+test("가져올 학기를 바꾸거나 가져오지 않기를 고를 수 있다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(createTermSetup).mockResolvedValue({ termId: 3, courseCount: 0 });
+  renderDialog([TERM_RECENT, TERM_OLD]);
+
+  const dialog = screen.getByRole("dialog", { name: "새 학기 준비" });
+  await user.type(within(dialog).getByLabelText("이름"), "2027년 2학기");
+  await user.type(within(dialog).getByLabelText("시작일"), "20270901");
+  await user.type(within(dialog).getByLabelText("종료일"), "20271220");
+  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+
+  // 다른 학기로 바꾸면 그 학기 강좌가 모두 체크된 채 열린다
+  const termSelect = await within(dialog).findByLabelText("가져올 학기");
+  await user.selectOptions(termSelect, String(TERM_OLD.id));
+  const song = await within(dialog).findByRole("checkbox", {
+    name: "노래교실",
+  });
+  expect(song).toBeChecked();
+
+  // 모두 해제 뒤 다시 모두 선택
+  await user.click(within(dialog).getByRole("button", { name: "모두 해제" }));
+  expect(song).not.toBeChecked();
+  expect(within(dialog).getByText("선택 0 / 전체 1개")).toBeInTheDocument();
+  await user.click(within(dialog).getByRole("button", { name: "모두 선택" }));
+  expect(song).toBeChecked();
+
+  // 가져오지 않기를 고르면 빈 학기로 넘어간다
+  await user.selectOptions(termSelect, "");
+  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  expect(within(dialog).getByText("학기 1개를 만듭니다.")).toBeInTheDocument();
+  await user.click(
+    within(dialog).getByRole("button", { name: "새 학기 만들기" }),
+  );
+
+  expect(createTermSetup).toHaveBeenCalledWith({
+    name: "2027년 2학기",
+    startsOn: "2027-09-01",
+    endsOn: "2027-12-20",
+    confirmationRequired: true,
+    fromTermId: null,
+    courseIds: [],
+  });
+});
+
+test("지난 학기가 없으면 강좌 가져오기 단계를 건너뛴다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(createTermSetup).mockResolvedValue({ termId: 1, courseCount: 0 });
+  const { onCompleted } = renderDialog([]);
+
+  const dialog = screen.getByRole("dialog", { name: "새 학기 준비" });
+  expect(within(dialog).queryByText(/강좌 가져오기/)).not.toBeInTheDocument();
+  expect(
+    within(dialog).getByRole("checkbox", { name: "확정 받기" }),
+  ).not.toBeChecked();
+
+  await user.type(within(dialog).getByLabelText("이름"), "2027년 1학기");
+  await user.type(within(dialog).getByLabelText("시작일"), "20270302");
+  await user.type(within(dialog).getByLabelText("종료일"), "20270630");
+  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+
+  expect(
+    within(dialog).getByRole("heading", { name: "2단계. 확인" }),
+  ).toBeInTheDocument();
+  await user.click(
+    within(dialog).getByRole("button", { name: "새 학기 만들기" }),
+  );
+
+  expect(createTermSetup).toHaveBeenCalledWith({
+    name: "2027년 1학기",
+    startsOn: "2027-03-02",
+    endsOn: "2027-06-30",
+    confirmationRequired: false,
+    fromTermId: null,
+    courseIds: [],
+  });
+  expect(onCompleted).toHaveBeenCalledWith(1, "등록했습니다: 2027년 1학기");
+});
+
+test("1단계 선검증으로 빈 칸·기간 순서·이름 겹침을 바로 잡는다", async () => {
+  const user = userEvent.setup();
+  renderDialog([TERM_RECENT]);
+
+  const dialog = screen.getByRole("dialog", { name: "새 학기 준비" });
+  await user.type(within(dialog).getByLabelText("이름"), "2027년 1학기");
+  await user.type(within(dialog).getByLabelText("시작일"), "20270910");
+  await user.type(within(dialog).getByLabelText("종료일"), "20270901");
+  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+
+  expect(
+    within(dialog).getByText("같은 이름의 학기가 있습니다"),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).getByText("종료일은 시작일보다 앞설 수 없습니다"),
+  ).toBeInTheDocument();
+  expect(within(dialog).getByLabelText("이름")).toHaveFocus();
+});
+
+test("저장 시 서버에서 이름 겹침(409)이나 강좌 오류(422)가 오면 해당 단계로 돌아간다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(createTermSetup)
+    .mockRejectedValueOnce(
+      new HostError(
+        409,
+        "같은 이름의 학기가 있습니다",
+        "DUPLICATE_TERM_NAME",
+        "BR-T1",
+      ),
+    )
+    .mockRejectedValueOnce(
+      new HostError(422, "입력값을 확인해 주세요", "INVALID_INPUT", null, [
+        { field: "courseIds", message: "고른 학기의 강좌가 아닙니다" },
+      ]),
+    );
+
+  renderDialog([TERM_RECENT]);
+  const dialog = screen.getByRole("dialog", { name: "새 학기 준비" });
+
+  await user.type(within(dialog).getByLabelText("이름"), "2027년 2학기");
+  await user.type(within(dialog).getByLabelText("시작일"), "20270901");
+  await user.type(within(dialog).getByLabelText("종료일"), "20271220");
+  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  await within(dialog).findByRole("checkbox", { name: "서예 초급 1반" });
+  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+
+  // 첫 실패: 409 → 1단계로 돌아가 이름 칸에 오류와 초점을 둔다
+  await user.click(
+    within(dialog).getByRole("button", { name: "새 학기 만들기" }),
+  );
+  expect(
+    await within(dialog).findByRole("heading", {
+      name: "1단계. 학기 정보·설정",
+    }),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).getByText("같은 이름의 학기가 있습니다"),
+  ).toBeInTheDocument();
+  expect(within(dialog).getByLabelText("이름")).toHaveFocus();
+
+  // 이름을 고쳐 다시 저장 → 둘째 실패: courseIds 422 → 2단계로 돌아간다
+  await user.clear(within(dialog).getByLabelText("이름"));
+  await user.type(within(dialog).getByLabelText("이름"), "2027년 3학기");
+  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  await within(dialog).findByRole("checkbox", { name: "서예 초급 1반" });
+  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  await user.click(
+    within(dialog).getByRole("button", { name: "새 학기 만들기" }),
+  );
+
+  expect(
+    await within(dialog).findByRole("heading", {
+      name: "2단계. 강좌 가져오기",
+    }),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).getByText("고른 학기의 강좌가 아닙니다"),
+  ).toBeInTheDocument();
+});

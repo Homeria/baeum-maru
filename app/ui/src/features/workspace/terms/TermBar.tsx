@@ -21,12 +21,14 @@ export interface TermBarProps {
   onNotice: (notice: string | null) => void;
   /** 학기를 바꿀 수 있는 역할인지 (BR-K3). 아니면 고치기·새 학기 버튼을 숨긴다. */
   canEdit: boolean;
+  /** 새 학기 준비 마법사를 여는 동작. 넘기면 [새 학기] 대신 [새 학기 준비]를 보여 준다. */
+  onStartSetup?: () => void;
 }
 
 /**
- * 화면 맨 위의 학기 막대. 학기를 고르고, 새 학기를 등록하거나 지금 학기를 고친다.
+ * 화면 맨 위의 학기 막대. 학기를 고르고, 새 학기를 준비하거나 지금 학기를 고친다.
  *
- * 등록과 고치기는 모달 대화상자로 띄워 아래 강좌 목록 자리를 건드리지 않는다.
+ * 고치기는 모달 대화상자로 띄워 아래 강좌 목록 자리를 건드리지 않는다.
  */
 export function TermBar({
   terms,
@@ -35,6 +37,7 @@ export function TermBar({
   notice,
   onNotice,
   canEdit,
+  onStartSetup,
 }: TermBarProps) {
   const [dialog, setDialog] = useState<"new" | "edit" | null>(null);
   const selectId = useId();
@@ -82,8 +85,19 @@ export function TermBar({
               >
                 학기 고치기
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => open("new")}>
-                새 학기
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  if (onStartSetup) {
+                    onNotice(null);
+                    onStartSetup();
+                    return;
+                  }
+                  open("new");
+                }}
+              >
+                {onStartSetup ? "새 학기 준비" : "새 학기"}
               </Button>
             </div>
           )}

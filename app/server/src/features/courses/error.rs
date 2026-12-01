@@ -1,5 +1,6 @@
 //! 강좌 기능의 오류. 같은 기능의 모든 층이 쓴다 (ADR 0023).
 
+use crate::features::terms::error::SaveTermError;
 use crate::infra::db::is_unique_violation;
 
 /// 강좌가 가리키는 것 중 DB에 없는 것. 그 사이 다른 직원이 지웠을 수 있다.
@@ -37,4 +38,28 @@ impl From<sqlx::Error> for SaveCourseError {
             SaveCourseError::Db(error)
         }
     }
+}
+
+/// 새 학기 준비에서 가져올 강좌 칸(`courseIds`)의 잘못 (BR-T7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum CourseChoiceError {
+    #[error("강좌를 가져올 학기를 고르지 않았습니다")]
+    NoSourceTerm,
+    #[error("같은 강좌를 두 번 골랐습니다")]
+    Repeated,
+    /// 그 사이 다른 직원이 강좌를 지웠을 수 있다.
+    #[error("가져올 학기의 강좌가 아닙니다. 다시 골라 주세요")]
+    NotInTerm,
+}
+
+/// 새 학기 준비를 저장하지 못했다. 학기와 강좌 모두 저장하지 않았다.
+#[derive(Debug, thiserror::Error)]
+pub enum TermSetupError {
+    #[error(transparent)]
+    Term(#[from] SaveTermError),
+    /// 가져올 강좌가 그 학기에 없다.
+    #[error("{0}")]
+    Course(CourseChoiceError),
+    #[error("강좌를 가져오지 못했습니다: {0}")]
+    Db(#[from] sqlx::Error),
 }
