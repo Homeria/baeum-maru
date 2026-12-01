@@ -1,7 +1,7 @@
 //! 학기 저장, 목록, 고치기, 지우기.
 
 use baeum_domain::NewTerm;
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 use time::{Date, OffsetDateTime};
 
 use super::error::SaveTermError;
@@ -25,6 +25,17 @@ pub async fn insert(
     confirmation_required: bool,
     now: OffsetDateTime,
 ) -> Result<i64, SaveTermError> {
+    let mut conn = pool.acquire().await?;
+    insert_in(&mut conn, term, confirmation_required, now).await
+}
+
+/// [`insert`]를 주어진 연결에서 한다. 강좌와 한 트랜잭션에서 저장할 때 쓴다(새 학기 준비).
+pub(crate) async fn insert_in(
+    conn: &mut SqliteConnection,
+    term: &NewTerm,
+    confirmation_required: bool,
+    now: OffsetDateTime,
+) -> Result<i64, SaveTermError> {
     let now = timestamp_text(now);
     let result = sqlx::query(
         "INSERT INTO terms
@@ -37,7 +48,7 @@ pub async fn insert(
     .bind(confirmation_required)
     .bind(&now)
     .bind(&now)
-    .execute(pool)
+    .execute(conn)
     .await?;
     Ok(result.last_insert_rowid())
 }
