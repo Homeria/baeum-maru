@@ -3,7 +3,8 @@ import type { TermResponse } from "../../../api/generated/TermResponse";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import { termPeriodLabel } from "./termFormData";
+import { StatusPill } from "../../../components/ui/StatusPill";
+import { defaultConfirmationRequired, termPeriodLabel } from "./termFormData";
 import { TermDialog } from "./TermDialog";
 import styles from "./TermBar.module.css";
 
@@ -67,6 +68,9 @@ export function TermBar({
               ))}
             </select>
             <span className={styles.period}>{termPeriodLabel(current)}</span>
+            {current.confirmationRequired && (
+              <StatusPill tone="primary">확정 받기</StatusPill>
+            )}
           </div>
 
           {canEdit && (
@@ -93,6 +97,9 @@ export function TermBar({
           // 등록과 고치기를 오가면 칸을 새로 만듦
           key={dialog}
           editing={dialog === "edit" ? current : undefined}
+          defaultConfirmationRequired={
+            dialog === "new" ? defaultConfirmationRequired(terms) : undefined
+          }
           onSaved={(id, next) => {
             setDialog(null);
             onNotice(next);

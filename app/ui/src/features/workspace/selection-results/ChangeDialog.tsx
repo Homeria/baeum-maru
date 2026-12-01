@@ -22,13 +22,18 @@ export type ChangeRequest =
       member: ResultMemberResponse;
       /** 되돌아갈 곳. 예: "대기 2번" */
       restoreTo: string;
+    }
+  | {
+      kind: "correctConfirmation";
+      member: ResultMemberResponse;
     };
 
 /** 창에서 고른 것. 호스트에 보낼 내용이다. */
 export type ChangeChoice =
   | { kind: "withdraw"; reason: string | null }
   | { kind: "contact"; result: ContactResultCode }
-  | { kind: "correct"; reason: string };
+  | { kind: "correct"; reason: string }
+  | { kind: "correctConfirmation"; reason: string };
 
 /** {@link ChangeDialog}의 속성. */
 export interface ChangeDialogProps {
@@ -62,6 +67,7 @@ export function ChangeDialog({
   const [reason, setReason] = useState("");
   const [blankReason, setBlankReason] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const reasonInputRef = useRef<HTMLInputElement>(null);
 
   const shownReasonError =
     reasonError ?? (blankReason ? "바로잡는 사유를 적어 주세요" : null);
@@ -99,7 +105,8 @@ export function ChangeDialog({
               포기로 바꾸기
             </Button>
           )}
-          {request.kind === "correct" && (
+          {(request.kind === "correct" ||
+            request.kind === "correctConfirmation") && (
             <Button
               variant="primary"
               busy={busy}
@@ -107,12 +114,15 @@ export function ChangeDialog({
               onClick={() => {
                 if (reason.trim() === "") {
                   setBlankReason(true);
+                  reasonInputRef.current?.focus();
                   return;
                 }
-                onChoose({ kind: "correct", reason });
+                onChoose({ kind: request.kind, reason });
               }}
             >
-              바로잡기
+              {request.kind === "correctConfirmation"
+                ? "확정 바로잡기"
+                : "바로잡기"}
             </Button>
           )}
         </>
@@ -232,6 +242,29 @@ export function ChangeDialog({
               되돌리고 사유와 함께 기록합니다.
             </p>
             <TextField
+              ref={reasonInputRef}
+              label="사유"
+              required
+              placeholder="예: 다른 회원을 잘못 누름"
+              maxLength={100}
+              value={reason}
+              onChange={(event) => {
+                setReason(event.target.value);
+                setBlankReason(false);
+              }}
+              error={shownReasonError ?? undefined}
+            />
+          </>
+        )}
+
+        {request.kind === "correctConfirmation" && (
+          <>
+            <p className={styles.dialogDesc}>
+              확정을 잘못 눌렀을 때만 씁니다. 당첨(미확정)으로 되돌리고 사유와
+              함께 기록합니다.
+            </p>
+            <TextField
+              ref={reasonInputRef}
               label="사유"
               required
               placeholder="예: 다른 회원을 잘못 누름"
@@ -256,6 +289,7 @@ const TITLES: Record<ChangeRequest["kind"], string> = {
   withdraw: "포기로 바꿀까요?",
   contact: "대기자 연락·포기 처리",
   correct: "잘못 처리한 포기를 바로잡을까요?",
+  correctConfirmation: "잘못 누른 확정을 바로잡을까요?",
 };
 
 /** 연락 결과 버튼. 거절은 포기가 되고(BR-W4), 연락 안 됨은 대기 그대로다(BR-W5). */

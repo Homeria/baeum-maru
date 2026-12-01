@@ -3,24 +3,31 @@ import { HostError } from "../../../api/client";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import {
   currentTerm,
+  defaultConfirmationRequired,
   termFormErrorsFrom,
+  termFormValuesFrom,
   termPeriodLabel,
   toTermRequest,
 } from "./termFormData";
 
-function term(id: number, name: string, startsOn: string): TermResponse {
+function term(
+  id: number,
+  name: string,
+  startsOn: string,
+  confirmationRequired = false,
+): TermResponse {
   return {
     id,
     name,
     startsOn,
     endsOn: "2027-12-31",
-    confirmationRequired: false,
+    confirmationRequired,
   };
 }
 
 const TERMS = [
-  term(2, "2027년 2학기", "2027-09-01"),
-  term(1, "2027년 1학기", "2027-03-02"),
+  term(2, "2027년 2학기", "2027-09-01", true),
+  term(1, "2027년 1학기", "2027-03-02", false),
 ];
 
 describe("currentTerm", () => {
@@ -42,10 +49,32 @@ describe("currentTerm", () => {
 });
 
 describe("toTermRequest", () => {
-  test("비운 날짜는 null", () => {
+  test("비운 날짜는 null이고 확정 받기 값을 그대로 싣는다", () => {
     expect(
-      toTermRequest({ name: "2027년 1학기", startsOn: "", endsOn: "" }),
-    ).toEqual({ name: "2027년 1학기", startsOn: null, endsOn: null });
+      toTermRequest({
+        name: "2027년 1학기",
+        startsOn: "",
+        endsOn: "",
+        confirmationRequired: true,
+      }),
+    ).toEqual({
+      name: "2027년 1학기",
+      startsOn: null,
+      endsOn: null,
+      confirmationRequired: true,
+    });
+  });
+});
+
+describe("defaultConfirmationRequired", () => {
+  test("최근 학기(목록 맨 앞)의 확정 받기 설정을 복사하고 학기가 없으면 끄기다", () => {
+    expect(defaultConfirmationRequired(TERMS)).toBe(true);
+    expect(defaultConfirmationRequired([])).toBe(false);
+  });
+
+  test("고칠 학기의 확정 받기 값을 폼에 채운다", () => {
+    expect(termFormValuesFrom(TERMS[0]).confirmationRequired).toBe(true);
+    expect(termFormValuesFrom(TERMS[1]).confirmationRequired).toBe(false);
   });
 });
 

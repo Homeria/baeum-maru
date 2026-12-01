@@ -5,11 +5,12 @@ import { NO_FORM_ERRORS } from "../../../components/form/formErrors";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
+import { Checkbox } from "../../../components/ui/Checkbox";
 import { DateField } from "../../../components/ui/DateField";
 import { TextField } from "../../../components/ui/TextField";
 import { createTerm, deleteTerm, updateTerm } from "./api";
 import {
-  EMPTY_TERM_FORM,
+  emptyTermForm,
   firstErrorField,
   termFormErrorsFrom,
   termFormValuesFrom,
@@ -24,6 +25,8 @@ import styles from "./TermForm.module.css";
 export interface TermFormProps {
   /** 고칠 학기. 없으면 새 학기 등록. */
   editing?: TermResponse;
+  /** 새 학기를 만들 때 미리 채울 확정 받기 설정. 보통 최근 학기 값을 넘긴다. */
+  defaultConfirmationRequired?: boolean;
   /** 저장했다. `id`는 저장한 학기, `notice`는 보여 줄 알림. */
   onSaved: (id: number, notice: string) => void;
   /** 지웠다. 고칠 때만 부른다. */
@@ -37,6 +40,7 @@ export interface TermFormProps {
 /** 학기 입력 칸. 새 학기 등록과 학기 고치기·지우기를 함께 맡는다. */
 export function TermForm({
   editing,
+  defaultConfirmationRequired = false,
   onSaved,
   onDeleted,
   onCancel,
@@ -44,7 +48,9 @@ export function TermForm({
 }: TermFormProps) {
   const queryClient = useQueryClient();
   const [values, setValues] = useState<TermFormValues>(() =>
-    editing ? termFormValuesFrom(editing) : EMPTY_TERM_FORM,
+    editing
+      ? termFormValuesFrom(editing)
+      : emptyTermForm(defaultConfirmationRequired),
   );
   const [errors, setErrors] = useState<TermFormErrors>(NO_FORM_ERRORS);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -152,6 +158,19 @@ export function TermForm({
         value={values.endsOn}
         onChange={(value) => change("endsOn", value)}
         error={errors.fields.endsOn}
+      />
+
+      <Checkbox
+        label="확정 받기"
+        description="켜면 선발 마감 뒤 당첨자에게 수강 의사를 받아 확정으로 표시합니다. 끄면 당첨이 최종 상태입니다."
+        checked={values.confirmationRequired}
+        disabled={busy}
+        onChange={(event) =>
+          setValues((current) => ({
+            ...current,
+            confirmationRequired: event.target.checked,
+          }))
+        }
       />
 
       {errors.form && <NoticeBanner tone="error" message={errors.form} />}

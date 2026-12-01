@@ -195,3 +195,49 @@ test("조회 전용 역할에게는 학기·강좌 편집 버튼을 모두 숨�
   await user.click(screen.getByText("서예"));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
+
+test("학기 고치기에서 확정 받기를 켜서 저장하고 새 학기에서는 최근 학기 설정을 미리 채운다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listTerms).mockResolvedValue({
+    items: [{ ...SAMPLE_TERM, confirmationRequired: true }],
+  });
+  renderPage("admin");
+
+  expect(await screen.findByText("확정 받기")).toBeInTheDocument();
+
+  // 새 학기 창을 열면 최근 학기의 확정 받기(켜짐)가 미리 체크되어 있다
+  await user.click(screen.getByRole("button", { name: "새 학기" }));
+  const newDialog = screen.getByRole("dialog", { name: "새 학기 등록" });
+  const newCheckbox = within(newDialog).getByRole("checkbox", {
+    name: "확정 받기",
+  });
+  expect(newCheckbox).toBeChecked();
+  await user.type(within(newDialog).getByLabelText("이름"), "2027년 1학기");
+  await user.type(within(newDialog).getByLabelText("시작일"), "20270302");
+  await user.type(within(newDialog).getByLabelText("종료일"), "20270630");
+  await user.click(within(newDialog).getByRole("button", { name: "등록" }));
+
+  expect(createTerm).toHaveBeenCalledWith({
+    name: "2027년 1학기",
+    startsOn: "2027-03-02",
+    endsOn: "2027-06-30",
+    confirmationRequired: true,
+  });
+
+  // 학기 고치기에서 확정 받기를 꺼서 저장한다
+  await user.click(screen.getByRole("button", { name: "학기 고치기" }));
+  const editDialog = screen.getByRole("dialog", { name: "학기 고치기" });
+  const editCheckbox = within(editDialog).getByRole("checkbox", {
+    name: "확정 받기",
+  });
+  expect(editCheckbox).toBeChecked();
+  await user.click(editCheckbox);
+  await user.click(within(editDialog).getByRole("button", { name: "저장" }));
+
+  expect(updateTerm).toHaveBeenCalledWith(1, {
+    name: "2026년 2학기",
+    startsOn: "2026-09-01",
+    endsOn: "2026-12-20",
+    confirmationRequired: false,
+  });
+});

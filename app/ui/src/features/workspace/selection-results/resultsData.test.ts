@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
 import {
+  confirmationProgressLabel,
+  confirmedCount,
+  filterSelected,
   matchesQuery,
   memberLabel,
   openSeatsLabel,
@@ -50,5 +53,34 @@ describe("restoreLabel", () => {
     expect(
       restoreLabel({ member, withdrawnFrom: "waitlisted", waitlistNumber: 2 }),
     ).toBe("대기 2번");
+  });
+});
+
+describe("확정 받기 계산", () => {
+  const selected = [
+    { member, guaranteed: true, waitlistNumber: null, confirmed: true },
+    {
+      member: {
+        applicationId: 2,
+        memberName: "박미확정",
+        memberNo: "12-00035",
+      },
+      guaranteed: false,
+      waitlistNumber: null,
+      confirmed: false,
+    },
+  ];
+
+  test("확정 인원과 진행 문구를 만든다", () => {
+    expect(confirmedCount(selected)).toBe(1);
+    expect(confirmationProgressLabel(selected)).toBe("확정 1 / 당첨 2");
+    expect(confirmationProgressLabel([])).toBe("확정 0 / 당첨 0");
+  });
+
+  test("미확정만 보기를 켜면 확정하지 않은 당첨자만 남긴다", () => {
+    expect(filterSelected(selected, false)).toHaveLength(2);
+    expect(
+      filterSelected(selected, true).map((item) => item.member.memberNo),
+    ).toEqual(["12-00035"]);
   });
 });
