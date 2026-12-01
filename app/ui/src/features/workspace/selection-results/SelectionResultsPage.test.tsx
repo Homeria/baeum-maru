@@ -10,6 +10,8 @@ import { setSession, type Session } from "../../../api/session";
 import { listCourses } from "../courses/api";
 import { listTerms } from "../terms/api";
 import {
+  confirmApplication,
+  correctConfirmation,
   correctWithdrawal,
   getCourseResult,
   listClosedCourses,
@@ -25,6 +27,8 @@ vi.mock("./api", () => ({
   withdraw: vi.fn(),
   recordContact: vi.fn(),
   correctWithdrawal: vi.fn(),
+  confirmApplication: vi.fn(),
+  correctConfirmation: vi.fn(),
 }));
 
 vi.mock("./rostersApi", () => ({
@@ -129,6 +133,8 @@ beforeEach(() => {
   vi.mocked(withdraw).mockResolvedValue(undefined);
   vi.mocked(recordContact).mockResolvedValue(undefined);
   vi.mocked(correctWithdrawal).mockResolvedValue(undefined);
+  vi.mocked(confirmApplication).mockResolvedValue(undefined);
+  vi.mocked(correctConfirmation).mockResolvedValue(undefined);
   vi.mocked(exportRoster).mockResolvedValue(new Uint8Array([1, 2, 3]));
   vi.mocked(saveFile).mockResolvedValue("/tmp/roster.xlsx");
 });
@@ -245,5 +251,193 @@ test("기록·바로잡기 권한이 없으면 포기·연락·포기·바로잡
   ).not.toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: "바로잡기" }),
+  ).not.toBeInTheDocument();
+});
+
+test("확정 받기가 꺼진 학기에서는 확정 관련 표시와 버튼이 보이지 않는다", async () => {
+  const user = userEvent.setup();
+  renderPage("admin");
+
+  await user.click(
+    await screen.findByRole("button", { name: /서예 초급 1반/ }),
+  );
+  const winners = await screen.findByRole("region", { name: "당첨자" });
+  expect(within(winners).getByText("김당첨 (M001)")).toBeInTheDocument();
+  expect(screen.queryByText(/확정 \d+ \/ 당첨/)).not.toBeInTheDocument();
+  expect(
+    within(winners).queryByRole("checkbox", { name: "미확정만 보기" }),
+  ).not.toBeInTheDocument();
+  expect(within(winners).queryByText("미확정")).not.toBeInTheDocument();
+  expect(within(winners).queryByText("확정")).not.toBeInTheDocument();
+  expect(
+    within(winners).queryByRole("button", { name: "확정" }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(winners).queryByRole("button", { name: "확정 바로잡기" }),
+  ).not.toBeInTheDocument();
+});
+
+test("확정 받기가 켜진 학기에서 진행률·미확정 필터·바로 확정·관리자 확정 바로잡기가 동작한다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listTerms).mockResolvedValue({
+    items: [{ ...SAMPLE_TERM, confirmationRequired: true }],
+  });
+  vi.mocked(getCourseResult).mockResolvedValue({
+    ...SAMPLE_RESULT,
+    selected: [
+      ...SAMPLE_RESULT.selected,
+      {
+        member: { applicationId: 4, memberName: "최확정", memberNo: "M004" },
+        guaranteed: false,
+        waitlistNumber: null,
+        confirmed: true,
+      },
+    ],
+  });
+  renderPage("admin");
+
+  await user.click(
+    await screen.findByRole("button", { name: /서예 초급 1반/ }),
+  );
+
+  expect(await screen.findByText("확정 1 / 당첨 2")).toBeInTheDocument();
+  const winners = screen.getByRole("region", { name: "당첨자" });
+  const unconfirmedRow = within(winners)
+    .getByText("김당첨 (M001)")
+    .closest("li")!;
+  const confirmedRow = within(winners)
+    .getByText("최확정 (M004)")
+    .closest("li")!;
+
+  expect(within(unconfirmedRow).getByText("미확정")).toBeInTheDocument();
+  expect(
+    within(unconfirmedRow).getByRole("button", { name: "확정" }),
+  ).toBeInTheDocument();
+  expect(
+    within(unconfirmedRow).getByRole("button", { name: "포기" }),
+  ).toBeInTheDocument();
+
+  expect(within(confirmedRow).getByText("확정")).toBeInTheDocument();
+  expect(
+    within(confirmedRow).queryByRole("button", { name: "포기" }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(confirmedRow).getByRole("button", { name: "확정 바로잡기" }),
+  ).toBeInTheDocument();
+
+  // 미확정만 보기를 켜면 확정한 회원이 숨는다
+  const filterCheckbox = within(winners).getByRole("checkbox", {
+    name: "미확정만 보기",
+  });
+  await user.click(filterCheckbox);
+  expect(within(winners).getByText("김당첨 (M001)")).toBeInTheDocument();
+  expect(within(winners).queryByText("최확정 (M004)")).not.toBeInTheDocument();
+
+  // 확인 창 없이 바로 확정
+  await user.click(within(winners).getByRole("button", { name: "확정" }));
+  expect(confirmApplication).toHaveBeenCalledWith(1);
+  expect(
+    await screen.findByText("김당첨 님을 확정했습니다."),
+  ).toBeInTheDocument();
+
+  // 필터를 끄고 확정 바로잡기 사유 검증 뒤 실행
+  await user.click(filterCheckbox);
+  await user.click(
+    within(winners).getByRole("button", { name: "확정 바로잡기" }),
+  );
+  const dialog = screen.getByRole("dialog", {
+    name: "잘못 누른 확정을 바로잡을까요?",
+  });
+  await user.click(
+    within(dialog).getByRole("button", { name: "확정 바로잡기" }),
+  );
+  expect(correctConfirmation).not.toHaveBeenCalled();
+  expect(
+    within(dialog).getByText("바로잡는 사유를 적어 주세요"),
+  ).toBeInTheDocument();
+  expect(within(dialog).getByLabelText("사유")).toHaveFocus();
+
+  await user.type(within(dialog).getByLabelText("사유"), "잘못 누름");
+  await user.click(
+    within(dialog).getByRole("button", { name: "확정 바로잡기" }),
+  );
+  expect(correctConfirmation).toHaveBeenCalledWith(4, "잘못 누름");
+  expect(
+    await screen.findByText("최확정 님의 확정을 바로잡았습니다."),
+  ).toBeInTheDocument();
+});
+
+test("확정 받기를 끈 학기라도 이미 확정한 당첨자에게는 포기 대신 관리자 확정 바로잡기를 보여 준다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(getCourseResult).mockResolvedValue({
+    ...SAMPLE_RESULT,
+    selected: [
+      ...SAMPLE_RESULT.selected,
+      {
+        member: { applicationId: 4, memberName: "최확정", memberNo: "M004" },
+        guaranteed: false,
+        waitlistNumber: null,
+        confirmed: true,
+      },
+    ],
+  });
+  renderPage("admin");
+
+  await user.click(
+    await screen.findByRole("button", { name: /서예 초급 1반/ }),
+  );
+  const winners = await screen.findByRole("region", { name: "당첨자" });
+  expect(screen.queryByText(/확정 \d+ \/ 당첨/)).not.toBeInTheDocument();
+
+  const unconfirmedRow = within(winners)
+    .getByText("김당첨 (M001)")
+    .closest("li")!;
+  const confirmedRow = within(winners)
+    .getByText("최확정 (M004)")
+    .closest("li")!;
+
+  expect(within(unconfirmedRow).queryByText("미확정")).not.toBeInTheDocument();
+  expect(
+    within(unconfirmedRow).queryByRole("button", { name: "확정" }),
+  ).not.toBeInTheDocument();
+  expect(within(confirmedRow).getByText("확정")).toBeInTheDocument();
+  expect(
+    within(confirmedRow).queryByRole("button", { name: "포기" }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(confirmedRow).getByRole("button", { name: "확정 바로잡기" }),
+  ).toBeInTheDocument();
+});
+
+test("일반 직원은 확정은 할 수 있지만 확정 바로잡기 버튼은 보이지 않는다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listTerms).mockResolvedValue({
+    items: [{ ...SAMPLE_TERM, confirmationRequired: true }],
+  });
+  vi.mocked(getCourseResult).mockResolvedValue({
+    ...SAMPLE_RESULT,
+    canRecord: true,
+    canCorrect: false,
+    selected: [
+      ...SAMPLE_RESULT.selected,
+      {
+        member: { applicationId: 4, memberName: "최확정", memberNo: "M004" },
+        guaranteed: false,
+        waitlistNumber: null,
+        confirmed: true,
+      },
+    ],
+  });
+  renderPage("staff");
+
+  await user.click(
+    await screen.findByRole("button", { name: /서예 초급 1반/ }),
+  );
+  const winners = await screen.findByRole("region", { name: "당첨자" });
+  expect(
+    within(winners).getByRole("button", { name: "확정" }),
+  ).toBeInTheDocument();
+  expect(
+    within(winners).queryByRole("button", { name: "확정 바로잡기" }),
   ).not.toBeInTheDocument();
 });

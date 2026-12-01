@@ -1,5 +1,6 @@
 import type { ContactResultCode } from "../../../api/generated/ContactResultCode";
 import type { ResultMemberResponse } from "../../../api/generated/ResultMemberResponse";
+import type { SelectedResponse } from "../../../api/generated/SelectedResponse";
 import type { WithdrawnResponse } from "../../../api/generated/WithdrawnResponse";
 import type { WithdrawnFromCode } from "../../../api/generated/WithdrawnFromCode";
 
@@ -59,4 +60,26 @@ export function restoreLabel(entry: WithdrawnResponse): string {
     return "당첨";
   }
   return `대기 ${entry.waitlistNumber}번`;
+}
+
+/** 당첨자 중 확정한 인원 수(BR-C2). */
+export function confirmedCount(selected: readonly SelectedResponse[]): number {
+  return selected.filter((entry) => entry.confirmed).length;
+}
+
+/** 확정 받기 진행 문구. 예: `확정 3 / 당첨 14` */
+export function confirmationProgressLabel(
+  selected: readonly SelectedResponse[],
+): string {
+  return `확정 ${confirmedCount(selected)} / 당첨 ${selected.length}`;
+}
+
+/** 미확정만 보기 필터를 적용한 당첨자 목록. */
+export function filterSelected(
+  selected: readonly SelectedResponse[],
+  unconfirmedOnly: boolean,
+): readonly SelectedResponse[] {
+  return unconfirmedOnly
+    ? selected.filter((entry) => !entry.confirmed)
+    : selected;
 }

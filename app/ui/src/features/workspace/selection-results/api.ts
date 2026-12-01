@@ -1,6 +1,7 @@
 import { getJson, postNoContent } from "../../../api/client";
 import type { ClosedCourseListResponse } from "../../../api/generated/ClosedCourseListResponse";
 import type { ContactResultCode } from "../../../api/generated/ContactResultCode";
+import type { CorrectConfirmationRequest } from "../../../api/generated/CorrectConfirmationRequest";
 import type { CourseResultResponse } from "../../../api/generated/CourseResultResponse";
 
 /** 이 학기에서 선발을 마감한 강좌들의 인원과 빈자리를 받는다. 강좌 id 순. */
@@ -57,5 +58,22 @@ export function correctWithdrawal(
   return postNoContent(
     `/api/applications/${applicationId}/withdrawal-correction`,
     { reason },
+  );
+}
+
+/** 당첨자를 확정한다(BR-C2). 학기의 확정 받기가 켜져 있을 때만 된다. */
+export function confirmApplication(applicationId: number): Promise<void> {
+  return postNoContent(`/api/applications/${applicationId}/confirmation`);
+}
+
+/** 잘못 누른 확정을 당첨으로 되돌린다(BR-C4). 관리자만, 사유 필수. */
+export function correctConfirmation(
+  applicationId: number,
+  reason: string,
+): Promise<void> {
+  const body: CorrectConfirmationRequest = { reason };
+  return postNoContent(
+    `/api/applications/${applicationId}/confirmation-correction`,
+    body,
   );
 }

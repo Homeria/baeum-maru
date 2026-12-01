@@ -176,10 +176,11 @@ export function SelectionResultsPage() {
 
           {chosen ? (
             <CourseResultBoard
-              // 강좌를 바꾸면 검색 칸을 새로 시작
+              // 강좌를 바꾸면 검색 칸과 미확정 필터를 새로 시작
               key={chosen.courseId}
               courseId={chosen.courseId}
               courseName={nameOf(chosen.courseId)}
+              confirmationRequired={current.confirmationRequired}
             />
           ) : (
             <Card>
