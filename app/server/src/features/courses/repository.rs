@@ -4,11 +4,14 @@
 
 use std::collections::HashMap;
 
-use baeum_domain::{ClassTime, LevelName, NewCourse, Schedule, SectionName, weekday_from_number};
+use baeum_domain::{
+    ClassTime, LevelName, NewCourse, NewTerm, Schedule, SectionName, weekday_from_number,
+};
 use sqlx::{SqliteConnection, SqlitePool};
 use time::{OffsetDateTime, Weekday};
 
-use super::error::{MissingReference, SaveCourseError};
+use super::error::{CourseChoiceError, MissingReference, SaveCourseError, TermSetupError};
+use crate::features::terms::repository as terms;
 use crate::infra::db::{DeleteError, timestamp_text};
 
 /// DB에 저장된 강좌 하나와 그 수업 시간.
@@ -152,6 +155,81 @@ pub async fn delete(pool: &SqlitePool, id: i64) -> Result<bool, DeleteError> {
         .execute(pool)
         .await?;
     Ok(result.rows_affected() > 0)
+}
+
+/// 새 학기 준비에서 가져올 강좌. 모두 `from_term_id` 학기의 강좌여야 한다.
+#[derive(Debug, Clone, Copy)]
+pub struct CourseCopy<'a> {
+    pub from_term_id: i64,
+    pub course_ids: &'a [i64],
+}
+
+/// 새 학기를 저장하고 `copy`의 강좌를 그 학기로 복사한다(새 학기 준비, BR-T7). 새 학기 `id`를 돌려준다.
+///
+/// 과목, 수준, 반, 정원, 수업 시간(강의실 포함)만 복사한다. 신청, 추첨 기록, 선발 마감은 다른
+/// 테이블에 있어 따라오지 않는다. 하나라도 실패하면 학기까지 모두 되돌린다.
+/// 확인하고 저장하므로 [`insert`]처럼 `BEGIN IMMEDIATE`로 한다.
+pub async fn setup_term(
+    pool: &SqlitePool,
+    term: &NewTerm,
+    confirmation_required: bool,
+    copy: Option<CourseCopy<'_>>,
+    now: OffsetDateTime,
+) -> Result<i64, TermSetupError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let term_id = terms::insert_in(&mut tx, term, confirmation_required, now).await?;
+    if let Some(copy) = copy {
+        let now = timestamp_text(now);
+        for &course_id in copy.course_ids {
+            copy_course(&mut tx, course_id, copy.from_term_id, term_id, &now).await?;
+        }
+    }
+    tx.commit().await?;
+    Ok(term_id)
+}
+
+/// `from_term_id` 학기의 강좌 `course_id`와 그 수업 시간을 `to_term_id` 학기로 복사한다.
+/// 그 학기에 없는 강좌면 [`CourseChoiceError::NotInTerm`].
+async fn copy_course(
+    conn: &mut SqliteConnection,
+    course_id: i64,
+    from_term_id: i64,
+    to_term_id: i64,
+    now: &str,
+) -> Result<(), TermSetupError> {
+    let result = sqlx::query(
+        "INSERT INTO courses (term_id, subject_id, level, section, capacity, created_at, updated_at)
+         SELECT ?, subject_id, level, section, capacity, ?, ?
+         FROM courses WHERE id = ? AND term_id = ?",
+    )
+    .bind(to_term_id)
+    .bind(now)
+    .bind(now)
+    .bind(course_id)
+    .bind(from_term_id)
+    .execute(&mut *conn)
+    .await?;
+    if result.rows_affected() == 0 {
+        return Err(TermSetupError::Course(CourseChoiceError::NotInTerm));
+    }
+    sqlx::query(
+        "INSERT INTO course_schedules (course_id, weekday, start_minute, end_minute, room_id)
+         SELECT ?, weekday, start_minute, end_minute, room_id
+         FROM course_schedules WHERE course_id = ?",
+    )
+    .bind(result.last_insert_rowid())
+    .bind(course_id)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+/// `term_id` 학기의 강좌 id. 새 학기 준비에서 고른 강좌가 그 학기 것인지 미리 볼 때 쓴다.
+pub async fn ids_in_term(pool: &SqlitePool, term_id: i64) -> Result<Vec<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT id FROM courses WHERE term_id = ?")
+        .bind(term_id)
+        .fetch_all(pool)
+        .await
 }
 
 /// `sql`(`SELECT EXISTS (…)`)의 답. sqlx는 코드에 적어 둔 SQL(`&'static str`)만 받는다.

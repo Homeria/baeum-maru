@@ -127,8 +127,8 @@ async fn delete_term(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// 오류가 난 칸의 요청 JSON 이름.
-fn field_name(error: &TermError) -> &'static str {
+/// 오류가 난 칸의 요청 JSON 이름. 새 학기 준비도 같은 이름을 쓴다.
+pub(crate) fn field_name(error: &TermError) -> &'static str {
     match error {
         TermError::EmptyName | TermError::NameTooLong => "name",
         TermError::MissingStart => "startsOn",

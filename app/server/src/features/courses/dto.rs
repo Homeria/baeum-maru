@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::repository::{CourseRecord, ScheduleRecord, ScheduleRoom};
+use crate::features::terms::dto::TermRequest;
 
 /// `POST /api/terms/{termId}/courses`, `PATCH /api/courses/{id}` 본문. 확인 전이다.
 #[derive(Debug, Deserialize, TS)]
@@ -163,4 +164,33 @@ impl From<ScheduleRoom> for ScheduleRoomResponse {
 #[ts(export)]
 pub struct CourseListResponse {
     pub items: Vec<CourseResponse>,
+}
+
+/// `POST /api/term-setups` 본문(새 학기 준비, BR-T7). 학기 칸과 가져올 강좌를 한 층에 두어,
+/// 입력 오류의 칸 이름이 학기 요청과 같다. 확인 전이다.
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TermSetupRequest {
+    #[serde(flatten)]
+    pub term: TermRequest,
+    /// 강좌를 가져올 학기. 가져오지 않으면 `null`.
+    #[ts(type = "number | null")]
+    pub from_term_id: Option<i64>,
+    /// 가져올 강좌. `fromTermId` 학기의 강좌여야 한다. 비었으면 학기만 만든다.
+    #[ts(type = "number[]")]
+    pub course_ids: Vec<i64>,
+}
+
+/// `POST /api/term-setups` 응답.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TermSetupResponse {
+    /// 새 학기의 DB id.
+    #[ts(type = "number")]
+    pub term_id: i64,
+    /// 가져온 강좌 수.
+    #[ts(type = "number")]
+    pub course_count: usize,
 }

@@ -25,7 +25,7 @@ pub struct TermRequest {
 }
 
 impl TermRequest {
-    pub(super) fn as_input(&self) -> TermInput<'_> {
+    pub(crate) fn as_input(&self) -> TermInput<'_> {
         TermInput {
             name: &self.name,
             starts_on: self.starts_on,
