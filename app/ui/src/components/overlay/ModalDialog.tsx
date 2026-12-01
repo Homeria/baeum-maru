@@ -14,8 +14,8 @@ export interface ModalDialogProps {
   busy?: boolean;
   /** 바깥 어두운 영역을 눌러 닫을 수 있는지 여부. 기본값은 `false`. */
   lightDismiss?: boolean;
-  /** 가로 폭. 확인 창은 `"sm"`, 입력 창은 `"md"`. */
-  size?: "sm" | "md";
+  /** 가로 폭. 확인 창은 `"sm"`, 일반 입력 창은 `"md"`, 목록이 넓은 창은 `"lg"`. */
+  size?: "sm" | "md" | "lg";
   /** 열릴 때 처음 초점을 둘 요소 참조(예: 안전한 "그만두기" 버튼). */
   initialFocusRef?: RefObject<HTMLElement | null>;
   /** 바닥 오른쪽에 배치할 버튼 영역. */

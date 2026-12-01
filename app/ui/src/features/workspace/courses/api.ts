@@ -5,6 +5,8 @@ import type { CourseRequest } from "../../../api/generated/CourseRequest";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { CreateCourseResponse } from "../../../api/generated/CreateCourseResponse";
 import type { SelectionListResponse } from "../../../api/generated/SelectionListResponse";
+import type { TermSetupRequest } from "../../../api/generated/TermSetupRequest";
+import type { TermSetupResponse } from "../../../api/generated/TermSetupResponse";
 
 /** 학기의 강좌를 모두 받는다. 과목 이름, 등록 순서. */
 export function listCourses(termId: number): Promise<CourseListResponse> {
@@ -47,4 +49,11 @@ export function updateCourse(
 /** 강좌와 그 수업 시간을 지운다. */
 export function deleteCourse(id: number): Promise<void> {
   return sendDelete(`/api/courses/${id}`);
+}
+
+/** 새 학기와 선택한 지난 학기 강좌를 한 트랜잭션으로 저장한다 (BR-T7). */
+export function createTermSetup(
+  request: TermSetupRequest,
+): Promise<TermSetupResponse> {
+  return postJson<TermSetupResponse>("/api/term-setups", request);
 }
