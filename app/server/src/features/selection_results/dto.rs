@@ -146,6 +146,8 @@ pub struct SelectedResponse {
     /// 대기에서 승격했으면 그때의 대기 순번, 아니면 `null`.
     #[ts(type = "number | null")]
     pub waitlist_number: Option<usize>,
+    /// 확정했다(BR-C2). 확정 받기를 끈 학기는 늘 `false`다.
+    pub confirmed: bool,
 }
 
 /// 대기자 한 명.
@@ -196,6 +198,14 @@ pub struct ContactRequest {
 #[ts(export)]
 pub struct CorrectWithdrawalRequest {
     /// 바로잡는 사유(BR-W8). 필수.
+    pub reason: String,
+}
+
+/// `POST /api/applications/{id}/confirmation-correction` 본문.
+#[derive(Debug, Deserialize, TS)]
+#[ts(export)]
+pub struct CorrectConfirmationRequest {
+    /// 바로잡는 사유(BR-C4). 필수.
     pub reason: String,
 }
 

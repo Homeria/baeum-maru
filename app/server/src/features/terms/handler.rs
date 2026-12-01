@@ -71,7 +71,9 @@ async fn create_term(
     let Json(request) = body?;
     let term = NewTerm::parse(request.as_input())
         .map_err(|errors| ApiError::invalid_input(errors, field_name))?;
-    let id = repository::insert(&db, &term, OffsetDateTime::now_utc()).await?;
+    let confirmation_required = request.confirmation_required.unwrap_or(false);
+    let id =
+        repository::insert(&db, &term, confirmation_required, OffsetDateTime::now_utc()).await?;
     tracing::info!(staff_id = staff.id, term_id = id, "학기 저장");
 
     let location = format!("/api/terms/{id}");
@@ -94,9 +96,15 @@ async fn update_term(
     let Json(request) = body?;
     let term = NewTerm::parse(request.as_input())
         .map_err(|errors| ApiError::invalid_input(errors, field_name))?;
-    let record = repository::update(&db, id, &term, OffsetDateTime::now_utc())
-        .await?
-        .ok_or(ApiError::TermNotFound)?;
+    let record = repository::update(
+        &db,
+        id,
+        &term,
+        request.confirmation_required,
+        OffsetDateTime::now_utc(),
+    )
+    .await?
+    .ok_or(ApiError::TermNotFound)?;
     tracing::info!(staff_id = staff.id, term_id = id, "학기 고침");
     Ok(Json(TermResponse::from(record)))
 }

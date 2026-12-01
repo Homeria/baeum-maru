@@ -19,6 +19,9 @@ pub struct TermRequest {
     /// YYYY-MM-DD. 비웠으면 `null`.
     #[ts(type = "string | null")]
     pub ends_on: Option<Date>,
+    /// BR-C1: 확정 받기. 빼면 만들 때는 끄기, 고칠 때는 그대로.
+    #[ts(optional)]
+    pub confirmation_required: Option<bool>,
 }
 
 impl TermRequest {
@@ -54,6 +57,8 @@ pub struct TermResponse {
     /// YYYY-MM-DD
     #[ts(type = "string")]
     pub ends_on: Date,
+    /// BR-C1: 확정 받기.
+    pub confirmation_required: bool,
 }
 
 impl From<TermRecord> for TermResponse {
@@ -63,6 +68,7 @@ impl From<TermRecord> for TermResponse {
             name: record.name,
             starts_on: record.starts_on,
             ends_on: record.ends_on,
+            confirmation_required: record.confirmation_required,
         }
     }
 }

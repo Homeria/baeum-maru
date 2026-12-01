@@ -272,7 +272,9 @@ async fn insert_term(
         ends_on: Some(today + Duration::days(60)),
     })
     .map_err(fail("학기"))?;
-    terms::insert(pool, &term, now).await.map_err(fail("학기"))
+    terms::insert(pool, &term, false, now)
+        .await
+        .map_err(fail("학기"))
 }
 
 /// 강의실 이름으로 id를 찾는 표를 돌려준다.

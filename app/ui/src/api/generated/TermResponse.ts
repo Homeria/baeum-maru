@@ -11,4 +11,8 @@ startsOn: string,
 /**
  * YYYY-MM-DD
  */
-endsOn: string, };
+endsOn: string, 
+/**
+ * BR-C1: 확정 받기.
+ */
+confirmationRequired: boolean, };

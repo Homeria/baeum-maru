@@ -1,4 +1,4 @@
-//! 선발 마감 뒤 포기(BR-C3), 대기자 연락 결과(BR-W2~W5), 잘못 처리 바로잡기(BR-W8).
+//! 선발 마감 뒤 포기(BR-C3), 대기자 연락 결과(BR-W2~W5), 확정(BR-C2), 잘못 처리 바로잡기(BR-W8, BR-C4).
 //!
 //! 바꿀 때마다 선발 결과 변경 기록을 남긴다(BR-W7). 누가 할 수 있는지는 서버가 확인한다.
 //! 읽고 확인한 뒤 쓰므로 모두 `BEGIN IMMEDIATE`로 한다 (ADR 0005).
@@ -109,6 +109,60 @@ pub async fn correct_withdrawal(
             WithdrawnFrom::Selected => "selected",
             WithdrawnFrom::Waitlisted => "waitlisted",
         },
+        reason: Some(reason),
+    };
+    repository::apply(&mut tx, &change, staff_id, now).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// 당첨인 신청을 확정으로 바꾼다(BR-C2). 확정 받기를 켠 학기에서만 한다.
+pub async fn confirm(
+    pool: &SqlitePool,
+    application_id: i64,
+    staff_id: i64,
+    now: OffsetDateTime,
+) -> Result<(), ChangeSelectionError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let target = target(&mut tx, application_id).await?;
+    if !target.confirmation_required {
+        return Err(ChangeSelectionError::ConfirmationOff);
+    }
+    if target.status != "selected" {
+        return Err(ChangeSelectionError::WrongStatus);
+    }
+    let change = repository::Change {
+        application_id,
+        kind: "confirmed",
+        from: "selected",
+        to: "confirmed",
+        reason: None,
+    };
+    repository::apply(&mut tx, &change, staff_id, now).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// 잘못 누른 확정을 당첨으로 되돌린다(BR-C4). 사유는 필수다.
+///
+/// 확정 받기를 끈 뒤에도 되돌릴 수 있다. 당첨 수는 그대로라 빈자리를 보지 않는다.
+pub async fn correct_confirmation(
+    pool: &SqlitePool,
+    application_id: i64,
+    reason: &str,
+    staff_id: i64,
+    now: OffsetDateTime,
+) -> Result<(), ChangeSelectionError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let target = target(&mut tx, application_id).await?;
+    if target.status != "confirmed" {
+        return Err(ChangeSelectionError::WrongStatus);
+    }
+    let change = repository::Change {
+        application_id,
+        kind: "corrected",
+        from: "confirmed",
+        to: "selected",
         reason: Some(reason),
     };
     repository::apply(&mut tx, &change, staff_id, now).await?;

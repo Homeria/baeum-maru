@@ -23,6 +23,9 @@ pub enum ChangeSelectionError {
     /// 이 일을 할 수 없는 상태다. 예: 대기자가 아닌 신청에 연락 결과
     #[error("지금 상태에서는 할 수 없습니다")]
     WrongStatus,
+    /// 확정 받기를 끈 학기라 확정하지 않는다(BR-C1).
+    #[error("확정을 받지 않는 학기입니다")]
+    ConfirmationOff,
     /// 빈자리가 없어 당첨으로 바꿀 수 없다(BR-W3, BR-W8).
     #[error("빈자리가 없습니다")]
     NoOpenSeat,

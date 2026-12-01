@@ -30,7 +30,8 @@ async fn creates_and_lists_term() {
             "id": id,
             "name": "2027년 1학기",
             "startsOn": "2027-03-02",
-            "endsOn": "2027-06-30"
+            "endsOn": "2027-06-30",
+            "confirmationRequired": false
         }]})
     );
 }
@@ -138,4 +139,27 @@ async fn br_t5_term_with_course_is_conflict() {
     let body = json_body(response).await;
     assert_eq!(body["code"], "TERM_IN_USE");
     assert_eq!(body["rule"], "BR-T5");
+}
+
+#[tokio::test]
+async fn br_c1_confirmation_required_is_kept_unless_sent() {
+    let (_dir, _db, router) = app().await;
+    let body = json!({
+        "name": "2027년 1학기",
+        "startsOn": "2027-03-02",
+        "endsOn": "2027-06-30",
+        "confirmationRequired": true,
+    });
+    let id = create(router.clone(), "/api/terms", &body.to_string()).await;
+    let uri = format!("/api/terms/{id}");
+
+    // 칸을 빼고 고치면 그대로
+    let renamed = term("2027년 봄학기", Some("2027-03-02"), Some("2027-06-30"));
+    let kept = json_body(patch(router.clone(), &uri, &renamed).await).await;
+    let mut off = body.clone();
+    off["confirmationRequired"] = json!(false);
+    let turned_off = json_body(patch(router, &uri, &off.to_string()).await).await;
+
+    assert_eq!(kept["confirmationRequired"], true);
+    assert_eq!(turned_off["confirmationRequired"], false);
 }

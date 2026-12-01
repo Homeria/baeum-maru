@@ -48,6 +48,7 @@ const SAMPLE_TERM: TermResponse = {
   name: "2026년 2학기",
   startsOn: "2026-09-01",
   endsOn: "2026-12-20",
+  confirmationRequired: false,
 };
 
 const SAMPLE_COURSE: CourseResponse = {
@@ -71,6 +72,7 @@ const SAMPLE_RESULT: CourseResultResponse = {
       member: { applicationId: 1, memberName: "김당첨", memberNo: "M001" },
       guaranteed: true,
       waitlistNumber: null,
+      confirmed: false,
     },
   ],
   waitlisted: [

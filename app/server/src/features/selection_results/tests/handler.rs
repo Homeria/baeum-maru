@@ -172,3 +172,86 @@ async fn br_w8_staff_cannot_correct() {
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(result(router, &course).await["canCorrect"], false);
 }
+
+async fn confirm(router: Router, application_id: i64) -> (StatusCode, Value) {
+    let uri = format!("/api/applications/{application_id}/confirmation");
+    let response = post(router, &uri, "").await;
+    let status = response.status();
+    let body = if status == StatusCode::NO_CONTENT {
+        Value::Null
+    } else {
+        json_body(response).await
+    };
+    (status, body)
+}
+
+async fn correct_confirmation(router: Router, application_id: i64, reason: &str) -> StatusCode {
+    let uri = format!("/api/applications/{application_id}/confirmation-correction");
+    post(router, &uri, &json!({ "reason": reason }).to_string())
+        .await
+        .status()
+}
+
+async fn require_confirmation(db: &SqlitePool) {
+    sqlx::query("UPDATE terms SET confirmation_required = 1")
+        .execute(db)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn br_c2_staff_confirms_and_result_shows_it() {
+    let (_dir, db, router) = app_as("staff").await;
+    let course = drawn(&db, true).await;
+    let selected = id(&result(router.clone(), &course).await["selected"][0]);
+
+    let (off, body) = confirm(router.clone(), selected).await;
+    require_confirmation(&db).await;
+    let (on, _) = confirm(router.clone(), selected).await;
+
+    assert_eq!(off, StatusCode::CONFLICT);
+    assert_eq!(body["code"], "CONFIRMATION_NOT_REQUIRED");
+    assert_eq!(body["rule"], "BR-C1");
+    assert_eq!(on, StatusCode::NO_CONTENT);
+    let after = result(router, &course).await;
+    assert_eq!(after["selected"][0]["confirmed"], true);
+    assert_eq!(after["selected"][1]["confirmed"], false);
+}
+
+#[tokio::test]
+async fn br_c2_temp_staff_cannot_confirm() {
+    let (_dir, db, router) = app_as("temp_staff").await;
+    let course = drawn(&db, true).await;
+    require_confirmation(&db).await;
+    let selected = id(&result(router.clone(), &course).await["selected"][0]);
+
+    let (status, _) = confirm(router, selected).await;
+
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn br_c4_only_admin_corrects_confirmation_with_reason() {
+    let (_dir, db, admin) = app().await;
+    let course = drawn(&db, true).await;
+    require_confirmation(&db).await;
+    let selected = id(&result(admin.clone(), &course).await["selected"][0]);
+    confirm(admin.clone(), selected).await;
+    let (_staff_dir, staff_db, staff) = app_as("staff").await;
+    let staff_course = drawn(&staff_db, true).await;
+    require_confirmation(&staff_db).await;
+    let staff_selected = id(&result(staff.clone(), &staff_course).await["selected"][0]);
+    confirm(staff.clone(), staff_selected).await;
+
+    let blank = correct_confirmation(admin.clone(), selected, "  ").await;
+    let fixed = correct_confirmation(admin.clone(), selected, "다른 회원을 잘못 누름").await;
+    let by_staff = correct_confirmation(staff, staff_selected, "잘못 누름").await;
+
+    assert_eq!(blank, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(fixed, StatusCode::NO_CONTENT);
+    assert_eq!(by_staff, StatusCode::FORBIDDEN);
+    assert_eq!(
+        result(admin, &course).await["selected"][0]["confirmed"],
+        false
+    );
+}

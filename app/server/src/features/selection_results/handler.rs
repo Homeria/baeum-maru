@@ -1,9 +1,10 @@
 //! 선발 결과: 마감한 강좌 목록은 `/api/terms/{termId}/selection-results`,
 //! 강좌 하나는 `/api/courses/{id}/selection-result`, 포기·연락 결과·바로잡기는
-//! `/api/applications/{id}/withdrawal`, `/contacts`, `/withdrawal-correction`.
+//! `/api/applications/{id}/withdrawal`, `/contacts`, `/withdrawal-correction`, 확정과 그 바로잡기는
+//! `/confirmation`, `/confirmation-correction`.
 //!
 //! 보기는 모든 역할이 한다. 대기자 연락처는 포기·연락을 남길 수 있는 역할(관리자·직원)에게만
-//! 싣는다(BR-W2). 바로잡기는 관리자만 한다(BR-W8). 호스트 PC가 아니어도 된다.
+//! 싣는다(BR-W2). 확정은 포기·연락과 같은 역할이(BR-C2), 바로잡기는 관리자만 한다(BR-W8, BR-C4). 호스트 PC가 아니어도 된다.
 
 use axum::Json;
 use axum::Router;
@@ -17,8 +18,9 @@ use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
 use super::dto::{
-    ClosedCourseListResponse, ClosedCourseResponse, ContactRequest, CorrectWithdrawalRequest,
-    CourseResultResponse, SelectedResponse, WaitingResponse, WithdrawRequest, WithdrawnResponse,
+    ClosedCourseListResponse, ClosedCourseResponse, ContactRequest, CorrectConfirmationRequest,
+    CorrectWithdrawalRequest, CourseResultResponse, SelectedResponse, WaitingResponse,
+    WithdrawRequest, WithdrawnResponse,
 };
 use super::error::{ChangeSelectionError, CourseResultError};
 use super::repository;
@@ -53,6 +55,14 @@ where
         .route(
             "/api/applications/{id}/withdrawal-correction",
             notifies(post(correct_withdrawal), notices, ChangeKind::Selection),
+        )
+        .route(
+            "/api/applications/{id}/confirmation",
+            notifies(post(confirm), notices, ChangeKind::Selection),
+        )
+        .route(
+            "/api/applications/{id}/confirmation-correction",
+            notifies(post(correct_confirmation), notices, ChangeKind::Selection),
         )
 }
 
@@ -99,6 +109,7 @@ async fn get_course_result(
                 member: entry.member.into(),
                 guaranteed: entry.guaranteed,
                 waitlist_number: entry.waitlist_number,
+                confirmed: entry.confirmed,
             })
             .collect(),
         waitlisted: result
@@ -195,6 +206,43 @@ async fn correct_withdrawal(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// 당첨자를 확정한다(BR-C2). 성공하면 204. 확정 받기를 끈 학기면 409.
+async fn confirm(
+    State(db): State<SqlitePool>,
+    staff: CurrentStaff,
+    id: Result<Path<i64>, PathRejection>,
+) -> Result<StatusCode, ApiError> {
+    staff.require(Action::RecordWithdrawals)?;
+    let Path(id) = id?;
+    selection_changes::confirm(&db, id, staff.id, OffsetDateTime::now_utc()).await?;
+    tracing::info!(staff_id = staff.id, application_id = id, "확정");
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// 잘못 누른 확정을 당첨으로 되돌린다(BR-C4). 관리자만, 사유 필수. 성공하면 204.
+async fn correct_confirmation(
+    State(db): State<SqlitePool>,
+    staff: CurrentStaff,
+    id: Result<Path<i64>, PathRejection>,
+    body: Result<Json<CorrectConfirmationRequest>, JsonRejection>,
+) -> Result<StatusCode, ApiError> {
+    staff.require(Action::CorrectWithdrawals)?;
+    let Path(id) = id?;
+    let Json(request) = body?;
+    let reason = parse_reason(Some(&request.reason))?
+        .ok_or_else(|| field_error("reason", "바로잡는 사유를 적어 주세요".to_owned()))?;
+    selection_changes::correct_confirmation(
+        &db,
+        id,
+        reason.as_str(),
+        staff.id,
+        OffsetDateTime::now_utc(),
+    )
+    .await?;
+    tracing::info!(staff_id = staff.id, application_id = id, "확정 바로잡기");
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// 사유 칸을 확인한다. 비었으면 `None`, 너무 길면 `reason` 칸의 422.
 fn parse_reason(input: Option<&str>) -> Result<Option<Reason>, ApiError> {
     Reason::parse(input.unwrap_or("")).map_err(|error| field_error("reason", error.to_string()))
@@ -207,6 +255,7 @@ impl From<ChangeSelectionError> for ApiError {
             ChangeSelectionError::NotClosed => ApiError::SelectionNotClosed,
             ChangeSelectionError::WrongStatus => ApiError::SelectionChangeNotAllowed,
             ChangeSelectionError::NoOpenSeat => ApiError::NoOpenSeat,
+            ChangeSelectionError::ConfirmationOff => ApiError::ConfirmationNotRequired,
             ChangeSelectionError::Db(error) => ApiError::internal(error),
         }
     }

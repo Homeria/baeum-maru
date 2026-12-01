@@ -11,4 +11,8 @@ startsOn: string | null,
 /**
  * YYYY-MM-DD. 비웠으면 `null`.
  */
-endsOn: string | null, };
+endsOn: string | null, 
+/**
+ * BR-C1: 확정 받기. 빼면 만들 때는 끄기, 고칠 때는 그대로.
+ */
+confirmationRequired?: boolean, };
