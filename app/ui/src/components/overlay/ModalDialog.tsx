@@ -77,8 +77,15 @@ export function ModalDialog({
         }
       }}
       onClose={() => {
-        if (dialogRef.current) {
-          dialogRef.current.returnValue = "";
+        const dialog = dialogRef.current;
+        if (dialog) {
+          dialog.returnValue = "";
+        }
+        // 실제 브라우저는 dialog.close()의 close 이벤트를 비동기로 보낸다.
+        // StrictMode 이중 마운트 등으로 정리 직후 다시 열린 모달에 낡은 close가 도착하면
+        // dialog.open이 이미 참이므로 무시한다.
+        if (dialog?.open) {
+          return;
         }
         if (open && !busy && !isClosingProgrammatically()) {
           onClose();

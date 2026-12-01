@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { StrictMode, useRef, useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
@@ -140,4 +140,38 @@ test("조건부 언마운트로 모달이 사라져도 원래 버튼으로 초�
   await user.click(trigger);
   await user.click(screen.getByRole("button", { name: "닫기" }));
   expect(trigger).toHaveFocus();
+});
+
+test("StrictMode에서 비동기 close 이벤트가 뒤늦게 와도 조건부 모달이 열린 채 유지된다", async () => {
+  const user = userEvent.setup();
+  const originalClose = HTMLDialogElement.prototype.close;
+  HTMLDialogElement.prototype.close = function asyncClose(
+    returnValue?: string,
+  ) {
+    if (returnValue !== undefined) {
+      this.returnValue = returnValue;
+    }
+    this.removeAttribute("open");
+    queueMicrotask(() => {
+      this.dispatchEvent(new Event("close"));
+    });
+  };
+
+  try {
+    render(
+      <StrictMode>
+        <FocusRestoreHarness unmountOnClose />
+      </StrictMode>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "열기" }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(screen.getByRole("dialog", { name: "확인" })).toHaveAttribute(
+      "open",
+    );
+    expect(screen.getByRole("button", { name: "닫기" })).toHaveFocus();
+  } finally {
+    HTMLDialogElement.prototype.close = originalClose;
+  }
 });
