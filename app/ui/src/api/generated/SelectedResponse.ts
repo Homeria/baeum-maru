@@ -12,4 +12,8 @@ guaranteed: boolean,
 /**
  * 대기에서 승격했으면 그때의 대기 순번, 아니면 `null`.
  */
-waitlistNumber: number | null, };
+waitlistNumber: number | null, 
+/**
+ * 확정했다(BR-C2). 확정 받기를 끈 학기는 늘 `false`다.
+ */
+confirmed: boolean, };

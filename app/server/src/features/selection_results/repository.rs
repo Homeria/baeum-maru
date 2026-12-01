@@ -43,6 +43,8 @@ pub struct SelectedEntry {
     pub guaranteed: bool,
     /// 대기에서 승격했으면 그때의 대기 순번.
     pub waitlist_number: Option<usize>,
+    /// 확정했다(BR-C2).
+    pub confirmed: bool,
 }
 
 /// 대기자 한 명. 대기 순번 순서로 늘어놓는다.
@@ -252,10 +254,11 @@ pub(crate) async fn course_result_in(
             member_no: Personal::new(row.member_no),
         };
         match row.status.as_str() {
-            "selected" | "confirmed" => selected.push(SelectedEntry {
+            status @ ("selected" | "confirmed") => selected.push(SelectedEntry {
                 member,
                 guaranteed,
                 waitlist_number: number,
+                confirmed: status == "confirmed",
             }),
             "waitlisted" => waiting.push(WaitingEntry {
                 member,

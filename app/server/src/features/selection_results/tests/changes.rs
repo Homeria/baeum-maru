@@ -1,4 +1,4 @@
-//! 포기·연락 기록 SQL 테스트.
+//! 포기·연락·확정 기록 SQL 테스트.
 
 use baeum_domain::{ContactResult, WithdrawnFrom};
 use sqlx::SqlitePool;
@@ -49,6 +49,30 @@ impl Fixture {
 
     async fn correct(&self, id: i64) -> Result<(), ChangeSelectionError> {
         correct_withdrawal(
+            &self.pool,
+            id,
+            "다른 회원을 잘못 누름",
+            self.staff_id,
+            now(),
+        )
+        .await
+    }
+
+    /// 학기의 확정 받기를 켜거나 끈다(BR-C1).
+    async fn require_confirmation(&self, on: bool) {
+        sqlx::query("UPDATE terms SET confirmation_required = ?")
+            .bind(on)
+            .execute(&self.pool)
+            .await
+            .unwrap();
+    }
+
+    async fn confirm(&self, id: i64) -> Result<(), ChangeSelectionError> {
+        confirm(&self.pool, id, self.staff_id, now()).await
+    }
+
+    async fn correct_confirmation(&self, id: i64) -> Result<(), ChangeSelectionError> {
+        correct_confirmation(
             &self.pool,
             id,
             "다른 회원을 잘못 누름",
@@ -205,4 +229,111 @@ async fn br_w8_selected_comes_back_only_while_seat_is_open() {
         "{not_withdrawn}"
     );
     assert_eq!(f.result().await.open_seats, 0);
+}
+
+#[tokio::test]
+async fn br_c2_confirms_selected_with_record() {
+    let f = fixture(true).await;
+    f.require_confirmation(true).await;
+    let id = f.result().await.selected[0].member.application_id;
+
+    f.confirm(id).await.unwrap();
+
+    let result = f.result().await;
+    assert!(result.selected[0].confirmed);
+    assert!(!result.selected[1].confirmed);
+    // 확정도 당첨으로 센다
+    assert_eq!(result.open_seats, 0);
+    assert_eq!(
+        f.records().await,
+        [(
+            id,
+            "confirmed".to_owned(),
+            "selected".to_owned(),
+            "confirmed".to_owned(),
+            None
+        )]
+    );
+}
+
+#[tokio::test]
+async fn br_c1_term_without_confirmation_refuses_it() {
+    let f = fixture(true).await;
+    let id = f.result().await.selected[0].member.application_id;
+
+    let error = f.confirm(id).await.unwrap_err();
+
+    assert!(
+        matches!(error, ChangeSelectionError::ConfirmationOff),
+        "{error}"
+    );
+    assert!(f.records().await.is_empty());
+}
+
+#[tokio::test]
+async fn br_c2_confirms_only_selected_after_closing() {
+    let open = fixture(false).await;
+    open.require_confirmation(true).await;
+    let closed = fixture(true).await;
+    closed.require_confirmation(true).await;
+    let not_closed: i64 = sqlx::query_scalar("SELECT MIN(id) FROM applications")
+        .fetch_one(&open.pool)
+        .await
+        .unwrap();
+    let waiting = closed.result().await.waitlisted[0].member.application_id;
+
+    let before_closing = open.confirm(not_closed).await.unwrap_err();
+    let waitlisted = closed.confirm(waiting).await.unwrap_err();
+
+    assert!(
+        matches!(before_closing, ChangeSelectionError::NotClosed),
+        "{before_closing}"
+    );
+    assert!(
+        matches!(waitlisted, ChangeSelectionError::WrongStatus),
+        "{waitlisted}"
+    );
+}
+
+#[tokio::test]
+async fn br_c3_confirmed_application_cannot_be_withdrawn() {
+    let f = fixture(true).await;
+    f.require_confirmation(true).await;
+    let id = f.result().await.selected[0].member.application_id;
+    f.confirm(id).await.unwrap();
+
+    let error = f.withdraw(id, None).await.unwrap_err();
+
+    assert!(
+        matches!(error, ChangeSelectionError::WrongStatus),
+        "{error}"
+    );
+}
+
+#[tokio::test]
+async fn br_c4_corrects_confirmed_back_to_selected_even_after_turning_off() {
+    let f = fixture(true).await;
+    f.require_confirmation(true).await;
+    let id = f.result().await.selected[0].member.application_id;
+    f.confirm(id).await.unwrap();
+    f.require_confirmation(false).await;
+
+    f.correct_confirmation(id).await.unwrap();
+    let again = f.correct_confirmation(id).await.unwrap_err();
+
+    assert!(!f.result().await.selected[0].confirmed);
+    assert_eq!(
+        f.records().await.last().unwrap(),
+        &(
+            id,
+            "corrected".to_owned(),
+            "confirmed".to_owned(),
+            "selected".to_owned(),
+            Some("다른 회원을 잘못 누름".to_owned())
+        )
+    );
+    assert!(
+        matches!(again, ChangeSelectionError::WrongStatus),
+        "{again}"
+    );
 }

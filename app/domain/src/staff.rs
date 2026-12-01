@@ -89,9 +89,9 @@ pub enum Action {
     AssignPriority,
     /// 추첨·재추첨·선발 마감(BR-L4, BR-L5). 호스트 PC에서만 한다(BR-L6)는 앱이 따로 확인한다.
     RunLottery,
-    /// 선발 마감 뒤 포기와 대기자 연락 결과 남기기(BR-C3, BR-W2).
+    /// 선발 마감 뒤 포기와 대기자 연락 결과 남기기, 확정(BR-C2, BR-C3, BR-W2).
     RecordWithdrawals,
-    /// 잘못 처리한 포기 바로잡기(BR-W8).
+    /// 잘못 처리한 포기·확정 바로잡기(BR-W8, BR-C4).
     CorrectWithdrawals,
     /// 원본 명단 내보내기(BR-P10). 게시용 명단은 보기와 같다.
     ExportRawRoster,

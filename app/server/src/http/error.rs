@@ -73,6 +73,8 @@ pub enum ApiError {
     SelectionChangeNotAllowed,
     /// BR-W3, BR-W8: 빈자리가 없어 당첨으로 바꿀 수 없다.
     NoOpenSeat,
+    /// BR-C1: 확정 받기를 끈 학기라 확정하지 않는다.
+    ConfirmationNotRequired,
     /// 접수됨 신청이 없어 추첨할 수 없다.
     NoApplicants,
     /// BR-S5: 자리 보장 신청이 정원보다 많아 추첨할 수 없다.
@@ -192,6 +194,7 @@ pub enum ErrorCode {
     NoClosedCourses,
     SelectionChangeNotAllowed,
     NoOpenSeat,
+    ConfirmationNotRequired,
     NoApplicants,
     PriorityOverCapacity,
     HostOnly,
@@ -445,6 +448,13 @@ impl IntoResponse for ApiError {
                 ErrorCode::NoOpenSeat,
                 "빈자리가 없어 당첨으로 바꿀 수 없습니다",
                 Some("BR-W3"),
+                Vec::new(),
+            ),
+            ApiError::ConfirmationNotRequired => (
+                StatusCode::CONFLICT,
+                ErrorCode::ConfirmationNotRequired,
+                "확정을 받지 않는 학기입니다. 학기 설정에서 확정 받기를 켜 주세요",
+                Some("BR-C1"),
                 Vec::new(),
             ),
             ApiError::NoApplicants => (

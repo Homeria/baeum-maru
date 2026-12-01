@@ -1,4 +1,4 @@
-//! 선발 마감 뒤 포기, 대기자 연락 결과, 잘못 처리 바로잡기의 SQL. 순서와 규칙 확인은
+//! 선발 마감 뒤 포기, 대기자 연락 결과, 확정, 잘못 처리 바로잡기의 SQL. 순서와 규칙 확인은
 //! `service::changes`가 한다.
 
 use sqlx::SqliteConnection;
@@ -15,6 +15,8 @@ pub(in crate::features::selection_results) struct Target {
     pub(in crate::features::selection_results) status: String,
     /// 선발을 마감한 강좌인지.
     pub(in crate::features::selection_results) closed: bool,
+    /// 강좌의 학기가 확정을 받는지(BR-C1).
+    pub(in crate::features::selection_results) confirmation_required: bool,
 }
 
 /// 신청과 그 강좌를 읽는다. 없으면 `None`.
@@ -22,16 +24,19 @@ pub(in crate::features::selection_results) async fn target(
     conn: &mut SqliteConnection,
     application_id: i64,
 ) -> Result<Option<Target>, sqlx::Error> {
-    let row: Option<(i64, i64, String, bool)> = sqlx::query_as(
+    let row: Option<(i64, i64, String, bool, bool)> = sqlx::query_as(
         "SELECT c.id, c.capacity, a.status,
-                EXISTS (SELECT 1 FROM selection_closures s WHERE s.course_id = c.id)
-         FROM applications a JOIN courses c ON c.id = a.course_id
+                EXISTS (SELECT 1 FROM selection_closures s WHERE s.course_id = c.id),
+                t.confirmation_required
+         FROM applications a
+         JOIN courses c ON c.id = a.course_id
+         JOIN terms t ON t.id = c.term_id
          WHERE a.id = ?",
     )
     .bind(application_id)
     .fetch_optional(conn)
     .await?;
-    let Some((course_id, capacity, status, closed)) = row else {
+    let Some((course_id, capacity, status, closed, confirmation_required)) = row else {
         return Ok(None);
     };
     Ok(Some(Target {
@@ -39,6 +44,7 @@ pub(in crate::features::selection_results) async fn target(
         capacity,
         status,
         closed,
+        confirmation_required,
     }))
 }
 

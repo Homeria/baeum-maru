@@ -72,6 +72,7 @@ const SAMPLE_RESULT: CourseResultResponse = {
       member: { applicationId: 1, memberName: "김당첨", memberNo: "M001" },
       guaranteed: true,
       waitlistNumber: null,
+      confirmed: false,
     },
   ],
   waitlisted: [
