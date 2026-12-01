@@ -9,7 +9,13 @@ import {
 } from "./termFormData";
 
 function term(id: number, name: string, startsOn: string): TermResponse {
-  return { id, name, startsOn, endsOn: "2027-12-31" };
+  return {
+    id,
+    name,
+    startsOn,
+    endsOn: "2027-12-31",
+    confirmationRequired: false,
+  };
 }
 
 const TERMS = [

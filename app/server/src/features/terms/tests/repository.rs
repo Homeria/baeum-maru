@@ -30,6 +30,7 @@ async fn saves_and_lists_term() {
     let id = insert(
         &pool,
         &new_term("2027년 1학기", date!(2027 - 03 - 02), date!(2027 - 06 - 30)),
+        false,
         now(),
     )
     .await
@@ -42,6 +43,7 @@ async fn saves_and_lists_term() {
             name: "2027년 1학기".to_owned(),
             starts_on: date!(2027 - 03 - 02),
             ends_on: date!(2027 - 06 - 30),
+            confirmation_required: false,
         }]
     );
 }
@@ -54,7 +56,7 @@ async fn lists_latest_term_first() {
         ("2027년 2학기", date!(2027 - 09 - 01), date!(2027 - 12 - 31)),
         ("2026년 2학기", date!(2026 - 09 - 01), date!(2026 - 12 - 31)),
     ] {
-        insert(&pool, &new_term(name, starts_on, ends_on), now())
+        insert(&pool, &new_term(name, starts_on, ends_on), false, now())
             .await
             .unwrap();
     }
@@ -75,6 +77,7 @@ async fn br_t1_duplicate_name_is_told_apart() {
     insert(
         &pool,
         &new_term("2027년 1학기", date!(2027 - 03 - 02), date!(2027 - 06 - 30)),
+        false,
         now(),
     )
     .await
@@ -83,6 +86,7 @@ async fn br_t1_duplicate_name_is_told_apart() {
     let error = insert(
         &pool,
         &new_term("2027년 1학기", date!(2027 - 09 - 01), date!(2027 - 12 - 31)),
+        false,
         now(),
     )
     .await
@@ -97,6 +101,7 @@ async fn get_update_and_unknown_id() {
     let id = insert(
         &pool,
         &new_term("2027년 1학기", date!(2027 - 03 - 02), date!(2027 - 06 - 30)),
+        false,
         now(),
     )
     .await
@@ -110,6 +115,7 @@ async fn get_update_and_unknown_id() {
             date!(2027 - 03 - 04),
             date!(2027 - 06 - 27),
         ),
+        None,
         now(),
     )
     .await
@@ -125,6 +131,7 @@ async fn get_update_and_unknown_id() {
             &pool,
             999,
             &new_term("없음", date!(2027 - 03 - 02), date!(2027 - 06 - 30)),
+            None,
             now()
         )
         .await
@@ -139,6 +146,7 @@ async fn deletes_term_without_course() {
     let id = insert(
         &pool,
         &new_term("2027년 1학기", date!(2027 - 03 - 02), date!(2027 - 06 - 30)),
+        false,
         now(),
     )
     .await
@@ -154,6 +162,7 @@ async fn br_t5_term_with_course_is_in_use() {
     let id = insert(
         &pool,
         &new_term("2027년 1학기", date!(2027 - 03 - 02), date!(2027 - 06 - 30)),
+        false,
         now(),
     )
     .await
@@ -166,4 +175,23 @@ async fn br_t5_term_with_course_is_in_use() {
     let error = delete(&pool, id).await.unwrap_err();
 
     assert!(matches!(error, DeleteError::InUse), "{error}");
+}
+
+#[tokio::test]
+async fn br_c1_saves_confirmation_required_and_keeps_it_when_not_given() {
+    let (_dir, pool) = open_temp().await;
+    let spring = new_term("2027년 1학기", date!(2027 - 03 - 02), date!(2027 - 06 - 30));
+    let id = insert(&pool, &spring, true, now()).await.unwrap();
+
+    let kept = update(&pool, id, &spring, None, now())
+        .await
+        .unwrap()
+        .unwrap();
+    let off = update(&pool, id, &spring, Some(false), now())
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert!(kept.confirmation_required);
+    assert!(!off.confirmation_required);
 }

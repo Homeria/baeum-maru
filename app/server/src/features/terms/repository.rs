@@ -14,22 +14,27 @@ pub struct TermRecord {
     pub name: String,
     pub starts_on: Date,
     pub ends_on: Date,
+    /// BR-C1: 확정 받기.
+    pub confirmation_required: bool,
 }
 
 /// 확인을 통과한 학기를 저장하고 새 `id`를 돌려준다.
 pub async fn insert(
     pool: &SqlitePool,
     term: &NewTerm,
+    confirmation_required: bool,
     now: OffsetDateTime,
 ) -> Result<i64, SaveTermError> {
     let now = timestamp_text(now);
     let result = sqlx::query(
-        "INSERT INTO terms (name, starts_on, ends_on, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO terms
+             (name, starts_on, ends_on, confirmation_required, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)",
     )
     .bind(term.name().as_str())
     .bind(term.period().starts_on())
     .bind(term.period().ends_on())
+    .bind(confirmation_required)
     .bind(&now)
     .bind(&now)
     .execute(pool)
@@ -40,7 +45,7 @@ pub async fn insert(
 /// 학기를 모두 읽는다. 시작일이 늦은 학기부터 (가장 최근 학기가 맨 앞).
 pub async fn list(pool: &SqlitePool) -> Result<Vec<TermRecord>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT id, name, starts_on, ends_on FROM terms
+        "SELECT id, name, starts_on, ends_on, confirmation_required FROM terms
          ORDER BY starts_on DESC, id DESC",
     )
     .fetch_all(pool)
@@ -49,27 +54,34 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<TermRecord>, sqlx::Error> {
 
 /// `id`인 학기를 읽는다. 없으면 `None`.
 pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<TermRecord>, sqlx::Error> {
-    sqlx::query_as("SELECT id, name, starts_on, ends_on FROM terms WHERE id = ?")
-        .bind(id)
-        .fetch_optional(pool)
-        .await
+    sqlx::query_as(
+        "SELECT id, name, starts_on, ends_on, confirmation_required FROM terms WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await
 }
 
 /// `id`인 학기의 칸을 모두 `term`으로 바꾸고 고친 뒤 모습을 돌려준다. 없으면 `None`.
+///
+/// 확정 받기는 `None`이면 그대로 둔다.
 pub async fn update(
     pool: &SqlitePool,
     id: i64,
     term: &NewTerm,
+    confirmation_required: Option<bool>,
     now: OffsetDateTime,
 ) -> Result<Option<TermRecord>, SaveTermError> {
     let record = sqlx::query_as(
-        "UPDATE terms SET name = ?, starts_on = ?, ends_on = ?, updated_at = ?
+        "UPDATE terms SET name = ?, starts_on = ?, ends_on = ?,
+             confirmation_required = COALESCE(?, confirmation_required), updated_at = ?
          WHERE id = ?
-         RETURNING id, name, starts_on, ends_on",
+         RETURNING id, name, starts_on, ends_on, confirmation_required",
     )
     .bind(term.name().as_str())
     .bind(term.period().starts_on())
     .bind(term.period().ends_on())
+    .bind(confirmation_required)
     .bind(timestamp_text(now))
     .bind(id)
     .fetch_optional(pool)

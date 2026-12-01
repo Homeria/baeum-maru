@@ -49,6 +49,7 @@ const SAMPLE_TERM: TermResponse = {
   name: "2026년 2학기",
   startsOn: "2026-09-01",
   endsOn: "2099-12-31",
+  confirmationRequired: false,
 };
 
 const SAMPLE_COURSES: CourseResponse[] = [
