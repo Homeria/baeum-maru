@@ -11,14 +11,16 @@ import { DateField } from "../../../components/ui/DateField";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
 import {
-  defaultConfirmationRequired,
+  defaultTermSettings,
   emptyTermForm,
   firstErrorField,
   termPeriodLabel,
+  termRuleSummary,
   type TermField,
   type TermFormErrors,
   type TermFormValues,
 } from "../terms/termFormData";
+import { TermRuleFields } from "../terms/TermRuleFields";
 import { createTermSetup, listCourses } from "./api";
 import { courseName, scheduleSummary } from "./courseFormData";
 import {
@@ -75,7 +77,7 @@ export function TermSetupDialog({
 
   const [step, setStep] = useState<TermSetupStep>("info");
   const [values, setValues] = useState<TermFormValues>(() =>
-    emptyTermForm(defaultConfirmationRequired(terms)),
+    emptyTermForm(defaultTermSettings(terms)),
   );
   const [termErrors, setTermErrors] = useState<TermFormErrors>(NO_FORM_ERRORS);
   const [sourceTermId, setSourceTermId] = useState<number | null>(
@@ -411,6 +413,24 @@ export function TermSetupDialog({
             }
           />
 
+          <TermRuleFields
+            values={values}
+            maxApplicationsError={termErrors.fields.maxApplications}
+            disabled={save.isPending}
+            maxApplicationsRef={(element) => {
+              inputs.current.maxApplications = element;
+            }}
+            onChangeTimeOverlap={(checked) =>
+              setValues((current) => ({ ...current, timeOverlapRule: checked }))
+            }
+            onChangeSameSubject={(checked) =>
+              setValues((current) => ({ ...current, sameSubjectRule: checked }))
+            }
+            onChangeMaxApplications={(value) =>
+              changeField("maxApplications", value)
+            }
+          />
+
           {termErrors.form && (
             <NoticeBanner tone="error" message={termErrors.form} />
           )}
@@ -569,6 +589,10 @@ export function TermSetupDialog({
               <dd className={styles.summaryValue}>
                 {values.confirmationRequired ? "켜기" : "끄기"}
               </dd>
+            </div>
+            <div className={styles.summaryRow}>
+              <dt className={styles.summaryTerm}>신청 규칙</dt>
+              <dd className={styles.summaryValue}>{termRuleSummary(values)}</dd>
             </div>
             <div className={styles.summaryRow}>
               <dt className={styles.summaryTerm}>강좌 가져오기</dt>

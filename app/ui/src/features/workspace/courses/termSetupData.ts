@@ -6,6 +6,7 @@ import {
   firstErrorField,
   termFormErrorsFrom,
   toTermRequest,
+  validateMaxApplications,
   type TermField,
   type TermFormErrors,
   type TermFormValues,
@@ -97,6 +98,11 @@ export function validateTermInfoStep(
     fields.endsOn = "종료일을 YYYY-MM-DD 형식으로 입력해 주세요";
   } else if (!fields.startsOn && endsOn < startsOn) {
     fields.endsOn = "종료일은 시작일보다 앞설 수 없습니다";
+  }
+
+  const maxApplicationsError = validateMaxApplications(values.maxApplications);
+  if (maxApplicationsError) {
+    fields.maxApplications = maxApplicationsError;
   }
 
   return { fields, form: null };

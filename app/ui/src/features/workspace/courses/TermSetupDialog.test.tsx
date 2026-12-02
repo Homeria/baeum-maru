@@ -355,3 +355,67 @@ test("저장 시 서버에서 이름 겹침(409)이나 강좌 오류(422)가 오
     within(dialog).getByText("고른 학기의 강좌가 아닙니다"),
   ).toBeInTheDocument();
 });
+
+test("최근 학기의 신청 규칙을 미리 채우고 1단계에서 최대 신청 개수 범위를 확인한다", async () => {
+  const user = userEvent.setup();
+  const recentWithRules: TermResponse = {
+    ...TERM_RECENT,
+    timeOverlapRule: false,
+    sameSubjectRule: true,
+    maxApplications: 3,
+  };
+  renderDialog([recentWithRules]);
+
+  const dialog = screen.getByRole("dialog", { name: "새 학기 준비" });
+  expect(
+    within(dialog).getByRole("checkbox", { name: "시간 겹침 금지" }),
+  ).not.toBeChecked();
+  expect(
+    within(dialog).getByRole("checkbox", { name: "같은 과목 중복 금지" }),
+  ).toBeChecked();
+  const maxInput = within(dialog).getByLabelText("최대 신청 개수");
+  expect(maxInput).toHaveValue(3);
+
+  await user.type(within(dialog).getByLabelText("이름"), "2027년 2학기");
+  await user.type(within(dialog).getByLabelText("시작일"), "20270901");
+  await user.type(within(dialog).getByLabelText("종료일"), "20271220");
+
+  // 범위를 넘는 숫자를 넣으면 1단계에서 막고 해당 칸으로 초점을 옮긴다
+  await user.clear(maxInput);
+  await user.type(maxInput, "51");
+  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  expect(
+    within(dialog).getByText("최대 신청 개수는 1~50 사이로 입력해 주세요"),
+  ).toBeInTheDocument();
+  expect(maxInput).toHaveFocus();
+
+  // 올바른 값(4)으로 고치고 같은 과목 중복 금지를 끄고 저장한다
+  await user.clear(maxInput);
+  await user.type(maxInput, "4");
+  await user.click(
+    within(dialog).getByRole("checkbox", { name: "같은 과목 중복 금지" }),
+  );
+  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  await within(dialog).findByRole("checkbox", { name: "서예 초급 1반" });
+  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+
+  expect(
+    within(dialog).getByText("시간 겹침 허용 · 같은 과목 중복 허용 · 최대 4개"),
+  ).toBeInTheDocument();
+
+  await user.click(
+    within(dialog).getByRole("button", { name: "새 학기 만들기" }),
+  );
+
+  expect(createTermSetup).toHaveBeenCalledWith({
+    name: "2027년 2학기",
+    startsOn: "2027-09-01",
+    endsOn: "2027-12-20",
+    confirmationRequired: true,
+    timeOverlapRule: false,
+    sameSubjectRule: false,
+    maxApplications: 4,
+    fromTermId: recentWithRules.id,
+    courseIds: [COURSE_A.id, COURSE_B.id],
+  });
+});
