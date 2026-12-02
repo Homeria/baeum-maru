@@ -19,7 +19,6 @@ use super::repository;
 use crate::features::auth::middleware::CurrentStaff;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::ApiError;
-use crate::infra::clock::local_today;
 
 /// 강사 요청 주소. 로그인한 요청만 받는 묶음에 들어간다 (ADR 0023).
 pub(crate) fn routes<S>(notices: &ChangeNotices) -> Router<S>
@@ -53,7 +52,7 @@ where
         )
 }
 
-/// 강사를 모두 보여 준다. 이름, 생년 순서.
+/// 강사를 모두 보여 준다. 이름 순서.
 async fn list_instructors(
     State(db): State<SqlitePool>,
 ) -> Result<Json<InstructorListResponse>, ApiError> {
@@ -135,9 +134,9 @@ async fn delete_instructor(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// 본문을 확인한다. 생년은 이 PC의 올해까지 받는다.
+/// 본문을 확인한다.
 fn parse(request: &InstructorRequest) -> Result<NewInstructor, ApiError> {
-    NewInstructor::parse(request.as_input(), local_today().year())
+    NewInstructor::parse(request.as_input())
         .map_err(|errors| ApiError::invalid_input(errors, field_name))
 }
 
@@ -145,6 +144,7 @@ fn parse(request: &InstructorRequest) -> Result<NewInstructor, ApiError> {
 fn field_name(error: &InstructorError) -> &'static str {
     match error {
         InstructorError::EmptyName | InstructorError::NameTooLong => "name",
-        InstructorError::BirthYearOutOfRange => "birthYear",
+        InstructorError::InvalidPhoneNumber => "phone",
+        InstructorError::MemoTooLong => "memo",
     }
 }

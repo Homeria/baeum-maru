@@ -10,13 +10,9 @@ export type CourseResponse = { id: number, termId: number, subjectId: number, su
  */
 instructorId: number | null, 
 /**
- * 정하지 않았으면 `null`.
+ * 정하지 않았으면 `null`. 강사 연락처는 담지 않는다. 이름이 같은 강사는 화면이 강사 목록에서 구분한다.
  */
 instructorName: string | null, 
-/**
- * 정하지 않았거나 생년이 없으면 `null`. 이름이 같은 강사를 구분한다.
- */
-instructorBirthYear: number | null, 
 /**
  * 요일, 시작 시각 순서.
  */

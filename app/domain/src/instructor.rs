@@ -1,5 +1,7 @@
 //! 강사 항목과 형식 확인 (BR-I1).
 
+use crate::{Personal, PhoneNumber};
+
 /// 강사 항목이 형식에 맞지 않는다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum InstructorError {
@@ -9,9 +11,12 @@ pub enum InstructorError {
     /// 이름이 너무 길다.
     #[error("강사 이름은 20자까지 씁니다")]
     NameTooLong,
-    /// 생년이 1900년보다 앞서거나 올해보다 뒤다.
-    #[error("생년은 1900년부터 올해까지 넣습니다")]
-    BirthYearOutOfRange,
+    /// 휴대전화가 전화번호 모양이 아니다. 비었을 때도 같다.
+    #[error("휴대전화는 0으로 시작하는 숫자 9~11자리입니다")]
+    InvalidPhoneNumber,
+    /// 메모가 너무 길다.
+    #[error("메모는 200자까지 씁니다")]
+    MemoTooLong,
 }
 
 /// 강사 이름. 1~20자이고 앞뒤 공백은 지운다. 이름이 같은 강사도 둘 수 있다.
@@ -42,39 +47,43 @@ impl InstructorName {
     }
 }
 
-/// 강사의 생년. 1900년부터 올해까지.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BirthYear(i32);
+/// 강사 메모. 담당 분야, 계약 형태처럼 기관마다 다른 내용을 적는다.
+///
+/// 200자까지이고 앞뒤 공백은 지운다.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstructorMemo(String);
 
-impl BirthYear {
-    /// 가장 이른 생년.
-    pub const MIN: i32 = 1900;
+impl InstructorMemo {
+    /// 가장 긴 글자 수.
+    pub const MAX_CHARS: usize = 200;
 
-    /// `this_year`(올해)를 기준으로 생년을 확인한다.
+    /// 입력한 글자에서 메모를 만든다. 공백뿐이면 메모가 없는 것으로 보고 `None`.
     ///
     /// # Errors
     ///
-    /// 범위 밖이면 [`InstructorError::BirthYearOutOfRange`].
+    /// 200자를 넘으면 [`InstructorError::MemoTooLong`].
     ///
     /// # Examples
     ///
     /// ```
-    /// use baeum_domain::BirthYear;
+    /// use baeum_domain::InstructorMemo;
     ///
-    /// assert!(BirthYear::new(1965, 2026).is_ok());
-    /// assert!(BirthYear::new(2027, 2026).is_err());
+    /// let memo = InstructorMemo::parse(" 요가 담당 ").unwrap();
+    /// assert_eq!(memo.map(|memo| memo.as_str().to_owned()), Some("요가 담당".to_owned()));
+    /// assert_eq!(InstructorMemo::parse("  ").unwrap(), None);
     /// ```
-    pub fn new(year: i64, this_year: i32) -> Result<Self, InstructorError> {
-        i32::try_from(year)
-            .ok()
-            .filter(|year| (Self::MIN..=this_year).contains(year))
-            .map(BirthYear)
-            .ok_or(InstructorError::BirthYearOutOfRange)
+    pub fn parse(input: &str) -> Result<Option<Self>, InstructorError> {
+        let trimmed = input.trim();
+        match trimmed.chars().count() {
+            0 => Ok(None),
+            n if n > Self::MAX_CHARS => Err(InstructorError::MemoTooLong),
+            _ => Ok(Some(InstructorMemo(trimmed.to_owned()))),
+        }
     }
 
-    /// 생년 숫자.
-    pub fn value(self) -> i32 {
-        self.0
+    /// 메모 글자.
+    pub fn as_str(&self) -> &str {
+        &self.0
     }
 }
 
@@ -83,33 +92,46 @@ impl BirthYear {
 pub struct InstructorInput<'a> {
     /// 이름.
     pub name: &'a str,
-    /// 생년. 선택.
-    pub birth_year: Option<i64>,
+    /// 휴대전화. 하이픈과 공백은 지운다.
+    pub phone: &'a str,
+    /// 메모. 선택.
+    pub memo: Option<&'a str>,
 }
 
 /// 확인을 통과한 강사. DB에 저장하기 전의 모양이다.
+///
+/// 휴대전화와 메모는 [`Personal`]로 감싸 로그에 찍히지 않게 한다.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewInstructor {
     name: InstructorName,
-    birth_year: Option<BirthYear>,
+    phone: Personal<PhoneNumber>,
+    memo: Option<Personal<InstructorMemo>>,
 }
 
 impl NewInstructor {
-    /// 입력을 모두 확인한다. 생년은 `this_year`(올해)까지 받는다.
+    /// 입력을 모두 확인한다.
     ///
     /// # Errors
     ///
-    /// 틀린 항목이 있으면 [`InstructorError`]를 항목 순서(이름, 생년)대로 **모두** 모아 돌려준다.
-    pub fn parse(input: InstructorInput<'_>, this_year: i32) -> Result<Self, Vec<InstructorError>> {
+    /// 틀린 항목이 있으면 [`InstructorError`]를 항목 순서(이름, 휴대전화, 메모)대로 **모두** 모아 돌려준다.
+    pub fn parse(input: InstructorInput<'_>) -> Result<Self, Vec<InstructorError>> {
         let name = InstructorName::parse(input.name);
-        let birth_year = input
-            .birth_year
-            .map(|year| BirthYear::new(year, this_year))
-            .transpose();
+        // 형식은 회원 연락처와 같다 (BR-I1)
+        let phone =
+            PhoneNumber::parse(input.phone).map_err(|_| InstructorError::InvalidPhoneNumber);
+        let memo = input
+            .memo
+            .map(InstructorMemo::parse)
+            .transpose()
+            .map(Option::flatten);
 
-        match (name, birth_year) {
-            (Ok(name), Ok(birth_year)) => Ok(NewInstructor { name, birth_year }),
-            (name, birth_year) => Err([name.err(), birth_year.err()]
+        match (name, phone, memo) {
+            (Ok(name), Ok(phone), Ok(memo)) => Ok(NewInstructor {
+                name,
+                phone: Personal::new(phone),
+                memo: memo.map(Personal::new),
+            }),
+            (name, phone, memo) => Err([name.err(), phone.err(), memo.err()]
                 .into_iter()
                 .flatten()
                 .collect()),
@@ -121,9 +143,14 @@ impl NewInstructor {
         &self.name
     }
 
-    /// 생년.
-    pub fn birth_year(&self) -> Option<BirthYear> {
-        self.birth_year
+    /// 휴대전화.
+    pub fn phone(&self) -> &Personal<PhoneNumber> {
+        &self.phone
+    }
+
+    /// 메모. 없으면 `None`.
+    pub fn memo(&self) -> Option<&Personal<InstructorMemo>> {
+        self.memo.as_ref()
     }
 }
 

@@ -66,7 +66,6 @@ const SAMPLE_COURSES: CourseResponse[] = [
     capacity: 20,
     instructorId: null,
     instructorName: null,
-    instructorBirthYear: null,
     schedules: [
       {
         weekday: 1,
@@ -86,7 +85,6 @@ const SAMPLE_COURSES: CourseResponse[] = [
     capacity: 15,
     instructorId: null,
     instructorName: null,
-    instructorBirthYear: null,
     schedules: [
       {
         weekday: 2,

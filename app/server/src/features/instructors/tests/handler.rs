@@ -3,15 +3,19 @@
 use axum::http::{StatusCode, header};
 use serde_json::{Value, json};
 
-use crate::infra::clock::local_today;
 use crate::server::test_support::{
     app, app_as, create, delete, get, json_body, next_change, open_changes, patch, post,
 };
 
 const URI: &str = "/api/instructors";
 
-fn instructor(name: &str, birth_year: Option<i64>) -> String {
-    json!({ "name": name, "birthYear": birth_year }).to_string()
+fn instructor(name: &str, phone: &str, memo: Option<&str>) -> String {
+    json!({ "name": name, "phone": phone, "memo": memo }).to_string()
+}
+
+/// 휴대전화만 다른 강사.
+fn named(name: &str) -> String {
+    instructor(name, "010-0000-9001", None)
 }
 
 fn fields(body: &Value) -> Vec<&str> {
@@ -27,7 +31,12 @@ fn fields(body: &Value) -> Vec<&str> {
 async fn creates_and_lists_instructor() {
     let (_dir, _db, router) = app().await;
 
-    let response = post(router.clone(), URI, &instructor(" 김강사 ", Some(1965))).await;
+    let response = post(
+        router.clone(),
+        URI,
+        &instructor(" 김강사 ", "010-0000-9001", Some(" 요가 담당 ")),
+    )
+    .await;
 
     assert_eq!(response.status(), StatusCode::CREATED);
     let location = response.headers()[header::LOCATION]
@@ -38,17 +47,31 @@ async fn creates_and_lists_instructor() {
     assert_eq!(location, format!("{URI}/{id}"));
     assert_eq!(
         json_body(get(router, URI).await).await,
-        json!({ "items": [{ "id": id, "name": "김강사", "birthYear": 1965 }] })
+        json!({ "items": [{
+            "id": id,
+            "name": "김강사",
+            "phone": "01000009001",
+            "memo": "요가 담당",
+        }] })
     );
 }
 
 #[tokio::test]
-async fn br_i1_same_name_is_allowed_and_listed_by_birth_year() {
+async fn br_i1_same_name_is_allowed_and_listed_by_name_then_id() {
     let (_dir, _db, router) = app().await;
-    let none = create(router.clone(), URI, &instructor("김강사", None)).await;
-    let late = create(router.clone(), URI, &instructor("김강사", Some(1972))).await;
-    let early = create(router.clone(), URI, &instructor("김강사", Some(1965))).await;
-    let other = create(router.clone(), URI, &instructor("가강사", None)).await;
+    let first = create(
+        router.clone(),
+        URI,
+        &instructor("김강사", "01000009001", None),
+    )
+    .await;
+    let second = create(
+        router.clone(),
+        URI,
+        &instructor("김강사", "01000009002", None),
+    )
+    .await;
+    let other = create(router.clone(), URI, &named("가강사")).await;
 
     let list = json_body(get(router, URI).await).await;
 
@@ -58,45 +81,71 @@ async fn br_i1_same_name_is_allowed_and_listed_by_birth_year() {
         .iter()
         .map(|item| &item["id"])
         .collect();
-    assert_eq!(
-        ids,
-        [&json!(other), &json!(early), &json!(late), &json!(none)]
-    );
+    assert_eq!(ids, [&json!(other), &json!(first), &json!(second)]);
 }
 
 #[tokio::test]
 async fn br_i1_invalid_input_returns_every_field() {
     let (_dir, _db, router) = app().await;
+    let long_memo = "가".repeat(201);
 
-    let response = post(router, URI, &instructor(" ", Some(1899))).await;
+    let response = post(router, URI, &instructor(" ", "1234", Some(&long_memo))).await;
 
     assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(fields(&json_body(response).await), ["name", "birthYear"]);
+    assert_eq!(
+        fields(&json_body(response).await),
+        ["name", "phone", "memo"]
+    );
 }
 
 #[tokio::test]
-async fn br_i1_birth_year_runs_up_to_this_year() {
+async fn br_i1_phone_is_required() {
     let (_dir, _db, router) = app().await;
-    let this_year = i64::from(local_today().year());
 
-    let now = post(router.clone(), URI, &instructor("김강사", Some(this_year))).await;
-    let next = post(router, URI, &instructor("김강사", Some(this_year + 1))).await;
+    let blank = post(router.clone(), URI, &instructor("김강사", "", None)).await;
+    let missing = post(router, URI, &json!({ "name": "김강사" }).to_string()).await;
 
-    assert_eq!(now.status(), StatusCode::CREATED);
-    assert_eq!(next.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(fields(&json_body(next).await), ["birthYear"]);
+    assert_eq!(blank.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(fields(&json_body(blank).await), ["phone"]);
+    // 칸을 빼면 JSON 모양이 틀린 것으로 본다
+    assert_eq!(missing.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn blank_memo_is_saved_as_none() {
+    let (_dir, _db, router) = app().await;
+    let id = create(
+        router.clone(),
+        URI,
+        &instructor("김강사", "01000009001", Some("  ")),
+    )
+    .await;
+
+    let body = json_body(get(router, &format!("{URI}/{id}")).await).await;
+
+    assert_eq!(body["memo"], Value::Null);
 }
 
 #[tokio::test]
 async fn gets_and_updates_instructor() {
     let (_dir, _db, router) = app().await;
-    let id = create(router.clone(), URI, &instructor("김강사", Some(1965))).await;
+    let id = create(
+        router.clone(),
+        URI,
+        &instructor("김강사", "01000009001", Some("요가 담당")),
+    )
+    .await;
     let uri = format!("{URI}/{id}");
 
-    let response = patch(router.clone(), &uri, &instructor("박강사", None)).await;
+    let response = patch(
+        router.clone(),
+        &uri,
+        &instructor("박강사", "01000009002", None),
+    )
+    .await;
 
     assert_eq!(response.status(), StatusCode::OK);
-    let expected = json!({ "id": id, "name": "박강사", "birthYear": null });
+    let expected = json!({ "id": id, "name": "박강사", "phone": "01000009002", "memo": null });
     assert_eq!(json_body(response).await, expected);
     assert_eq!(json_body(get(router, &uri).await).await, expected);
 }
@@ -107,7 +156,7 @@ async fn unknown_instructor_is_not_found() {
     let uri = format!("{URI}/999");
 
     let got = get(router.clone(), &uri).await;
-    let patched = patch(router.clone(), &uri, &instructor("김강사", None)).await;
+    let patched = patch(router.clone(), &uri, &named("김강사")).await;
     let deleted = delete(router, &uri).await;
 
     for response in [got, patched, deleted] {
@@ -119,7 +168,7 @@ async fn unknown_instructor_is_not_found() {
 #[tokio::test]
 async fn deletes_instructor() {
     let (_dir, _db, router) = app().await;
-    let id = create(router.clone(), URI, &instructor("김강사", None)).await;
+    let id = create(router.clone(), URI, &named("김강사")).await;
     let uri = format!("{URI}/{id}");
 
     let response = delete(router.clone(), &uri).await;
@@ -133,7 +182,7 @@ async fn temp_staff_can_see_but_not_change_instructors() {
     let (_dir, _db, router) = app_as("temp_staff").await;
 
     let listed = get(router.clone(), URI).await;
-    let created = post(router, URI, &instructor("김강사", None)).await;
+    let created = post(router, URI, &named("김강사")).await;
 
     assert_eq!(listed.status(), StatusCode::OK);
     assert_eq!(created.status(), StatusCode::FORBIDDEN);
@@ -144,7 +193,7 @@ async fn announces_instructor_change() {
     let (_dir, _db, router) = app().await;
     let mut stream = open_changes(router.clone()).await;
 
-    post(router, URI, &instructor("김강사", None)).await;
+    post(router, URI, &named("김강사")).await;
 
     assert_eq!(
         next_change(&mut stream).await.as_deref(),

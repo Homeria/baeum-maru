@@ -51,7 +51,6 @@ const SAMPLE_COURSE: CourseResponse = {
   capacity: 2,
   instructorId: null,
   instructorName: null,
-  instructorBirthYear: null,
   schedules: [
     {
       weekday: 1,

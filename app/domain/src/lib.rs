@@ -34,7 +34,9 @@ pub use course::{
 };
 pub use device::{APPROVAL_WINDOW, ApprovalCode, DeviceError, DeviceName, is_approval_open};
 pub use handover::{DataBundleId, DataBundleIdError, HostCheck, HostIdentity, check_host};
-pub use instructor::{BirthYear, InstructorError, InstructorInput, InstructorName, NewInstructor};
+pub use instructor::{
+    InstructorError, InstructorInput, InstructorMemo, InstructorName, NewInstructor,
+};
 pub use lottery::{
     Allocation, LotteryDraw, LotterySeed, LotteryVersion, OverCapacity, allocate, draw_lottery,
 };

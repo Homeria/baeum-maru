@@ -56,13 +56,13 @@ const SUBJECTS: [(&str, Option<&str>); 9] = [
     ("영어 회화", None),
 ];
 
-/// (이름, 생년). 이름이 같은 강사 한 쌍을 생년으로 구분한다(BR-I1).
-const INSTRUCTORS: [(&str, Option<i64>); 5] = [
-    ("김강사", Some(1965)),
-    ("김강사", Some(1972)),
-    ("이강사", None),
-    ("박강사", Some(1980)),
-    ("최강사", Some(1958)),
+/// (이름, 휴대전화, 메모). 이름이 같은 강사 한 쌍을 휴대전화로 구분한다(BR-I1).
+const INSTRUCTORS: [(&str, &str, Option<&str>); 5] = [
+    ("김강사", "010-0000-9001", Some("요가·필라테스")),
+    ("김강사", "010-0000-9002", None),
+    ("이강사", "010-0000-9003", Some("주 2회 출강")),
+    ("박강사", "010-0000-9004", None),
+    ("최강사", "010-0000-9005", None),
 ];
 
 /// 강좌 하나. 수업 시간은 (요일, 시작, 끝, 강의실 이름).
@@ -218,7 +218,7 @@ pub async fn insert(
     let term_id = insert_term(pool, today, now).await?;
     let room_ids = insert_rooms(pool, now).await?;
     let subject_ids = insert_subjects(pool, now).await?;
-    let instructor_ids = insert_instructors(pool, today, now).await?;
+    let instructor_ids = insert_instructors(pool, now).await?;
 
     let mut course_ids = Vec::with_capacity(COURSES.len());
     for spec in &COURSES {
@@ -349,15 +349,11 @@ async fn insert_subjects(
 }
 
 /// 강사를 넣고 [`INSTRUCTORS`]와 같은 순서로 id를 돌려준다.
-async fn insert_instructors(
-    pool: &SqlitePool,
-    today: Date,
-    now: OffsetDateTime,
-) -> Result<Vec<i64>, SeedError> {
+async fn insert_instructors(pool: &SqlitePool, now: OffsetDateTime) -> Result<Vec<i64>, SeedError> {
     let mut ids = Vec::with_capacity(INSTRUCTORS.len());
-    for (name, birth_year) in INSTRUCTORS {
-        let instructor = NewInstructor::parse(InstructorInput { name, birth_year }, today.year())
-            .map_err(fail("강사"))?;
+    for (name, phone, memo) in INSTRUCTORS {
+        let instructor =
+            NewInstructor::parse(InstructorInput { name, phone, memo }).map_err(fail("강사"))?;
         let id = instructors::insert(pool, &instructor, now)
             .await
             .map_err(fail("강사"))?;

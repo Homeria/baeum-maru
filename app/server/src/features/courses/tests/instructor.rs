@@ -11,8 +11,11 @@ use crate::server::test_support::{
     patch, post,
 };
 
-async fn create_instructor(router: &Router, name: &str, birth_year: Option<i64>) -> i64 {
-    let body = json!({ "name": name, "birthYear": birth_year });
+/// 지어낸 강사 휴대전화.
+const PHONE: &str = "01000009001";
+
+async fn create_instructor(router: &Router, name: &str) -> i64 {
+    let body = json!({ "name": name, "phone": PHONE, "memo": "요가 담당" });
     create(router.clone(), "/api/instructors", &body.to_string()).await
 }
 
@@ -44,14 +47,17 @@ async fn get_course(router: &Router, course_id: i64) -> Value {
 #[tokio::test]
 async fn course_shows_its_instructor() {
     let (_dir, _db, router) = app().await;
-    let instructor_id = create_instructor(&router, "김강사", Some(1965)).await;
+    let instructor_id = create_instructor(&router, "김강사").await;
 
     let (_, _, course_id) = course_with(&router, json!(instructor_id)).await;
 
     let course = get_course(&router, course_id).await;
     assert_eq!(course["instructorId"], instructor_id);
     assert_eq!(course["instructorName"], "김강사");
-    assert_eq!(course["instructorBirthYear"], 1965);
+    // 강사 연락처와 메모는 강좌 응답에 퍼뜨리지 않는다
+    let text = course.to_string();
+    assert!(!text.contains(PHONE), "{text}");
+    assert!(!text.contains("요가 담당"), "{text}");
 }
 
 #[tokio::test]
@@ -75,7 +81,7 @@ async fn unknown_instructor_is_field_error_with_other_references() {
 #[tokio::test]
 async fn br_i2_instructor_used_by_course_is_conflict() {
     let (_dir, _db, router) = app().await;
-    let instructor_id = create_instructor(&router, "김강사", None).await;
+    let instructor_id = create_instructor(&router, "김강사").await;
     course_with(&router, json!(instructor_id)).await;
 
     let response = delete(router, &format!("/api/instructors/{instructor_id}")).await;
@@ -89,7 +95,7 @@ async fn br_i2_instructor_used_by_course_is_conflict() {
 #[tokio::test]
 async fn br_i2_instructor_can_be_deleted_after_course_lets_go() {
     let (_dir, _db, router) = app().await;
-    let instructor_id = create_instructor(&router, "김강사", None).await;
+    let instructor_id = create_instructor(&router, "김강사").await;
     let (_, subject_id, course_id) = course_with(&router, json!(instructor_id)).await;
     let uri = format!("/api/courses/{course_id}");
     patch(router.clone(), &uri, &course(subject_id, json!(null))).await;
@@ -119,7 +125,7 @@ async fn br_i3_instructor_changes_after_selection_closed_without_touching_result
         .await
         .unwrap();
     let before = application_states(&db, drawn.course_id).await;
-    let instructor_id = create_instructor(&router, "김강사", None).await;
+    let instructor_id = create_instructor(&router, "김강사").await;
     let uri = format!("/api/courses/{}", drawn.course_id);
 
     let set = patch(
@@ -140,11 +146,11 @@ async fn br_i3_instructor_changes_after_selection_closed_without_touching_result
 #[tokio::test]
 async fn renamed_instructor_shows_in_course_and_announces_both() {
     let (_dir, _db, router) = app().await;
-    let instructor_id = create_instructor(&router, "김강사", None).await;
+    let instructor_id = create_instructor(&router, "김강사").await;
     let (_, _, course_id) = course_with(&router, json!(instructor_id)).await;
     let mut stream = open_changes(router.clone()).await;
 
-    let body = json!({ "name": "박강사", "birthYear": 1972 }).to_string();
+    let body = json!({ "name": "박강사", "phone": PHONE, "memo": null }).to_string();
     let uri = format!("/api/instructors/{instructor_id}");
     let response = patch(router.clone(), &uri, &body).await;
 
@@ -159,13 +165,12 @@ async fn renamed_instructor_shows_in_course_and_announces_both() {
     );
     let course = get_course(&router, course_id).await;
     assert_eq!(course["instructorName"], "박강사");
-    assert_eq!(course["instructorBirthYear"], 1972);
 }
 
 #[tokio::test]
 async fn br_t7_term_setup_copies_instructor() {
     let (_dir, _db, router) = app().await;
-    let instructor_id = create_instructor(&router, "김강사", None).await;
+    let instructor_id = create_instructor(&router, "김강사").await;
     let (term_id, _, course_id) = course_with(&router, json!(instructor_id)).await;
     let body = json!({
         "name": "2027년 2학기",

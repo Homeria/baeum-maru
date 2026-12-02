@@ -21,7 +21,6 @@ const SAMPLE_COURSES: CourseResponse[] = [
     capacity: 20,
     instructorId: null,
     instructorName: null,
-    instructorBirthYear: null,
     schedules: [],
   },
   {
@@ -34,7 +33,6 @@ const SAMPLE_COURSES: CourseResponse[] = [
     capacity: 15,
     instructorId: null,
     instructorName: null,
-    instructorBirthYear: null,
     schedules: [],
   },
 ];

@@ -98,10 +98,8 @@ pub struct CourseResponse {
     /// 정하지 않았으면 `null`.
     #[ts(type = "number | null")]
     pub instructor_id: Option<i64>,
-    /// 정하지 않았으면 `null`.
+    /// 정하지 않았으면 `null`. 강사 연락처는 담지 않는다. 이름이 같은 강사는 화면이 강사 목록에서 구분한다.
     pub instructor_name: Option<String>,
-    /// 정하지 않았거나 생년이 없으면 `null`. 이름이 같은 강사를 구분한다.
-    pub instructor_birth_year: Option<i32>,
     /// 요일, 시작 시각 순서.
     pub schedules: Vec<ScheduleResponse>,
 }
@@ -132,6 +130,10 @@ pub struct ScheduleRoomResponse {
 
 impl From<CourseRecord> for CourseResponse {
     fn from(record: CourseRecord) -> Self {
+        let (instructor_id, instructor_name) = record
+            .instructor
+            .map(|instructor| (instructor.id, instructor.name))
+            .unzip();
         CourseResponse {
             id: record.id,
             term_id: record.term_id,
@@ -140,9 +142,8 @@ impl From<CourseRecord> for CourseResponse {
             level: record.level,
             section: record.section,
             capacity: record.capacity,
-            instructor_id: record.instructor.as_ref().map(|i| i.id),
-            instructor_name: record.instructor.as_ref().map(|i| i.name.clone()),
-            instructor_birth_year: record.instructor.as_ref().and_then(|i| i.birth_year),
+            instructor_id,
+            instructor_name,
             schedules: record
                 .schedules
                 .into_iter()

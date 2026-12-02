@@ -19,7 +19,6 @@ function makeCourse(
     capacity: 20,
     instructorId: null,
     instructorName: null,
-    instructorBirthYear: null,
     schedules: schedules.map((schedule) => ({ ...schedule, room: null })),
   };
 }

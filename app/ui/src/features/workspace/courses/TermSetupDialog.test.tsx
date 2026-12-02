@@ -45,7 +45,6 @@ const COURSE_A: CourseResponse = {
   capacity: 20,
   instructorId: null,
   instructorName: null,
-  instructorBirthYear: null,
   schedules: [
     {
       weekday: 1,
@@ -66,7 +65,6 @@ const COURSE_B: CourseResponse = {
   capacity: 15,
   instructorId: null,
   instructorName: null,
-  instructorBirthYear: null,
   schedules: [
     {
       weekday: 3,
@@ -87,7 +85,6 @@ const COURSE_OLD: CourseResponse = {
   capacity: 30,
   instructorId: null,
   instructorName: null,
-  instructorBirthYear: null,
   schedules: [
     {
       weekday: 5,

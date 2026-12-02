@@ -5,6 +5,10 @@
  */
 export type InstructorResponse = { id: number, name: string, 
 /**
- * 없으면 `null`. 이름이 같은 강사를 구분한다.
+ * 숫자만(`01012345678`). 이름이 같은 강사를 구분한다.
  */
-birthYear: number | null, };
+phone: string, 
+/**
+ * 없으면 `null`.
+ */
+memo: string | null, };

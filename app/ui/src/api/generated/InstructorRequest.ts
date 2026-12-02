@@ -5,6 +5,10 @@
  */
 export type InstructorRequest = { name: string, 
 /**
- * 선택. 1900~올해. 비웠으면 `null`.
+ * 필수. 하이픈과 공백은 지운다.
  */
-birthYear: number | null, };
+phone: string, 
+/**
+ * 선택. 200자까지. 비웠으면 `null`.
+ */
+memo: string | null, };

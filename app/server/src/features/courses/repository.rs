@@ -35,7 +35,6 @@ pub struct CourseRecord {
 pub struct CourseInstructor {
     pub id: i64,
     pub name: String,
-    pub birth_year: Option<i32>,
 }
 
 /// 저장된 수업 시간 한 줄.
@@ -327,7 +326,7 @@ macro_rules! courses_sql {
         concat!(
             "SELECT c.id, c.term_id, c.subject_id, s.name AS subject_name,
                     c.level, c.section, c.capacity, c.instructor_id,
-                    i.name AS instructor_name, i.birth_year AS instructor_birth_year
+                    i.name AS instructor_name
              FROM courses c
              JOIN subjects s ON s.id = c.subject_id
              LEFT JOIN instructors i ON i.id = c.instructor_id
@@ -379,7 +378,6 @@ struct CourseRow {
     capacity: u16,
     instructor_id: Option<i64>,
     instructor_name: Option<String>,
-    instructor_birth_year: Option<i32>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -439,11 +437,7 @@ async fn read(pool: &SqlitePool, filter: Filter) -> Result<Vec<CourseRecord>, sq
         .map(|row| CourseRecord {
             schedules: by_course.remove(&row.id).unwrap_or_default(),
             instructor: match (row.instructor_id, row.instructor_name) {
-                (Some(id), Some(name)) => Some(CourseInstructor {
-                    id,
-                    name,
-                    birth_year: row.instructor_birth_year,
-                }),
+                (Some(id), Some(name)) => Some(CourseInstructor { id, name }),
                 _ => None,
             },
             id: row.id,

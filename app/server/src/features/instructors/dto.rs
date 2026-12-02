@@ -1,6 +1,6 @@
 //! `/api/instructors`의 요청·응답 JSON 모양과 DB·업무 규칙 타입 사이의 변환.
 
-use baeum_domain::InstructorInput;
+use baeum_domain::{InstructorInput, Personal};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -12,16 +12,18 @@ use super::repository::InstructorRecord;
 #[ts(export)]
 pub struct InstructorRequest {
     pub name: String,
-    /// 선택. 1900~올해. 비웠으면 `null`.
-    #[ts(type = "number | null")]
-    pub birth_year: Option<i64>,
+    /// 필수. 하이픈과 공백은 지운다.
+    pub phone: String,
+    /// 선택. 200자까지. 비웠으면 `null`.
+    pub memo: Option<String>,
 }
 
 impl InstructorRequest {
     pub(super) fn as_input(&self) -> InstructorInput<'_> {
         InstructorInput {
             name: &self.name,
-            birth_year: self.birth_year,
+            phone: &self.phone,
+            memo: self.memo.as_deref(),
         }
     }
 }
@@ -43,8 +45,10 @@ pub struct InstructorResponse {
     #[ts(type = "number")]
     pub id: i64,
     pub name: String,
-    /// 없으면 `null`. 이름이 같은 강사를 구분한다.
-    pub birth_year: Option<i32>,
+    /// 숫자만(`01012345678`). 이름이 같은 강사를 구분한다.
+    pub phone: String,
+    /// 없으면 `null`.
+    pub memo: Option<String>,
 }
 
 impl From<InstructorRecord> for InstructorResponse {
@@ -52,7 +56,8 @@ impl From<InstructorRecord> for InstructorResponse {
         InstructorResponse {
             id: record.id,
             name: record.name,
-            birth_year: record.birth_year,
+            phone: record.phone.into_inner(),
+            memo: record.memo.map(Personal::into_inner),
         }
     }
 }
