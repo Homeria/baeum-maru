@@ -375,6 +375,7 @@ export function IntakePage() {
         <RuleViolationDialog
           violations={violations}
           courses={courses.data.items}
+          maxApplications={current.maxApplications}
           canOverride={canOverride}
           saving={submit.isPending}
           reasonError={reasonError}

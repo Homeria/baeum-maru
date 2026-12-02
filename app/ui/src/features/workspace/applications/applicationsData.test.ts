@@ -60,6 +60,22 @@ describe("violationMessage", () => {
 
     expect(message).toBe("요가 초급: 이미 신청한 강좌");
   });
+
+  test("최대 신청 개수 위반은 상대 강좌 없이 한도와 함께 보여 준다 (BR-A3)", () => {
+    const violation = {
+      courseId: 3,
+      rule: "max_applications" as const,
+      otherCourseId: null,
+      canOverride: true,
+    };
+
+    expect(violationMessage(violation, courses, 3)).toBe(
+      "한글교실: 최대 신청 개수 초과 (최대 3개)",
+    );
+    expect(violationMessage(violation, courses, null)).toBe(
+      "한글교실: 최대 신청 개수 초과",
+    );
+  });
 });
 
 describe("toggleId", () => {

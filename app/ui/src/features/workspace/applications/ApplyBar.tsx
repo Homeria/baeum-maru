@@ -28,6 +28,8 @@ export interface ApplyBarProps {
   /** 고른 강좌. 고른 순서. */
   chosen: readonly number[];
   courses: readonly CourseResponse[];
+  /** 학기 최대 신청 개수(BR-A3). 위반 창에 함께 보여 준다. */
+  maxApplications: number | null;
   /** 우선 배정 사유. 없으면 우선 배정 칸을 보여 주지 않는다. */
   reasons: readonly PriorityReasonResponse[];
   /** 고른 강좌에 붙일 사유. */
@@ -51,6 +53,7 @@ export function ApplyBar({
   memberId,
   chosen,
   courses,
+  maxApplications,
   reasons,
   priorities,
   onTogglePriority,
@@ -192,6 +195,7 @@ export function ApplyBar({
         <RuleViolationDialog
           violations={violations}
           courses={courses}
+          maxApplications={maxApplications}
           canOverride={canOverride}
           saving={submit.isPending}
           reasonError={reasonError}
