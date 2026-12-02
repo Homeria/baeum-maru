@@ -23,6 +23,7 @@ pub enum ChangeKind {
     Room,
     PriorityReason,
     Subject,
+    Instructor,
     Term,
     Course,
     /// 신청을 넣거나 지우거나 우선 사유를 바꿨다.

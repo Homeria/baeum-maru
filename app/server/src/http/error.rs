@@ -45,6 +45,10 @@ pub enum ApiError {
     PriorityReasonInUse,
     /// BR-R2: 수업 시간이 쓰는 강의실은 지울 수 없다.
     RoomInUse,
+    /// 주소의 id인 강사가 없다.
+    InstructorNotFound,
+    /// BR-I2: 강좌가 쓰는 강사는 지울 수 없다.
+    InstructorInUse,
     /// BR-T1: 학기 이름은 겹치지 않는다.
     DuplicateTermName,
     /// 주소의 id인 학기가 없다.
@@ -180,6 +184,8 @@ pub enum ErrorCode {
     PriorityReasonNotFound,
     PriorityReasonInUse,
     RoomInUse,
+    InstructorNotFound,
+    InstructorInUse,
     DuplicateTermName,
     TermNotFound,
     TermInUse,
@@ -350,6 +356,20 @@ impl IntoResponse for ApiError {
                 ErrorCode::RoomInUse,
                 "강좌의 수업 시간이 쓰는 강의실은 지울 수 없습니다. 지난 학기 강좌도 이 강의실을 씁니다",
                 Some("BR-R2"),
+                Vec::new(),
+            ),
+            ApiError::InstructorNotFound => (
+                StatusCode::NOT_FOUND,
+                ErrorCode::InstructorNotFound,
+                "강사를 찾지 못했습니다. 지워졌을 수 있습니다",
+                None,
+                Vec::new(),
+            ),
+            ApiError::InstructorInUse => (
+                StatusCode::CONFLICT,
+                ErrorCode::InstructorInUse,
+                "강좌가 쓰는 강사는 지울 수 없습니다. 지난 학기 강좌도 이 강사를 씁니다",
+                Some("BR-I2"),
                 Vec::new(),
             ),
             ApiError::DuplicateTermName => (

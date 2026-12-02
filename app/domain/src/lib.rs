@@ -12,6 +12,7 @@ mod application;
 mod course;
 mod device;
 mod handover;
+mod instructor;
 mod lottery;
 mod member;
 mod personal;
@@ -33,6 +34,7 @@ pub use course::{
 };
 pub use device::{APPROVAL_WINDOW, ApprovalCode, DeviceError, DeviceName, is_approval_open};
 pub use handover::{DataBundleId, DataBundleIdError, HostCheck, HostIdentity, check_host};
+pub use instructor::{BirthYear, InstructorError, InstructorInput, InstructorName, NewInstructor};
 pub use lottery::{
     Allocation, LotteryDraw, LotterySeed, LotteryVersion, OverCapacity, allocate, draw_lottery,
 };
