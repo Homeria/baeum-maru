@@ -29,6 +29,8 @@ describe("violationMessage", () => {
       level,
       section: null,
       capacity: 20,
+      instructorId: null,
+      instructorName: null,
       schedules: [],
     }) satisfies CourseResponse;
   const courses = [course(1, "요가", "초급"), course(3, "한글교실", null)];

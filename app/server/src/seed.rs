@@ -107,7 +107,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn fills_staff_term_rooms_subjects_and_courses() {
+    async fn fills_staff_term_rooms_subjects_instructors_and_courses() {
         let dir = tempfile::tempdir().unwrap();
 
         let report = run(dir.path()).await.unwrap();
@@ -118,6 +118,15 @@ mod tests {
         assert_eq!(count(&pool, "SELECT COUNT(*) FROM rooms").await, 9);
         assert_eq!(count(&pool, "SELECT COUNT(*) FROM subjects").await, 9);
         assert_eq!(count(&pool, "SELECT COUNT(*) FROM courses").await, 12);
+        assert_eq!(count(&pool, "SELECT COUNT(*) FROM instructors").await, 5);
+        assert_eq!(
+            count(
+                &pool,
+                "SELECT COUNT(*) FROM courses WHERE instructor_id IS NULL"
+            )
+            .await,
+            3
+        );
         assert_eq!(
             count(&pool, "SELECT COUNT(*) FROM course_schedules").await,
             15

@@ -66,6 +66,8 @@ const SAMPLE_COURSE: CourseResponse = {
   level: "초급",
   section: "1반",
   capacity: 2,
+  instructorId: null,
+  instructorName: null,
   schedules: [],
 };
 

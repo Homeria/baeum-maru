@@ -79,7 +79,7 @@ pub enum Action {
     DeleteMembers,
     /// 학기·강좌 등록·고치기·지우기.
     EditCourses,
-    /// 기초 정보(과목·강의실) 등록·고치기·지우기.
+    /// 기초 정보(과목·강의실·강사) 등록·고치기·지우기.
     EditReferenceData,
     /// 신청 받기·지우기.
     TakeApplications,

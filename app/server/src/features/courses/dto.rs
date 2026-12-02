@@ -22,6 +22,9 @@ pub struct CourseRequest {
     /// 넣지 않았으면 `null`.
     #[ts(type = "number | null")]
     pub capacity: Option<i64>,
+    /// BR-I3: 선택. 정하지 않았으면 `null`. 고칠 때도 늘 보낸다(빼면 비운다).
+    #[ts(type = "number | null")]
+    pub instructor_id: Option<i64>,
     /// 화면 순서대로. 오류의 줄 번호가 이 순서를 따른다.
     pub schedules: Vec<ScheduleRequest>,
 }
@@ -62,6 +65,7 @@ impl CourseRequest {
             level: self.level.as_deref(),
             section: self.section.as_deref(),
             capacity: self.capacity,
+            instructor_id: self.instructor_id,
             schedules,
         })
     }
@@ -91,6 +95,11 @@ pub struct CourseResponse {
     pub level: Option<String>,
     pub section: Option<String>,
     pub capacity: u16,
+    /// 정하지 않았으면 `null`.
+    #[ts(type = "number | null")]
+    pub instructor_id: Option<i64>,
+    /// 정하지 않았으면 `null`. 강사 연락처는 담지 않는다. 이름이 같은 강사는 화면이 강사 목록에서 구분한다.
+    pub instructor_name: Option<String>,
     /// 요일, 시작 시각 순서.
     pub schedules: Vec<ScheduleResponse>,
 }
@@ -121,6 +130,10 @@ pub struct ScheduleRoomResponse {
 
 impl From<CourseRecord> for CourseResponse {
     fn from(record: CourseRecord) -> Self {
+        let (instructor_id, instructor_name) = record
+            .instructor
+            .map(|instructor| (instructor.id, instructor.name))
+            .unzip();
         CourseResponse {
             id: record.id,
             term_id: record.term_id,
@@ -129,6 +142,8 @@ impl From<CourseRecord> for CourseResponse {
             level: record.level,
             section: record.section,
             capacity: record.capacity,
+            instructor_id,
+            instructor_name,
             schedules: record
                 .schedules
                 .into_iter()

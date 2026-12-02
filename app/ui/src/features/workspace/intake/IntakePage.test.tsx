@@ -64,6 +64,8 @@ const SAMPLE_COURSES: CourseResponse[] = [
     level: "초급",
     section: "1반",
     capacity: 20,
+    instructorId: null,
+    instructorName: null,
     schedules: [
       {
         weekday: 1,
@@ -81,6 +83,8 @@ const SAMPLE_COURSES: CourseResponse[] = [
     level: null,
     section: null,
     capacity: 15,
+    instructorId: null,
+    instructorName: null,
     schedules: [
       {
         weekday: 2,

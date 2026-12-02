@@ -3,4 +3,4 @@
 /**
  * 바뀐 데이터의 종류. 이름은 용어집의 영어 이름을 소문자와 밑줄로 쓴다(ADR 0008 구현 메모).
  */
-export type ChangeKind = "member" | "room" | "priority_reason" | "subject" | "term" | "course" | "application" | "selection" | "staff" | "device" | "backup";
+export type ChangeKind = "member" | "room" | "priority_reason" | "subject" | "instructor" | "term" | "course" | "application" | "selection" | "staff" | "device" | "backup";

@@ -53,6 +53,7 @@ describe("toCourseRequest", () => {
       level: "",
       section: "",
       capacity: null,
+      instructorId: null,
       schedules: [{ weekday: 1, start: "", end: "", roomId: null }],
     });
   });
@@ -66,6 +67,8 @@ describe("toCourseRequest", () => {
       level: "초급",
       section: null,
       capacity: 20,
+      instructorId: 7,
+      instructorName: "김강사",
       schedules: [schedule(1, "10:00", "11:00", ROOM_201)],
     });
 
@@ -74,6 +77,7 @@ describe("toCourseRequest", () => {
       level: "초급",
       section: "",
       capacity: 20,
+      instructorId: 7,
       schedules: [{ weekday: 1, start: "10:00", end: "11:00", roomId: 3 }],
     });
   });

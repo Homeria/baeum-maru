@@ -20,6 +20,7 @@ import {
   type TermFormErrors,
   type TermFormValues,
 } from "../terms/termFormData";
+import { courseInstructorLabel } from "../instructors/instructorFormData";
 import { TermRuleFields } from "../terms/TermRuleFields";
 import { createTermSetup, listCourses } from "./api";
 import { courseName, scheduleSummary } from "./courseFormData";
@@ -40,6 +41,8 @@ export interface TermSetupDialogProps {
   terms: readonly TermResponse[];
   /** 강의실 이름에 건물을 붙일지. 건물이 여럿일 때만. */
   showBuilding: boolean;
+  /** 강사 id별 표시 이름 맵. 동명이인을 휴대전화 뒷자리로 구분할 때 쓴다. */
+  instructorLabels?: ReadonlyMap<number, string>;
   /** 저장을 마쳤다. `termId`는 새 학기 id, `notice`는 보여 줄 알림. */
   onCompleted: (termId: number, notice: string) => void;
   /** 저장하지 않고 닫는다. */
@@ -49,9 +52,11 @@ export interface TermSetupDialogProps {
 function courseDescription(
   course: CourseResponse,
   showBuilding: boolean,
+  instructorLabels?: ReadonlyMap<number, string>,
 ): string {
   const summary = scheduleSummary(course.schedules, showBuilding);
-  return [`정원 ${course.capacity}명`, summary.times, summary.room]
+  const instructor = courseInstructorLabel(course, instructorLabels);
+  return [`정원 ${course.capacity}명`, instructor, summary.times, summary.room]
     .filter((part) => part.length > 0)
     .join(" · ");
 }
@@ -65,6 +70,7 @@ function courseDescription(
 export function TermSetupDialog({
   terms,
   showBuilding,
+  instructorLabels,
   onCompleted,
   onCancel,
 }: TermSetupDialogProps) {
@@ -533,7 +539,11 @@ export function TermSetupDialog({
                       >
                         <Checkbox
                           label={courseName(course)}
-                          description={courseDescription(course, showBuilding)}
+                          description={courseDescription(
+                            course,
+                            showBuilding,
+                            instructorLabels,
+                          )}
                           checked={checked}
                           onChange={(event) =>
                             toggleCourse(course.id, event.target.checked)

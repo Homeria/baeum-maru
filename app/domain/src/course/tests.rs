@@ -19,6 +19,7 @@ fn input() -> CourseInput<'static> {
         level: Some("초급"),
         section: Some("1반"),
         capacity: Some(20),
+        instructor_id: None,
         schedules: vec![
             row(Weekday::Monday, "10:00", "11:00"),
             row(Weekday::Wednesday, "10:00", "11:00"),
@@ -203,6 +204,7 @@ fn collects_every_error_in_screen_order() {
         level: Some(&"가".repeat(21)),
         section: None,
         capacity: None,
+        instructor_id: None,
         schedules: Vec::new(),
     })
     .unwrap_err();

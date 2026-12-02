@@ -43,6 +43,8 @@ const COURSE_A: CourseResponse = {
   level: "초급",
   section: "1반",
   capacity: 20,
+  instructorId: null,
+  instructorName: null,
   schedules: [
     {
       weekday: 1,
@@ -61,6 +63,8 @@ const COURSE_B: CourseResponse = {
   level: null,
   section: null,
   capacity: 15,
+  instructorId: null,
+  instructorName: null,
   schedules: [
     {
       weekday: 3,
@@ -79,6 +83,8 @@ const COURSE_OLD: CourseResponse = {
   level: null,
   section: null,
   capacity: 30,
+  instructorId: null,
+  instructorName: null,
   schedules: [
     {
       weekday: 5,
@@ -93,6 +99,7 @@ function renderDialog(
   terms: readonly TermResponse[] = [TERM_RECENT, TERM_OLD],
   options: {
     showBuilding?: boolean;
+    instructorLabels?: ReadonlyMap<number, string>;
     onCompleted?: (termId: number, notice: string) => void;
     onCancel?: () => void;
   } = {},
@@ -107,6 +114,7 @@ function renderDialog(
       <TermSetupDialog
         terms={terms}
         showBuilding={options.showBuilding ?? false}
+        instructorLabels={options.instructorLabels}
         onCompleted={onCompleted}
         onCancel={onCancel}
       />
@@ -418,4 +426,46 @@ test("최근 학기의 신청 규칙을 미리 채우고 1단계에서 최대 �
     fromTermId: recentWithRules.id,
     courseIds: [COURSE_A.id, COURSE_B.id],
   });
+});
+
+test("2단계 강좌 가져오기 목록에서 강사 이름(동명이인은 휴대전화 뒷자리 구분)을 함께 보여 준다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listCourses).mockResolvedValue({
+    items: [
+      {
+        ...COURSE_A,
+        instructorId: 30,
+        instructorName: "김강사",
+      },
+      {
+        ...COURSE_B,
+        instructorId: 31,
+        instructorName: "김강사",
+      },
+    ],
+  });
+
+  renderDialog([TERM_RECENT], {
+    showBuilding: true,
+    instructorLabels: new Map([
+      [30, "김강사(9001)"],
+      [31, "김강사(9002)"],
+    ]),
+  });
+  const dialog = screen.getByRole("dialog", { name: "새 학기 준비" });
+  await user.type(within(dialog).getByLabelText("이름"), "2027년 2학기");
+  await user.type(within(dialog).getByLabelText("시작일"), "20270901");
+  await user.type(within(dialog).getByLabelText("종료일"), "20271220");
+  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+
+  expect(
+    await within(dialog).findByText(
+      "정원 20명 · 김강사(9001) · 월 10:00~11:00 · 본관 201호",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).getByText(
+      "정원 15명 · 김강사(9002) · 수 14:00~15:00 · 별관 강당",
+    ),
+  ).toBeInTheDocument();
 });

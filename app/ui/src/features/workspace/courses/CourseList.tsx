@@ -7,6 +7,7 @@ import {
   type DataTableColumn,
 } from "../../../components/surface/DataTable";
 import { Button } from "../../../components/ui/Button";
+import { courseInstructorLabel } from "../instructors/instructorFormData";
 import { scheduleSummary } from "./courseFormData";
 import styles from "./CourseList.module.css";
 
@@ -15,6 +16,8 @@ export interface CourseListProps {
   courses: UseQueryResult<CourseListResponse>;
   /** 강의실 이름에 건물을 붙일지. 건물이 여럿일 때만. */
   showBuilding: boolean;
+  /** 강사 id별 표시 이름 맵. 동명이인을 휴대전화 뒷자리로 구분할 때 쓴다. */
+  instructorLabels?: ReadonlyMap<number, string>;
   /** 고치는 중인 강좌. 그 줄을 강조한다. */
   selectedId: number | null;
   /** 강좌를 등록하거나 고칠 수 있는지 여부. */
@@ -27,10 +30,12 @@ export interface CourseListProps {
  * 한 학기의 전체 폭 강좌 표.
  *
  * 여러 요일·시간대가 있는 수업 시간은 셀 안에서 줄바꿈해 가독성을 높인다.
+ * 강사가 지정된 강좌가 하나 이상일 때만 강사 열을 보여 준다.
  */
 export function CourseList({
   courses,
   showBuilding,
+  instructorLabels,
   selectedId,
   canEdit,
   onSelect,
@@ -38,6 +43,7 @@ export function CourseList({
 }: CourseListProps) {
   const { data, isPending, isError, error, refetch } = courses;
   const rows = data?.items ?? [];
+  const showInstructor = rows.some((course) => course.instructorName !== null);
 
   const columns: DataTableColumn<CourseResponse>[] = [
     {
@@ -65,6 +71,17 @@ export function CourseList({
       align: "right",
       render: (course) => `${course.capacity}명`,
     },
+    ...(showInstructor
+      ? [
+          {
+            key: "instructor",
+            header: "강사",
+            width: "132px",
+            render: (course: CourseResponse) =>
+              courseInstructorLabel(course, instructorLabels),
+          },
+        ]
+      : []),
     {
       key: "schedules",
       header: "수업 시간",

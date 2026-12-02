@@ -1,10 +1,10 @@
-//! 직원, 학기, 강의실, 과목, 강좌 더미 데이터.
+//! 직원, 학기, 강의실, 과목, 강사, 강좌 더미 데이터.
 
 use std::collections::HashMap;
 
 use baeum_domain::{
-    CourseInput, MaxApplications, NewCourse, NewRoom, NewStaff, NewSubject, NewTerm, Role,
-    RoomInput, ScheduleInput, StaffInput, SubjectInput, TermInput,
+    CourseInput, InstructorInput, MaxApplications, NewCourse, NewInstructor, NewRoom, NewStaff,
+    NewSubject, NewTerm, Role, RoomInput, ScheduleInput, StaffInput, SubjectInput, TermInput,
 };
 use sqlx::SqlitePool;
 use time::Weekday::{Friday, Monday, Thursday, Tuesday, Wednesday};
@@ -12,6 +12,7 @@ use time::{Date, Duration, OffsetDateTime, Weekday};
 
 use super::{SeedError, fail};
 use crate::features::courses::repository as courses;
+use crate::features::instructors::repository as instructors;
 use crate::features::rooms::repository as rooms;
 use crate::features::staff::repository as staff;
 use crate::features::subjects::repository as subjects;
@@ -55,12 +56,23 @@ const SUBJECTS: [(&str, Option<&str>); 9] = [
     ("영어 회화", None),
 ];
 
+/// (이름, 휴대전화, 메모). 이름이 같은 강사 한 쌍을 휴대전화로 구분한다(BR-I1).
+const INSTRUCTORS: [(&str, &str, Option<&str>); 5] = [
+    ("김강사", "010-0000-9001", Some("요가·필라테스")),
+    ("김강사", "010-0000-9002", None),
+    ("이강사", "010-0000-9003", Some("주 2회 출강")),
+    ("박강사", "010-0000-9004", None),
+    ("최강사", "010-0000-9005", None),
+];
+
 /// 강좌 하나. 수업 시간은 (요일, 시작, 끝, 강의실 이름).
 pub struct CourseSpec {
     pub subject: &'static str,
     level: Option<&'static str>,
     section: Option<&'static str>,
     capacity: u16,
+    /// [`INSTRUCTORS`]에서의 자리. 강사를 정하지 않은 강좌도 둔다(BR-I3).
+    instructor: Option<usize>,
     schedules: &'static [(Weekday, &'static str, &'static str, &'static str)],
     /// 넣을 신청 수. 정원과 견줘 신청 없음, 미만, 같음, 조금 넘음, 두 배 가까이가 모두 나오게 했다.
     pub demand: usize,
@@ -73,6 +85,7 @@ pub const COURSES: [CourseSpec; 12] = [
         level: Some("초급"),
         section: Some("1반"),
         capacity: 20,
+        instructor: Some(0),
         schedules: &[
             (Monday, "09:00", "10:30", "다목적실"),
             (Wednesday, "09:00", "10:30", "다목적실"),
@@ -84,6 +97,7 @@ pub const COURSES: [CourseSpec; 12] = [
         level: Some("초급"),
         section: Some("2반"),
         capacity: 20,
+        instructor: Some(0),
         schedules: &[
             (Tuesday, "09:00", "10:30", "다목적실"),
             (Thursday, "09:00", "10:30", "다목적실"),
@@ -95,6 +109,7 @@ pub const COURSES: [CourseSpec; 12] = [
         level: Some("중급"),
         section: None,
         capacity: 15,
+        instructor: Some(1),
         schedules: &[(Friday, "09:00", "10:30", "다목적실")],
         demand: 15,
     },
@@ -103,6 +118,7 @@ pub const COURSES: [CourseSpec; 12] = [
         level: None,
         section: None,
         capacity: 30,
+        instructor: Some(2),
         schedules: &[(Tuesday, "13:00", "14:30", "체력단련실")],
         demand: 45,
     },
@@ -111,6 +127,7 @@ pub const COURSES: [CourseSpec; 12] = [
         level: Some("초급"),
         section: None,
         capacity: 12,
+        instructor: None,
         schedules: &[
             (Wednesday, "14:00", "16:00", "체력단련실"),
             (Friday, "14:00", "16:00", "체력단련실"),
@@ -122,6 +139,7 @@ pub const COURSES: [CourseSpec; 12] = [
         level: None,
         section: None,
         capacity: 30,
+        instructor: Some(3),
         schedules: &[(Thursday, "10:00", "12:00", "강당")],
         demand: 30,
     },
@@ -130,6 +148,7 @@ pub const COURSES: [CourseSpec; 12] = [
         level: Some("초급"),
         section: None,
         capacity: 10,
+        instructor: None,
         schedules: &[(Monday, "13:00", "14:30", "음악실")],
         demand: 0,
     },
@@ -138,6 +157,7 @@ pub const COURSES: [CourseSpec; 12] = [
         level: None,
         section: None,
         capacity: 15,
+        instructor: Some(4),
         schedules: &[(Tuesday, "10:00", "12:00", "201호")],
         demand: 18,
     },
@@ -146,6 +166,7 @@ pub const COURSES: [CourseSpec; 12] = [
         level: Some("초급"),
         section: None,
         capacity: 12,
+        instructor: Some(4),
         schedules: &[(Wednesday, "10:00", "12:00", "202호")],
         demand: 5,
     },
@@ -154,6 +175,7 @@ pub const COURSES: [CourseSpec; 12] = [
         level: Some("기초"),
         section: None,
         capacity: 20,
+        instructor: Some(1),
         schedules: &[(Monday, "10:00", "11:30", "101호")],
         demand: 33,
     },
@@ -162,6 +184,7 @@ pub const COURSES: [CourseSpec; 12] = [
         level: Some("심화"),
         section: None,
         capacity: 5,
+        instructor: Some(1),
         schedules: &[(Thursday, "13:00", "14:30", "101호")],
         demand: 9,
     },
@@ -170,6 +193,7 @@ pub const COURSES: [CourseSpec; 12] = [
         level: None,
         section: None,
         capacity: 10,
+        instructor: None,
         schedules: &[(Friday, "13:00", "14:30", "102호")],
         demand: 10,
     },
@@ -194,10 +218,11 @@ pub async fn insert(
     let term_id = insert_term(pool, today, now).await?;
     let room_ids = insert_rooms(pool, now).await?;
     let subject_ids = insert_subjects(pool, now).await?;
+    let instructor_ids = insert_instructors(pool, now).await?;
 
     let mut course_ids = Vec::with_capacity(COURSES.len());
     for spec in &COURSES {
-        let course = course_input(spec, &subject_ids, &room_ids)?;
+        let course = course_input(spec, &subject_ids, &room_ids, &instructor_ids)?;
         let id = courses::insert(pool, term_id, &course, now)
             .await
             .map_err(fail("강좌"))?;
@@ -323,10 +348,25 @@ async fn insert_subjects(
     Ok(ids)
 }
 
+/// 강사를 넣고 [`INSTRUCTORS`]와 같은 순서로 id를 돌려준다.
+async fn insert_instructors(pool: &SqlitePool, now: OffsetDateTime) -> Result<Vec<i64>, SeedError> {
+    let mut ids = Vec::with_capacity(INSTRUCTORS.len());
+    for (name, phone, memo) in INSTRUCTORS {
+        let instructor =
+            NewInstructor::parse(InstructorInput { name, phone, memo }).map_err(fail("강사"))?;
+        let id = instructors::insert(pool, &instructor, now)
+            .await
+            .map_err(fail("강사"))?;
+        ids.push(id);
+    }
+    Ok(ids)
+}
+
 fn course_input(
     spec: &CourseSpec,
     subject_ids: &HashMap<&'static str, i64>,
     room_ids: &HashMap<&'static str, i64>,
+    instructor_ids: &[i64],
 ) -> Result<NewCourse, SeedError> {
     let schedules = spec
         .schedules
@@ -343,6 +383,9 @@ fn course_input(
         level: spec.level,
         section: spec.section,
         capacity: Some(i64::from(spec.capacity)),
+        instructor_id: spec
+            .instructor
+            .and_then(|index| instructor_ids.get(index).copied()),
         schedules,
     })
     .map_err(fail("강좌"))

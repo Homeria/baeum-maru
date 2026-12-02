@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { Tabs, type TabItem } from "../../../components/tabs/Tabs";
+import { InstructorsPage } from "../instructors/InstructorsPage";
 import { PriorityReasonsPage } from "../priority-reasons/PriorityReasonsPage";
 import { RoomsPage } from "../rooms/RoomsPage";
 import { SubjectsPage } from "../subjects/SubjectsPage";
 import styles from "./ReferenceDataPage.module.css";
 
-type ListKey = "subjects" | "rooms" | "priorityReasons";
+type ListKey = "subjects" | "rooms" | "instructors" | "priorityReasons";
 
 const LISTS: readonly TabItem<ListKey>[] = [
   { key: "subjects", label: "과목" },
   { key: "rooms", label: "강의실" },
+  { key: "instructors", label: "강사" },
   { key: "priorityReasons", label: "우선 배정 사유" },
 ];
 
@@ -32,6 +34,7 @@ export function ReferenceDataPage() {
       <div role="tabpanel" className={styles.content}>
         {list === "subjects" && <SubjectsPage />}
         {list === "rooms" && <RoomsPage />}
+        {list === "instructors" && <InstructorsPage />}
         {list === "priorityReasons" && <PriorityReasonsPage />}
       </div>
     </div>

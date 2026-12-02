@@ -8,6 +8,8 @@ use crate::infra::db::is_unique_violation;
 pub enum MissingReference {
     #[error("목록에 없는 과목입니다. 다시 골라 주세요")]
     Subject,
+    #[error("목록에 없는 강사입니다. 다시 골라 주세요")]
+    Instructor,
     /// `row`는 요청의 몇 번째 수업 시간인지(1부터)다.
     #[error("{row}번째 수업 시간: 목록에 없는 강의실입니다. 다시 골라 주세요")]
     Room { row: usize },
@@ -19,8 +21,8 @@ pub enum SaveCourseError {
     /// 강좌를 넣을 학기가 없다.
     #[error("학기를 찾지 못했습니다")]
     TermNotFound,
-    /// 고른 과목이나 강의실이 없다. 없는 것을 모두 모았다.
-    #[error("목록에 없는 과목이나 강의실을 골랐습니다")]
+    /// 고른 과목, 강사, 강의실이 없다. 없는 것을 모두 모았다.
+    #[error("목록에 없는 과목, 강사, 강의실을 골랐습니다")]
     MissingReferences(Vec<MissingReference>),
     /// BR-T3: 같은 학기 안에서 과목·수준·반이 모두 같은 강좌는 하나뿐이다.
     #[error("같은 학기에 같은 강좌가 있습니다")]

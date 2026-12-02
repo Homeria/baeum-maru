@@ -2,7 +2,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
+import { HostError } from "../../../api/client";
 import { setSession, type Session } from "../../../api/session";
+import {
+  createInstructor,
+  deleteInstructor,
+  listInstructors,
+  updateInstructor,
+} from "../instructors/api";
 import {
   createPriorityReason,
   deletePriorityReason,
@@ -30,6 +37,13 @@ vi.mock("../rooms/api", () => ({
   createRoom: vi.fn(),
   updateRoom: vi.fn(),
   deleteRoom: vi.fn(),
+}));
+
+vi.mock("../instructors/api", () => ({
+  listInstructors: vi.fn(),
+  createInstructor: vi.fn(),
+  updateInstructor: vi.fn(),
+  deleteInstructor: vi.fn(),
 }));
 
 vi.mock("../priority-reasons/api", () => ({
@@ -81,6 +95,22 @@ beforeEach(() => {
     name: "201호",
   });
   vi.mocked(deleteRoom).mockResolvedValue(undefined);
+
+  vi.mocked(listInstructors).mockResolvedValue({
+    items: [
+      { id: 30, name: "김강사", phone: "01000009001", memo: "수채화·서예" },
+      { id: 31, name: "김강사", phone: "01000009002", memo: null },
+      { id: 32, name: "이강사", phone: "01000009003", memo: "요가" },
+    ],
+  });
+  vi.mocked(createInstructor).mockResolvedValue({ id: 33 });
+  vi.mocked(updateInstructor).mockResolvedValue({
+    id: 30,
+    name: "김강사",
+    phone: "01000009001",
+    memo: "수채화·서예",
+  });
+  vi.mocked(deleteInstructor).mockResolvedValue(undefined);
 
   vi.mocked(listPriorityReasons).mockResolvedValue({
     items: [{ id: 20, name: "지난 학기 반장", method: "guaranteed" }],
@@ -174,4 +204,72 @@ test("우선 배정 사유 탭은 일반 직원에게는 안내만 띄우고 관
     name: "기초생활수급자",
     method: "guaranteed",
   });
+});
+
+test("강사 탭에서 동명이인을 휴대전화 뒷자리로 구분해 보이고 등록·사용 중 삭제 거부를 처리한다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(deleteInstructor).mockRejectedValueOnce(
+    new HostError(
+      409,
+      "강좌에서 쓰고 있는 강사는 지울 수 없습니다",
+      "INSTRUCTOR_IN_USE",
+      "BR-I2",
+    ),
+  );
+  renderPage("staff");
+
+  await user.click(screen.getByRole("tab", { name: "강사" }));
+  expect(await screen.findByText("김강사(9001)")).toBeInTheDocument();
+  expect(screen.getByText("김강사(9002)")).toBeInTheDocument();
+  expect(screen.getByText("이강사")).toBeInTheDocument();
+  expect(screen.getByText("010-0000-9001")).toBeInTheDocument();
+  expect(screen.getByText("수채화·서예")).toBeInTheDocument();
+
+  // 새 강사 등록
+  await user.click(screen.getByRole("button", { name: "강사 등록" }));
+  const createDrawer = screen.getByRole("dialog", { name: "새 강사 등록" });
+  await user.type(within(createDrawer).getByLabelText("이름"), "박강사");
+  await user.type(
+    within(createDrawer).getByLabelText("휴대전화"),
+    "010-0000-9004",
+  );
+  await user.type(within(createDrawer).getByLabelText("메모"), "도예 전문");
+  await user.click(within(createDrawer).getByRole("button", { name: "등록" }));
+  expect(createInstructor).toHaveBeenCalledWith({
+    name: "박강사",
+    phone: "010-0000-9004",
+    memo: "도예 전문",
+  });
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "등록했습니다: 박강사",
+  );
+
+  // 강좌에서 쓰는 강사를 지우면 오류 문구가 서랍에 보인다 (BR-I2)
+  const editButtons = screen.getAllByRole("button", { name: "고치기" });
+  await user.click(editButtons[0]);
+  const editDrawer = screen.getByRole("dialog", { name: "강사 고치기" });
+  await user.click(within(editDrawer).getByRole("button", { name: "지우기" }));
+  const confirm = screen.getByRole("dialog", {
+    name: "김강사 강사를 지울까요?",
+  });
+  await user.click(within(confirm).getByRole("button", { name: "지우기" }));
+  expect(
+    await within(editDrawer).findByText(
+      "강좌에서 쓰고 있는 강사는 지울 수 없습니다",
+    ),
+  ).toBeInTheDocument();
+});
+
+test("임시 직원에게는 강사 등록·고치기 버튼을 숨긴다", async () => {
+  const user = userEvent.setup();
+  renderPage("temp_staff");
+
+  await user.click(screen.getByRole("tab", { name: "강사" }));
+  expect(await screen.findByText("이강사")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "강사 등록" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "고치기" }),
+  ).not.toBeInTheDocument();
 });

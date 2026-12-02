@@ -24,8 +24,17 @@ pub struct CourseRecord {
     pub level: Option<String>,
     pub section: Option<String>,
     pub capacity: u16,
+    /// BR-I3: 정하지 않았으면 `None`.
+    pub instructor: Option<CourseInstructor>,
     /// 요일, 시작 시각 순서.
     pub schedules: Vec<ScheduleRecord>,
+}
+
+/// 강좌의 강사. 목록에 보여 줄 만큼만.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CourseInstructor {
+    pub id: i64,
+    pub name: String,
 }
 
 /// 저장된 수업 시간 한 줄.
@@ -69,14 +78,16 @@ pub async fn insert(
 
     let now = timestamp_text(now);
     let id = sqlx::query(
-        "INSERT INTO courses (term_id, subject_id, level, section, capacity, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO courses
+             (term_id, subject_id, level, section, capacity, instructor_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(term_id)
     .bind(course.subject_id())
     .bind(course.level().map(LevelName::as_str))
     .bind(course.section().map(SectionName::as_str))
     .bind(course.capacity().value())
+    .bind(course.instructor_id())
     .bind(&now)
     .bind(&now)
     .execute(&mut *tx)
@@ -112,13 +123,15 @@ pub async fn update(
     check_references(&mut tx, course).await?;
 
     sqlx::query(
-        "UPDATE courses SET subject_id = ?, level = ?, section = ?, capacity = ?, updated_at = ?
+        "UPDATE courses SET subject_id = ?, level = ?, section = ?, capacity = ?,
+                instructor_id = ?, updated_at = ?
          WHERE id = ?",
     )
     .bind(course.subject_id())
     .bind(course.level().map(LevelName::as_str))
     .bind(course.section().map(SectionName::as_str))
     .bind(course.capacity().value())
+    .bind(course.instructor_id())
     .bind(timestamp_text(now))
     .bind(id)
     .execute(&mut *tx)
@@ -198,8 +211,9 @@ async fn copy_course(
     now: &str,
 ) -> Result<(), TermSetupError> {
     let result = sqlx::query(
-        "INSERT INTO courses (term_id, subject_id, level, section, capacity, created_at, updated_at)
-         SELECT ?, subject_id, level, section, capacity, ?, ?
+        "INSERT INTO courses
+             (term_id, subject_id, level, section, capacity, instructor_id, created_at, updated_at)
+         SELECT ?, subject_id, level, section, capacity, instructor_id, ?, ?
          FROM courses WHERE id = ? AND term_id = ?",
     )
     .bind(to_term_id)
@@ -241,9 +255,9 @@ async fn exists(
     sqlx::query_scalar(sql).bind(id).fetch_one(conn).await
 }
 
-/// 고른 과목과 강의실이 모두 있는지. 없는 것을 모두 모아 알린다.
+/// 고른 과목, 강사, 강의실이 모두 있는지. 없는 것을 모두 모아 알린다.
 ///
-/// 외래 키 오류로는 과목과 강의실 중 어느 것이 없는지 알 수 없어서 먼저 찾아본다.
+/// 외래 키 오류로는 어느 것이 없는지 알 수 없어서 먼저 찾아본다.
 async fn check_references(
     conn: &mut SqliteConnection,
     course: &NewCourse,
@@ -252,6 +266,12 @@ async fn check_references(
     let subject_sql = "SELECT EXISTS (SELECT 1 FROM subjects WHERE id = ?)";
     if !exists(conn, subject_sql, course.subject_id()).await? {
         missing.push(MissingReference::Subject);
+    }
+    let instructor_sql = "SELECT EXISTS (SELECT 1 FROM instructors WHERE id = ?)";
+    if let Some(instructor_id) = course.instructor_id()
+        && !exists(conn, instructor_sql, instructor_id).await?
+    {
+        missing.push(MissingReference::Instructor);
     }
     let room_sql = "SELECT EXISTS (SELECT 1 FROM rooms WHERE id = ?)";
     for (index, schedule) in course.schedules().iter().enumerate() {
@@ -305,8 +325,11 @@ macro_rules! courses_sql {
     ($filter:literal) => {
         concat!(
             "SELECT c.id, c.term_id, c.subject_id, s.name AS subject_name,
-                    c.level, c.section, c.capacity
-             FROM courses c JOIN subjects s ON s.id = c.subject_id
+                    c.level, c.section, c.capacity, c.instructor_id,
+                    i.name AS instructor_name
+             FROM courses c
+             JOIN subjects s ON s.id = c.subject_id
+             LEFT JOIN instructors i ON i.id = c.instructor_id
              WHERE ",
             $filter,
             " ORDER BY s.name, c.id"
@@ -353,6 +376,8 @@ struct CourseRow {
     level: Option<String>,
     section: Option<String>,
     capacity: u16,
+    instructor_id: Option<i64>,
+    instructor_name: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -411,6 +436,10 @@ async fn read(pool: &SqlitePool, filter: Filter) -> Result<Vec<CourseRecord>, sq
         .into_iter()
         .map(|row| CourseRecord {
             schedules: by_course.remove(&row.id).unwrap_or_default(),
+            instructor: match (row.instructor_id, row.instructor_name) {
+                (Some(id), Some(name)) => Some(CourseInstructor { id, name }),
+                _ => None,
+            },
             id: row.id,
             term_id: row.term_id,
             subject_id: row.subject_id,

@@ -17,6 +17,8 @@ function makeCourse(
     level: options.level ?? null,
     section: options.section ?? null,
     capacity: 20,
+    instructorId: null,
+    instructorName: null,
     schedules: schedules.map((schedule) => ({ ...schedule, room: null })),
   };
 }
