@@ -150,6 +150,7 @@ test("여러 시간대 강좌를 줄바꿈해 보여 주고 강좌 등록 서랍
     level: "",
     section: "",
     capacity: 15,
+    instructorId: null,
     schedules: [{ weekday: 1, start: "09:00", end: "10:00", roomId: null }],
   });
   expect(await screen.findByRole("status")).toHaveTextContent(

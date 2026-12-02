@@ -16,6 +16,7 @@ export const CHANGE_KEYS: Record<ChangeKind, readonly string[]> = {
   room: ["rooms", "courses"],
   priority_reason: ["priority-reasons", "applications", "lottery"],
   subject: ["subjects", "courses"],
+  instructor: ["instructors", "courses"],
   term: ["terms"],
   course: ["courses", "applicationCounts", "selections", "closed-courses"],
   application: [

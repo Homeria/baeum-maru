@@ -37,6 +37,7 @@ export interface CourseFormValues {
   level: string;
   section: string;
   capacity: string;
+  instructorId: string;
   schedules: ScheduleRowValues[];
 }
 
@@ -52,6 +53,7 @@ export const EMPTY_COURSE_FORM: CourseFormValues = {
   level: "",
   section: "",
   capacity: "",
+  instructorId: "",
   schedules: [{ key: 1, ...EMPTY_ROW }],
 };
 
@@ -61,6 +63,7 @@ export const COURSE_FIELDS: readonly CourseField[] = [
   "level",
   "section",
   "capacity",
+  "instructorId",
   "schedules",
 ];
 
@@ -87,6 +90,8 @@ export function courseFormValuesFrom(course: CourseResponse): CourseFormValues {
     level: course.level ?? "",
     section: course.section ?? "",
     capacity: String(course.capacity),
+    instructorId:
+      course.instructorId === null ? "" : String(course.instructorId),
     schedules: course.schedules.map((schedule, index) => ({
       key: index + 1,
       weekday: String(schedule.weekday),
@@ -104,6 +109,8 @@ export function toCourseRequest(values: CourseFormValues): CourseRequest {
     level: values.level,
     section: values.section,
     capacity: values.capacity === "" ? null : Number(values.capacity),
+    instructorId:
+      values.instructorId === "" ? null : Number(values.instructorId),
     schedules: values.schedules.map((row) => ({
       weekday: Number(row.weekday),
       start: row.start,
