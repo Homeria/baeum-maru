@@ -5,6 +5,11 @@ import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { useCan } from "../../gate/auth/useCan";
+import { listInstructors } from "../instructors/api";
+import {
+  duplicateCourseInstructorNames,
+  duplicateInstructorNames,
+} from "../instructors/instructorFormData";
 import { listRooms } from "../rooms/api";
 import { hasSeveralBuildings } from "../rooms/roomFormData";
 import { listSubjects } from "../subjects/api";
@@ -45,6 +50,10 @@ export function CoursesPage() {
   });
   const subjects = useQuery({ queryKey: ["subjects"], queryFn: listSubjects });
   const rooms = useQuery({ queryKey: ["rooms"], queryFn: listRooms });
+  const instructors = useQuery({
+    queryKey: ["instructors"],
+    queryFn: listInstructors,
+  });
   const [drawer, setDrawer] = useState<CourseDrawerState>(null);
   const [courseNotice, setCourseNotice] = useState<string | null>(null);
   const [settingUpTerm, setSettingUpTerm] = useState(false);
@@ -91,6 +100,9 @@ export function CoursesPage() {
   const showBuilding = rooms.data
     ? hasSeveralBuildings(rooms.data.items)
     : false;
+  const duplicateNames = instructors.data
+    ? duplicateInstructorNames(instructors.data.items)
+    : duplicateCourseInstructorNames(courses.data?.items ?? []);
   const selectedCourseId = drawer?.mode === "edit" ? drawer.id : null;
   const selectedCourse =
     courses.data?.items.find((course) => course.id === selectedCourseId) ??
@@ -128,6 +140,7 @@ export function CoursesPage() {
       <CourseList
         courses={courses}
         showBuilding={showBuilding}
+        duplicateInstructorNames={duplicateNames}
         selectedId={selectedCourseId}
         canEdit={canEdit}
         onSelect={(id) => {
@@ -142,12 +155,13 @@ export function CoursesPage() {
 
       {canEdit && drawer !== null && (
         <>
-          {subjects.data && rooms.data && courses.data ? (
+          {subjects.data && rooms.data && instructors.data && courses.data ? (
             <CourseForm
               key={`${current.id}-${drawer.mode === "edit" ? drawer.id : "new"}`}
               termId={current.id}
               subjects={subjects.data.items}
               rooms={rooms.data.items}
+              instructors={instructors.data.items}
               showBuilding={showBuilding}
               usedTimes={usedTimeRanges(courses.data.items)}
               editing={
@@ -166,18 +180,19 @@ export function CoursesPage() {
               onClose={closeDrawer}
               footerRight={<Button onClick={closeDrawer}>닫기</Button>}
             >
-              {subjects.isError || rooms.isError ? (
+              {subjects.isError || rooms.isError || instructors.isError ? (
                 <NoticeBanner
                   tone="error"
-                  message="과목과 강의실 정보를 불러오지 못했습니다."
+                  message="과목·강의실·강사 정보를 불러오지 못했습니다."
                   actionLabel="다시 해 보기"
                   onAction={() => {
                     void subjects.refetch();
                     void rooms.refetch();
+                    void instructors.refetch();
                   }}
                 />
               ) : (
-                <NoticeBanner message="과목과 강의실을 불러오는 중입니다…" />
+                <NoticeBanner message="과목·강의실·강사 정보를 불러오는 중입니다…" />
               )}
             </Drawer>
           )}
@@ -187,6 +202,7 @@ export function CoursesPage() {
         <TermSetupDialog
           terms={terms.data.items}
           showBuilding={showBuilding}
+          duplicateInstructorNames={duplicateNames}
           onCompleted={(termId, nextNotice) => {
             setSettingUpTerm(false);
             setNotice(nextNotice);

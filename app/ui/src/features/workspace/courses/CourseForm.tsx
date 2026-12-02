@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
+import type { InstructorResponse } from "../../../api/generated/InstructorResponse";
 import type { RoomResponse } from "../../../api/generated/RoomResponse";
 import type { SubjectResponse } from "../../../api/generated/SubjectResponse";
 import { NO_FORM_ERRORS } from "../../../components/form/formErrors";
@@ -11,6 +12,10 @@ import { Button } from "../../../components/ui/Button";
 import { SelectField } from "../../../components/ui/SelectField";
 import { StatusPill } from "../../../components/ui/StatusPill";
 import { TextField } from "../../../components/ui/TextField";
+import {
+  duplicateInstructorNames,
+  instructorLabel,
+} from "../instructors/instructorFormData";
 import { createCourse, deleteCourse, updateCourse } from "./api";
 import {
   EMPTY_COURSE_FORM,
@@ -39,6 +44,8 @@ export interface CourseFormProps {
   subjects: readonly SubjectResponse[];
   /** 고를 수 있는 강의실. */
   rooms: readonly RoomResponse[];
+  /** 고를 수 있는 강사(BR-I3, 선택). */
+  instructors: readonly InstructorResponse[];
   /** 강의실 이름에 건물을 붙일지. */
   showBuilding: boolean;
   /** 이 학기 강좌들이 이미 쓰는 시간대. 줄마다 골라 시각을 채운다. 비었으면 고르는 칸을 숨긴다. */
@@ -79,6 +86,7 @@ export function CourseForm({
   termId,
   subjects,
   rooms,
+  instructors,
   showBuilding,
   usedTimes,
   editing,
@@ -97,12 +105,14 @@ export function CourseForm({
   const cancelDeleteRef = useRef<HTMLButtonElement>(null);
   // 수업 시간 칸은 첫 줄의 요일에 커서를 둔다
   const inputs = useRef<Partial<Record<CourseField, HTMLElement | null>>>({});
+  const duplicateNames = duplicateInstructorNames(instructors);
 
   const isDirty =
     values.subjectId !== initialValues.subjectId ||
     values.level !== initialValues.level ||
     values.section !== initialValues.section ||
     values.capacity !== initialValues.capacity ||
+    values.instructorId !== initialValues.instructorId ||
     !schedulesEqual(values.schedules, initialValues.schedules);
 
   const showErrors = (error: unknown) => {
@@ -294,6 +304,34 @@ export function CourseForm({
           }
           error={errors.fields.capacity}
         />
+
+        <div>
+          <SelectField
+            ref={(element) => {
+              inputs.current.instructorId = element;
+            }}
+            label="강사"
+            hint="선택 입력. 정하지 않았으면 비워 두고 나중에 바꿀 수 있습니다."
+            value={values.instructorId}
+            onChange={(event) =>
+              change({ instructorId: event.target.value }, "instructorId")
+            }
+            error={errors.fields.instructorId}
+          >
+            <option value="">강사 없음</option>
+            {instructors.map((instructor) => (
+              <option key={instructor.id} value={instructor.id}>
+                {instructorLabel(instructor, duplicateNames)}
+              </option>
+            ))}
+          </SelectField>
+          {instructors.length === 0 && (
+            <p className={styles.empty}>
+              등록된 강사가 없습니다. 강사 없이 등록하거나 기초 정보 탭에서
+              강사를 먼저 등록할 수 있습니다.
+            </p>
+          )}
+        </div>
 
         <fieldset
           className={styles.fieldset}
