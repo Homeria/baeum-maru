@@ -180,6 +180,9 @@ test("3단계를 거쳐 새 학기와 고른 지난 학기 강좌를 함께 저�
     startsOn: "2027-09-01",
     endsOn: "2027-12-20",
     confirmationRequired: true,
+    timeOverlapRule: true,
+    sameSubjectRule: true,
+    maxApplications: null,
     fromTermId: TERM_RECENT.id,
     courseIds: [COURSE_A.id],
   });
@@ -228,6 +231,9 @@ test("가져올 학기를 바꾸거나 가져오지 않기를 고를 수 있다"
     startsOn: "2027-09-01",
     endsOn: "2027-12-20",
     confirmationRequired: true,
+    timeOverlapRule: true,
+    sameSubjectRule: true,
+    maxApplications: null,
     fromTermId: null,
     courseIds: [],
   });
@@ -261,6 +267,9 @@ test("지난 학기가 없으면 강좌 가져오기 단계를 건너뛴다", as
     startsOn: "2027-03-02",
     endsOn: "2027-06-30",
     confirmationRequired: false,
+    timeOverlapRule: true,
+    sameSubjectRule: true,
+    maxApplications: null,
     fromTermId: null,
     courseIds: [],
   });

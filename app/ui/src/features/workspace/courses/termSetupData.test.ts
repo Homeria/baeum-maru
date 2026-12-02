@@ -41,6 +41,12 @@ describe("termSetupSteps", () => {
 });
 
 describe("validateTermInfoStep", () => {
+  const RULE_DEFAULTS = {
+    timeOverlapRule: true,
+    sameSubjectRule: true,
+    maxApplications: "",
+  };
+
   test("올바른 학기 정보는 오류가 없다 (하루짜리 학기 포함, BR-T2)", () => {
     const errors = validateTermInfoStep(
       {
@@ -48,6 +54,7 @@ describe("validateTermInfoStep", () => {
         startsOn: "2027-09-01",
         endsOn: "2027-09-01",
         confirmationRequired: false,
+        ...RULE_DEFAULTS,
       },
       EXISTING_TERMS,
     );
@@ -61,6 +68,7 @@ describe("validateTermInfoStep", () => {
         startsOn: "2027-02-30",
         endsOn: "",
         confirmationRequired: false,
+        ...RULE_DEFAULTS,
       },
       EXISTING_TERMS,
     );
@@ -76,6 +84,7 @@ describe("validateTermInfoStep", () => {
         startsOn: "2027-09-10",
         endsOn: "2027-09-01",
         confirmationRequired: false,
+        ...RULE_DEFAULTS,
       },
       EXISTING_TERMS,
     );
@@ -91,6 +100,7 @@ describe("validateTermInfoStep", () => {
         startsOn: "2027-09-01",
         endsOn: "2027-12-20",
         confirmationRequired: false,
+        ...RULE_DEFAULTS,
       },
       EXISTING_TERMS,
     );
@@ -106,6 +116,9 @@ describe("toTermSetupRequest", () => {
     startsOn: "2027-09-01",
     endsOn: "2027-12-20",
     confirmationRequired: true,
+    timeOverlapRule: true,
+    sameSubjectRule: true,
+    maxApplications: "",
   };
 
   test("가져올 강좌가 있으면 fromTermId와 courseIds를 함께 싣는다", () => {
@@ -114,6 +127,9 @@ describe("toTermSetupRequest", () => {
       startsOn: "2027-09-01",
       endsOn: "2027-12-20",
       confirmationRequired: true,
+      timeOverlapRule: true,
+      sameSubjectRule: true,
+      maxApplications: null,
       fromTermId: 2,
       courseIds: [10, 11],
     });
@@ -125,6 +141,9 @@ describe("toTermSetupRequest", () => {
       startsOn: "2027-09-01",
       endsOn: "2027-12-20",
       confirmationRequired: true,
+      timeOverlapRule: true,
+      sameSubjectRule: true,
+      maxApplications: null,
       fromTermId: null,
       courseIds: [],
     });

@@ -258,6 +258,9 @@ test("새 학기 준비에서 최근 학기 설정과 강좌를 가져오고 학
     startsOn: "2027-03-02",
     endsOn: "2027-06-30",
     confirmationRequired: true,
+    timeOverlapRule: true,
+    sameSubjectRule: true,
+    maxApplications: null,
     fromTermId: recentTerm.id,
     courseIds: [SAMPLE_COURSE.id],
   });
@@ -281,5 +284,8 @@ test("새 학기 준비에서 최근 학기 설정과 강좌를 가져오고 학
     startsOn: "2027-03-02",
     endsOn: "2027-06-30",
     confirmationRequired: false,
+    timeOverlapRule: true,
+    sameSubjectRule: true,
+    maxApplications: null,
   });
 });

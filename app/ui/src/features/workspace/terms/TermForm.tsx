@@ -18,15 +18,17 @@ import {
   type TermField,
   type TermFormErrors,
   type TermFormValues,
+  type TermSettings,
 } from "./termFormData";
+import { TermRuleFields } from "./TermRuleFields";
 import styles from "./TermForm.module.css";
 
 /** {@link TermForm}의 속성. */
 export interface TermFormProps {
   /** 고칠 학기. 없으면 새 학기 등록. */
   editing?: TermResponse;
-  /** 새 학기를 만들 때 미리 채울 확정 받기 설정. 보통 최근 학기 값을 넘긴다. */
-  defaultConfirmationRequired?: boolean;
+  /** 새 학기를 만들 때 미리 채울 학기 설정. 보통 최근 학기 값을 넘긴다. */
+  defaultSettings?: Partial<TermSettings>;
   /** 저장했다. `id`는 저장한 학기, `notice`는 보여 줄 알림. */
   onSaved: (id: number, notice: string) => void;
   /** 지웠다. 고칠 때만 부른다. */
@@ -40,7 +42,7 @@ export interface TermFormProps {
 /** 학기 입력 칸. 새 학기 등록과 학기 고치기·지우기를 함께 맡는다. */
 export function TermForm({
   editing,
-  defaultConfirmationRequired = false,
+  defaultSettings,
   onSaved,
   onDeleted,
   onCancel,
@@ -48,9 +50,7 @@ export function TermForm({
 }: TermFormProps) {
   const queryClient = useQueryClient();
   const [values, setValues] = useState<TermFormValues>(() =>
-    editing
-      ? termFormValuesFrom(editing)
-      : emptyTermForm(defaultConfirmationRequired),
+    editing ? termFormValuesFrom(editing) : emptyTermForm(defaultSettings),
   );
   const [errors, setErrors] = useState<TermFormErrors>(NO_FORM_ERRORS);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -171,6 +171,22 @@ export function TermForm({
             confirmationRequired: event.target.checked,
           }))
         }
+      />
+
+      <TermRuleFields
+        values={values}
+        maxApplicationsError={errors.fields.maxApplications}
+        disabled={busy}
+        maxApplicationsRef={(element) => {
+          inputs.current.maxApplications = element;
+        }}
+        onChangeTimeOverlap={(checked) =>
+          setValues((current) => ({ ...current, timeOverlapRule: checked }))
+        }
+        onChangeSameSubject={(checked) =>
+          setValues((current) => ({ ...current, sameSubjectRule: checked }))
+        }
+        onChangeMaxApplications={(value) => change("maxApplications", value)}
       />
 
       {errors.form && <NoticeBanner tone="error" message={errors.form} />}

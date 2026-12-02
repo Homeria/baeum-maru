@@ -4,33 +4,42 @@ import type { TermResponse } from "../../../api/generated/TermResponse";
 import {
   currentTerm,
   defaultConfirmationRequired,
+  defaultTermSettings,
   termFormErrorsFrom,
   termFormValuesFrom,
   termPeriodLabel,
+  termRuleSummary,
   toTermRequest,
+  validateMaxApplications,
 } from "./termFormData";
 
 function term(
   id: number,
   name: string,
   startsOn: string,
-  confirmationRequired = false,
+  overrides: Partial<TermResponse> = {},
 ): TermResponse {
   return {
     id,
     name,
     startsOn,
     endsOn: "2027-12-31",
-    confirmationRequired,
+    confirmationRequired: false,
     timeOverlapRule: true,
     sameSubjectRule: true,
     maxApplications: null,
+    ...overrides,
   };
 }
 
 const TERMS = [
-  term(2, "2027년 2학기", "2027-09-01", true),
-  term(1, "2027년 1학기", "2027-03-02", false),
+  term(2, "2027년 2학기", "2027-09-01", {
+    confirmationRequired: true,
+    timeOverlapRule: false,
+    sameSubjectRule: true,
+    maxApplications: 3,
+  }),
+  term(1, "2027년 1학기", "2027-03-02"),
 ];
 
 describe("currentTerm", () => {
@@ -52,32 +61,117 @@ describe("currentTerm", () => {
 });
 
 describe("toTermRequest", () => {
-  test("비운 날짜는 null이고 확정 받기 값을 그대로 싣는다", () => {
+  test("비운 날짜와 최대 신청 개수는 null이고 규칙 값을 그대로 싣는다", () => {
     expect(
       toTermRequest({
         name: "2027년 1학기",
         startsOn: "",
         endsOn: "",
         confirmationRequired: true,
+        timeOverlapRule: false,
+        sameSubjectRule: true,
+        maxApplications: "",
       }),
     ).toEqual({
       name: "2027년 1학기",
       startsOn: null,
       endsOn: null,
       confirmationRequired: true,
+      timeOverlapRule: false,
+      sameSubjectRule: true,
+      maxApplications: null,
     });
+  });
+
+  test("최대 신청 개수를 숫자로 바꾸고 숫자가 아닌 글자는 0으로 보내 검증을 탄다", () => {
+    expect(
+      toTermRequest({
+        name: "2027년 2학기",
+        startsOn: "2027-09-01",
+        endsOn: "2027-12-20",
+        confirmationRequired: false,
+        timeOverlapRule: true,
+        sameSubjectRule: false,
+        maxApplications: "3",
+      }).maxApplications,
+    ).toBe(3);
+
+    expect(
+      toTermRequest({
+        name: "2027년 2학기",
+        startsOn: "2027-09-01",
+        endsOn: "2027-12-20",
+        confirmationRequired: false,
+        timeOverlapRule: true,
+        sameSubjectRule: false,
+        maxApplications: "1.5",
+      }).maxApplications,
+    ).toBe(0);
   });
 });
 
-describe("defaultConfirmationRequired", () => {
-  test("최근 학기(목록 맨 앞)의 확정 받기 설정을 복사하고 학기가 없으면 끄기다", () => {
+describe("defaultTermSettings", () => {
+  test("최근 학기(목록 맨 앞)의 확정 받기와 신청 규칙 설정을 복사한다", () => {
+    expect(defaultTermSettings(TERMS)).toEqual({
+      confirmationRequired: true,
+      timeOverlapRule: false,
+      sameSubjectRule: true,
+      maxApplications: "3",
+    });
+    expect(defaultTermSettings([])).toEqual({
+      confirmationRequired: false,
+      timeOverlapRule: true,
+      sameSubjectRule: true,
+      maxApplications: "",
+    });
     expect(defaultConfirmationRequired(TERMS)).toBe(true);
     expect(defaultConfirmationRequired([])).toBe(false);
   });
 
-  test("고칠 학기의 확정 받기 값을 폼에 채운다", () => {
-    expect(termFormValuesFrom(TERMS[0]).confirmationRequired).toBe(true);
-    expect(termFormValuesFrom(TERMS[1]).confirmationRequired).toBe(false);
+  test("고칠 학기의 설정 값을 폼에 채운다", () => {
+    expect(termFormValuesFrom(TERMS[0])).toMatchObject({
+      confirmationRequired: true,
+      timeOverlapRule: false,
+      sameSubjectRule: true,
+      maxApplications: "3",
+    });
+    expect(termFormValuesFrom(TERMS[1])).toMatchObject({
+      confirmationRequired: false,
+      timeOverlapRule: true,
+      sameSubjectRule: true,
+      maxApplications: "",
+    });
+  });
+});
+
+describe("validateMaxApplications", () => {
+  test("빈 칸과 1~50 정수는 통과하고 범위 밖이나 소수는 오류를 낸다", () => {
+    expect(validateMaxApplications("")).toBeNull();
+    expect(validateMaxApplications("1")).toBeNull();
+    expect(validateMaxApplications("50")).toBeNull();
+    expect(validateMaxApplications("0")).not.toBeNull();
+    expect(validateMaxApplications("51")).not.toBeNull();
+    expect(validateMaxApplications("2.5")).not.toBeNull();
+  });
+});
+
+describe("termRuleSummary", () => {
+  test("세 신청 규칙 상태를 한 줄로 요약한다", () => {
+    expect(
+      termRuleSummary({
+        timeOverlapRule: true,
+        sameSubjectRule: false,
+        maxApplications: "3",
+      }),
+    ).toBe("시간 겹침 금지 · 같은 과목 중복 허용 · 최대 3개");
+
+    expect(
+      termRuleSummary({
+        timeOverlapRule: false,
+        sameSubjectRule: true,
+        maxApplications: "",
+      }),
+    ).toBe("시간 겹침 허용 · 같은 과목 중복 금지 · 최대 신청 개수 제한 없음");
   });
 });
 
@@ -100,6 +194,20 @@ describe("termFormErrorsFrom", () => {
 
     expect(termFormErrorsFrom(error).fields).toEqual({
       name: "같은 이름의 학기가 있습니다",
+    });
+  });
+
+  test("최대 신청 개수 422 오류를 해당 칸에 붙인다 (BR-A3)", () => {
+    const error = new HostError(
+      422,
+      "입력값을 확인해 주세요",
+      "INVALID_INPUT",
+      null,
+      [{ field: "maxApplications", message: "1~50 사이로 입력해 주세요" }],
+    );
+
+    expect(termFormErrorsFrom(error).fields).toEqual({
+      maxApplications: "1~50 사이로 입력해 주세요",
     });
   });
 

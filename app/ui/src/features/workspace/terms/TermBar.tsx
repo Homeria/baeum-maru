@@ -4,7 +4,7 @@ import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { StatusPill } from "../../../components/ui/StatusPill";
-import { defaultConfirmationRequired, termPeriodLabel } from "./termFormData";
+import { defaultTermSettings, termPeriodLabel } from "./termFormData";
 import { TermDialog } from "./TermDialog";
 import styles from "./TermBar.module.css";
 
@@ -74,6 +74,9 @@ export function TermBar({
             {current.confirmationRequired && (
               <StatusPill tone="primary">확정 받기</StatusPill>
             )}
+            {current.maxApplications !== null && (
+              <StatusPill tone="neutral">{`최대 ${current.maxApplications}개`}</StatusPill>
+            )}
           </div>
 
           {canEdit && (
@@ -111,8 +114,8 @@ export function TermBar({
           // 등록과 고치기를 오가면 칸을 새로 만듦
           key={dialog}
           editing={dialog === "edit" ? current : undefined}
-          defaultConfirmationRequired={
-            dialog === "new" ? defaultConfirmationRequired(terms) : undefined
+          defaultSettings={
+            dialog === "new" ? defaultTermSettings(terms) : undefined
           }
           onSaved={(id, next) => {
             setDialog(null);
