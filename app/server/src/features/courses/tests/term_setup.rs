@@ -10,6 +10,7 @@ use time::macros::{date, datetime};
 use crate::db::test_support::insert_drawn_course;
 use crate::features::courses::error::{CourseChoiceError, TermSetupError};
 use crate::features::courses::repository::{CourseCopy, setup_term};
+use crate::features::terms::repository::TermSettings;
 use crate::server::test_support::{
     app, app_as, create, create_room, create_subject, create_term, get, json_body, next_change,
     open_changes, post,
@@ -282,7 +283,7 @@ async fn br_t7_course_gone_meanwhile_rolls_back_term() {
     let error = setup_term(
         &db,
         &term,
-        false,
+        TermSettings::default(),
         Some(CourseCopy {
             from_term_id: s.term_id,
             course_ids: &[s.basic, gone],
@@ -323,4 +324,27 @@ async fn announces_term_and_course_changes() {
         next_change(&mut stream).await.as_deref(),
         Some(r#""course""#)
     );
+}
+
+#[tokio::test]
+async fn br_a1_a3_term_setup_saves_application_rules() {
+    let (_dir, _db, router) = app().await;
+    let body = json!({
+        "name": "2027년 2학기",
+        "startsOn": "2027-09-01",
+        "endsOn": "2027-12-20",
+        "sameSubjectRule": false,
+        "maxApplications": 2,
+        "fromTermId": null,
+        "courseIds": [],
+    });
+
+    let response = post(router.clone(), URI, &body.to_string()).await;
+
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let term_id = json_body(response).await["termId"].as_i64().unwrap();
+    let term = json_body(get(router, &format!("/api/terms/{term_id}")).await).await;
+    assert_eq!(term["timeOverlapRule"], true);
+    assert_eq!(term["sameSubjectRule"], false);
+    assert_eq!(term["maxApplications"], 2);
 }

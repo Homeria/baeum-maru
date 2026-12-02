@@ -169,7 +169,8 @@ async fn submit_in(
     let for_rules = |id: &i64| courses[id].for_rules(*id);
     let applied: Vec<CourseForRules<'_>> = applied_ids.iter().map(for_rules).collect();
     let chosen: Vec<CourseForRules<'_>> = new.course_ids.iter().map(for_rules).collect();
-    let violations = check_application(&applied, &chosen);
+    let rules = repository::term_rules(conn, new.term_id).await?;
+    let violations = check_application(&applied, &chosen, rules);
 
     let reason = match new.override_reason {
         _ if violations.is_empty() => None,

@@ -17,6 +17,9 @@ const EXISTING_TERMS: readonly TermResponse[] = [
     startsOn: "2027-03-02",
     endsOn: "2027-06-30",
     confirmationRequired: true,
+    timeOverlapRule: true,
+    sameSubjectRule: true,
+    maxApplications: null,
   },
 ];
 
@@ -38,6 +41,12 @@ describe("termSetupSteps", () => {
 });
 
 describe("validateTermInfoStep", () => {
+  const RULE_DEFAULTS = {
+    timeOverlapRule: true,
+    sameSubjectRule: true,
+    maxApplications: "",
+  };
+
   test("올바른 학기 정보는 오류가 없다 (하루짜리 학기 포함, BR-T2)", () => {
     const errors = validateTermInfoStep(
       {
@@ -45,6 +54,7 @@ describe("validateTermInfoStep", () => {
         startsOn: "2027-09-01",
         endsOn: "2027-09-01",
         confirmationRequired: false,
+        ...RULE_DEFAULTS,
       },
       EXISTING_TERMS,
     );
@@ -58,6 +68,7 @@ describe("validateTermInfoStep", () => {
         startsOn: "2027-02-30",
         endsOn: "",
         confirmationRequired: false,
+        ...RULE_DEFAULTS,
       },
       EXISTING_TERMS,
     );
@@ -73,6 +84,7 @@ describe("validateTermInfoStep", () => {
         startsOn: "2027-09-10",
         endsOn: "2027-09-01",
         confirmationRequired: false,
+        ...RULE_DEFAULTS,
       },
       EXISTING_TERMS,
     );
@@ -88,12 +100,41 @@ describe("validateTermInfoStep", () => {
         startsOn: "2027-09-01",
         endsOn: "2027-12-20",
         confirmationRequired: false,
+        ...RULE_DEFAULTS,
       },
       EXISTING_TERMS,
     );
     expect(errors.fields).toEqual({
       name: "같은 이름의 학기가 있습니다",
     });
+  });
+
+  test("최대 신청 개수가 1~50 범위를 벗어나면 maxApplications 오류를 낸다 (BR-A3)", () => {
+    const zero = validateTermInfoStep(
+      {
+        name: "2027년 2학기",
+        startsOn: "2027-09-01",
+        endsOn: "2027-12-20",
+        confirmationRequired: false,
+        ...RULE_DEFAULTS,
+        maxApplications: "0",
+      },
+      EXISTING_TERMS,
+    );
+    expect(zero.fields.maxApplications).toBeDefined();
+
+    const over = validateTermInfoStep(
+      {
+        name: "2027년 2학기",
+        startsOn: "2027-09-01",
+        endsOn: "2027-12-20",
+        confirmationRequired: false,
+        ...RULE_DEFAULTS,
+        maxApplications: "51",
+      },
+      EXISTING_TERMS,
+    );
+    expect(over.fields.maxApplications).toBeDefined();
   });
 });
 
@@ -103,6 +144,9 @@ describe("toTermSetupRequest", () => {
     startsOn: "2027-09-01",
     endsOn: "2027-12-20",
     confirmationRequired: true,
+    timeOverlapRule: true,
+    sameSubjectRule: true,
+    maxApplications: "",
   };
 
   test("가져올 강좌가 있으면 fromTermId와 courseIds를 함께 싣는다", () => {
@@ -111,6 +155,9 @@ describe("toTermSetupRequest", () => {
       startsOn: "2027-09-01",
       endsOn: "2027-12-20",
       confirmationRequired: true,
+      timeOverlapRule: true,
+      sameSubjectRule: true,
+      maxApplications: null,
       fromTermId: 2,
       courseIds: [10, 11],
     });
@@ -122,6 +169,9 @@ describe("toTermSetupRequest", () => {
       startsOn: "2027-09-01",
       endsOn: "2027-12-20",
       confirmationRequired: true,
+      timeOverlapRule: true,
+      sameSubjectRule: true,
+      maxApplications: null,
       fromTermId: null,
       courseIds: [],
     });
@@ -196,6 +246,25 @@ describe("termSetupErrorsFrom", () => {
       step: "courses",
       termErrors: { fields: {}, form: null },
       courseError: "고른 학기의 강좌가 아닙니다",
+      formError: null,
+    });
+  });
+
+  test("최대 신청 개수 422 오류는 1단계 해당 칸으로 보낸다 (BR-A3)", () => {
+    const error = new HostError(
+      422,
+      "입력값을 확인해 주세요",
+      "INVALID_INPUT",
+      null,
+      [{ field: "maxApplications", message: "1~50 사이로 입력해 주세요" }],
+    );
+    expect(termSetupErrorsFrom(error)).toEqual({
+      step: "info",
+      termErrors: {
+        fields: { maxApplications: "1~50 사이로 입력해 주세요" },
+        form: null,
+      },
+      courseError: null,
       formError: null,
     });
   });

@@ -15,4 +15,16 @@ endsOn: string,
 /**
  * BR-C1: 확정 받기.
  */
-confirmationRequired: boolean, };
+confirmationRequired: boolean, 
+/**
+ * BR-A1: 시간 겹침 금지.
+ */
+timeOverlapRule: boolean, 
+/**
+ * BR-A2: 같은 과목 중복 금지.
+ */
+sameSubjectRule: boolean, 
+/**
+ * BR-A3: 최대 신청 개수. `null`이면 제한 없음.
+ */
+maxApplications: number | null, };

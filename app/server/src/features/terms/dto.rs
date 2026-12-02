@@ -1,11 +1,11 @@
 //! `/api/terms`의 요청·응답 JSON 모양과 DB·업무 규칙 타입 사이의 변환.
 
-use baeum_domain::TermInput;
-use serde::{Deserialize, Serialize};
+use baeum_domain::{MaxApplications, TermError, TermInput};
+use serde::{Deserialize, Deserializer, Serialize};
 use time::Date;
 use ts_rs::TS;
 
-use super::repository::TermRecord;
+use super::repository::{TermRecord, TermSettings};
 
 /// `POST /api/terms`, `PATCH /api/terms/{id}` 본문. 확인 전이다.
 #[derive(Debug, Deserialize, TS)]
@@ -22,6 +22,37 @@ pub struct TermRequest {
     /// BR-C1: 확정 받기. 빼면 만들 때는 끄기, 고칠 때는 그대로.
     #[ts(optional)]
     pub confirmation_required: Option<bool>,
+    /// BR-A1: 시간 겹침 금지. 빼면 만들 때는 켜기, 고칠 때는 그대로.
+    #[ts(optional)]
+    pub time_overlap_rule: Option<bool>,
+    /// BR-A2: 같은 과목 중복 금지. 빼면 만들 때는 켜기, 고칠 때는 그대로.
+    #[ts(optional)]
+    pub same_subject_rule: Option<bool>,
+    /// BR-A3: 최대 신청 개수(1~50). `null`이면 제한 없음. 빼면 만들 때는 제한 없음, 고칠 때는 그대로.
+    #[serde(default)]
+    #[ts(optional, type = "number | null")]
+    pub max_applications: Patch<i64>,
+}
+
+/// 고칠 때 칸을 뺐는지(그대로 두기), `null`을 보냈는지, 값을 보냈는지.
+///
+/// serde는 빠진 칸과 `null`을 둘 다 `Option`의 `None`으로 읽어서 따로 둔다.
+/// 빠진 칸은 `#[serde(default)]`가 [`Patch::Missing`]을 넣는다.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Patch<T> {
+    #[default]
+    Missing,
+    Null,
+    Value(T),
+}
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Patch<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(match Option::<T>::deserialize(deserializer)? {
+            Some(value) => Patch::Value(value),
+            None => Patch::Null,
+        })
+    }
 }
 
 impl TermRequest {
@@ -31,6 +62,25 @@ impl TermRequest {
             starts_on: self.starts_on,
             ends_on: self.ends_on,
         }
+    }
+
+    /// 학기 설정을 확인한다.
+    ///
+    /// # Errors
+    ///
+    /// 최대 신청 개수가 1~50 밖이면 [`TermError::MaxApplicationsOutOfRange`].
+    pub(crate) fn settings(&self) -> Result<TermSettings, TermError> {
+        let max_applications = match self.max_applications {
+            Patch::Value(value) => Some(Some(MaxApplications::new(value)?)),
+            Patch::Null => Some(None),
+            Patch::Missing => None,
+        };
+        Ok(TermSettings {
+            confirmation_required: self.confirmation_required,
+            time_overlap_rule: self.time_overlap_rule,
+            same_subject_rule: self.same_subject_rule,
+            max_applications,
+        })
     }
 }
 
@@ -59,6 +109,12 @@ pub struct TermResponse {
     pub ends_on: Date,
     /// BR-C1: 확정 받기.
     pub confirmation_required: bool,
+    /// BR-A1: 시간 겹침 금지.
+    pub time_overlap_rule: bool,
+    /// BR-A2: 같은 과목 중복 금지.
+    pub same_subject_rule: bool,
+    /// BR-A3: 최대 신청 개수. `null`이면 제한 없음.
+    pub max_applications: Option<u8>,
 }
 
 impl From<TermRecord> for TermResponse {
@@ -69,6 +125,9 @@ impl From<TermRecord> for TermResponse {
             starts_on: record.starts_on,
             ends_on: record.ends_on,
             confirmation_required: record.confirmation_required,
+            time_overlap_rule: record.time_overlap_rule,
+            same_subject_rule: record.same_subject_rule,
+            max_applications: record.max_applications,
         }
     }
 }

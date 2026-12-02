@@ -13,6 +13,8 @@ export interface RuleViolationDialogProps {
   violations: readonly RuleViolationResponse[];
   /** 이 학기의 강좌. 강좌 이름을 찾는다. */
   courses: readonly CourseResponse[];
+  /** 학기 최대 신청 개수(BR-A3). 제한 없음이면 `null`. */
+  maxApplications?: number | null;
   /** 규칙 예외를 줄 수 있는 역할인지 (BR-K3). */
   canOverride: boolean;
   saving: boolean;
@@ -32,6 +34,7 @@ export interface RuleViolationDialogProps {
 export function RuleViolationDialog({
   violations,
   courses,
+  maxApplications = null,
   canOverride,
   saving,
   reasonError,
@@ -85,7 +88,7 @@ export function RuleViolationDialog({
             <li
               key={`${violation.courseId}-${violation.rule}-${violation.otherCourseId}`}
             >
-              {violationMessage(violation, courses)}
+              {violationMessage(violation, courses, maxApplications)}
             </li>
           ))}
         </ul>

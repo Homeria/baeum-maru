@@ -13,6 +13,7 @@ export const RULE_LABELS: Record<ApplicationRuleCode, string> = {
   no_duplicate: "같은 강좌 두 번",
   no_time_overlap: "시간 겹침",
   no_same_subject: "같은 과목 중복",
+  max_applications: "최대 신청 개수",
 };
 
 /** 고른 강좌 목록에서 `id`를 넣거나 뺀다. 고른 순서를 지킨다. */
@@ -28,11 +29,13 @@ export function toggleChoice(
 /**
  * 어긴 규칙 한 줄. 예: `한글교실: 시간 겹침 (요가 초급)`
  *
- * 같은 강좌 두 번(BR-A4)은 상대가 자기 자신이라 `요가 초급: 이미 신청한 강좌`로 쓴다.
+ * 같은 강좌 두 번(BR-A4)은 상대가 자기 자신이라 `요가 초급: 이미 신청한 강좌`로 쓰고,
+ * 최대 신청 개수(BR-A3)는 부딪힌 강좌가 없어 학기 한도가 있으면 함께 붙인다.
  */
 export function violationMessage(
   violation: RuleViolationResponse,
   courses: readonly CourseResponse[],
+  maxApplications?: number | null,
 ): string {
   const nameOf = (id: number) => {
     const course = courses.find((candidate) => candidate.id === id);
@@ -41,6 +44,14 @@ export function violationMessage(
   const name = nameOf(violation.courseId);
   if (violation.rule === "no_duplicate") {
     return `${name}: 이미 신청한 강좌`;
+  }
+  if (violation.rule === "max_applications") {
+    return maxApplications != null
+      ? `${name}: 최대 신청 개수 초과 (최대 ${maxApplications}개)`
+      : `${name}: 최대 신청 개수 초과`;
+  }
+  if (violation.otherCourseId === null) {
+    return `${name}: ${RULE_LABELS[violation.rule]}`;
   }
   return `${name}: ${RULE_LABELS[violation.rule]} (${nameOf(violation.otherCourseId)})`;
 }

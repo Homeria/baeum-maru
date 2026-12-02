@@ -7,8 +7,9 @@ import type { ApplicationRuleCode } from "./ApplicationRuleCode";
 export type RuleViolationResponse = { courseId: number, rule: ApplicationRuleCode, 
 /**
  * 부딪힌 강좌. 이미 신청한 강좌이거나 함께 고른 강좌.
+ * 최대 신청 개수(BR-A3)는 부딪힌 강좌가 없어서 `null`이다.
  */
-otherCourseId: number, 
+otherCourseId: number | null, 
 /**
  * 사유를 적으면 받을 수 있는지(BR-A6, BR-A7).
  */

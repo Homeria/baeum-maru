@@ -198,6 +198,7 @@ export function ApplicationsPage() {
                   memberId={memberId}
                   chosen={chosen}
                   courses={courses.data.items}
+                  maxApplications={current.maxApplications}
                   reasons={reasonItems}
                   priorities={priorities}
                   onTogglePriority={(courseId, reasonId) =>

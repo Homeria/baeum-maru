@@ -65,6 +65,9 @@ const SAMPLE_TERM: TermResponse = {
   startsOn: "2026-09-01",
   endsOn: "2099-12-31",
   confirmationRequired: false,
+  timeOverlapRule: true,
+  sameSubjectRule: true,
+  maxApplications: null,
 };
 
 const SAMPLE_MEMBER: MemberResponse = {
@@ -254,6 +257,59 @@ test("신청 규칙 위반 시 예외 사유 대화상자가 열리고 사유를
     memberId: 10,
     courseIds: [100],
     overrideReason: "강사 허락",
+    priorities: [],
+  });
+});
+
+test("최대 신청 개수 위반(otherCourseId null)을 한도와 함께 보여 주고 사유를 적어 신청한다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listTerms).mockResolvedValue({
+    items: [{ ...SAMPLE_TERM, maxApplications: 2 }],
+  });
+  vi.mocked(submitApplications)
+    .mockRejectedValueOnce(
+      new HostError(
+        409,
+        "규칙 위반",
+        "RULES_BROKEN",
+        null,
+        [],
+        [
+          {
+            courseId: 100,
+            rule: "max_applications",
+            otherCourseId: null,
+            canOverride: true,
+          },
+        ],
+      ),
+    )
+    .mockResolvedValueOnce({
+      items: [{ id: 502, courseId: 100, additional: null }],
+    });
+
+  renderPage("staff");
+
+  await user.click(await screen.findByText("홍길동"));
+  await user.click(screen.getByLabelText("서예 초급 1반 고르기"));
+  await user.click(screen.getByRole("button", { name: "1건 신청하기" }));
+
+  const dialog = await screen.findByRole("dialog", {
+    name: "신청 규칙을 어긴 강좌가 있습니다",
+  });
+  expect(
+    within(dialog).getByText("서예 초급 1반: 최대 신청 개수 초과 (최대 2개)"),
+  ).toBeInTheDocument();
+
+  await user.type(within(dialog).getByLabelText("예외 사유"), "원장 승인");
+  await user.click(
+    within(dialog).getByRole("button", { name: "사유 적고 신청" }),
+  );
+
+  expect(submitApplications).toHaveBeenLastCalledWith(1, {
+    memberId: 10,
+    courseIds: [100],
+    overrideReason: "원장 승인",
     priorities: [],
   });
 });

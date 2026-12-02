@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use baeum_domain::{
-    CourseInput, NewCourse, NewRoom, NewStaff, NewSubject, NewTerm, Role, RoomInput, ScheduleInput,
-    StaffInput, SubjectInput, TermInput,
+    CourseInput, MaxApplications, NewCourse, NewRoom, NewStaff, NewSubject, NewTerm, Role,
+    RoomInput, ScheduleInput, StaffInput, SubjectInput, TermInput,
 };
 use sqlx::SqlitePool;
 use time::Weekday::{Friday, Monday, Thursday, Tuesday, Wednesday};
@@ -259,6 +259,10 @@ async fn insert_staff(
     Ok((admin_id, secrets.recovery_code.as_str().to_owned()))
 }
 
+/// 더미 학기의 최대 신청 개수(BR-A3). 학기 막대의 한도 표시를 보려고 정해 둔다.
+/// 더미 회원은 많아야 2개를 신청해서 걸리지 않는다. 3개째를 더 신청하면 위반 창을 볼 수 있다.
+const MAX_APPLICATIONS: i64 = 3;
+
 /// 오늘이 들어가는 학기 하나. 한 달 전에 시작해 두 달 뒤에 끝난다.
 async fn insert_term(
     pool: &SqlitePool,
@@ -272,7 +276,12 @@ async fn insert_term(
         ends_on: Some(today + Duration::days(60)),
     })
     .map_err(fail("학기"))?;
-    terms::insert(pool, &term, false, now)
+    let max = MaxApplications::new(MAX_APPLICATIONS).map_err(fail("학기"))?;
+    let settings = terms::TermSettings {
+        max_applications: Some(Some(max)),
+        ..terms::TermSettings::default()
+    };
+    terms::insert(pool, &term, settings, now)
         .await
         .map_err(fail("학기"))
 }

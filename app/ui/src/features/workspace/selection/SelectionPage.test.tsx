@@ -36,6 +36,9 @@ const SAMPLE_TERM: TermResponse = {
   startsOn: "2026-09-01",
   endsOn: "2026-12-20",
   confirmationRequired: false,
+  timeOverlapRule: true,
+  sameSubjectRule: true,
+  maxApplications: null,
 };
 
 const SAMPLE_COURSE: CourseResponse = {

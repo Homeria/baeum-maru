@@ -14,7 +14,7 @@ use time::OffsetDateTime;
 
 use super::dto::{CreateTermResponse, TermListResponse, TermRequest, TermResponse};
 use super::error::SaveTermError;
-use super::repository;
+use super::repository::{self, TermSettings};
 use crate::features::auth::middleware::CurrentStaff;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::ApiError;
@@ -69,11 +69,8 @@ async fn create_term(
 ) -> Result<impl IntoResponse, ApiError> {
     staff.require(Action::EditCourses)?;
     let Json(request) = body?;
-    let term = NewTerm::parse(request.as_input())
-        .map_err(|errors| ApiError::invalid_input(errors, field_name))?;
-    let confirmation_required = request.confirmation_required.unwrap_or(false);
-    let id =
-        repository::insert(&db, &term, confirmation_required, OffsetDateTime::now_utc()).await?;
+    let (term, settings) = parse(&request)?;
+    let id = repository::insert(&db, &term, settings, OffsetDateTime::now_utc()).await?;
     tracing::info!(staff_id = staff.id, term_id = id, "학기 저장");
 
     let location = format!("/api/terms/{id}");
@@ -94,17 +91,10 @@ async fn update_term(
     staff.require(Action::EditCourses)?;
     let Path(id) = id?;
     let Json(request) = body?;
-    let term = NewTerm::parse(request.as_input())
-        .map_err(|errors| ApiError::invalid_input(errors, field_name))?;
-    let record = repository::update(
-        &db,
-        id,
-        &term,
-        request.confirmation_required,
-        OffsetDateTime::now_utc(),
-    )
-    .await?
-    .ok_or(ApiError::TermNotFound)?;
+    let (term, settings) = parse(&request)?;
+    let record = repository::update(&db, id, &term, settings, OffsetDateTime::now_utc())
+        .await?
+        .ok_or(ApiError::TermNotFound)?;
     tracing::info!(staff_id = staff.id, term_id = id, "학기 고침");
     Ok(Json(TermResponse::from(record)))
 }
@@ -127,12 +117,29 @@ async fn delete_term(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// 오류가 난 칸의 요청 JSON 이름. 새 학기 준비도 같은 이름을 쓴다.
-pub(crate) fn field_name(error: &TermError) -> &'static str {
+/// 학기 칸과 설정을 함께 확인한다. 틀린 칸은 모두 모아 한 422로 알린다. 새 학기 준비도 쓴다.
+pub(crate) fn parse(request: &TermRequest) -> Result<(NewTerm, TermSettings), ApiError> {
+    match (NewTerm::parse(request.as_input()), request.settings()) {
+        (Ok(term), Ok(settings)) => Ok((term, settings)),
+        (term, settings) => {
+            let errors = term
+                .err()
+                .into_iter()
+                .flatten()
+                .chain(settings.err())
+                .collect();
+            Err(ApiError::invalid_input(errors, field_name))
+        }
+    }
+}
+
+/// 오류가 난 칸의 요청 JSON 이름.
+fn field_name(error: &TermError) -> &'static str {
     match error {
         TermError::EmptyName | TermError::NameTooLong => "name",
         TermError::MissingStart => "startsOn",
         TermError::MissingEnd | TermError::EndBeforeStart => "endsOn",
+        TermError::MaxApplicationsOutOfRange => "maxApplications",
     }
 }
 

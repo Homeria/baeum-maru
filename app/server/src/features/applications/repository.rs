@@ -5,7 +5,8 @@ pub(crate) mod priorities;
 use std::collections::HashMap;
 
 use baeum_domain::{
-    AdditionalOutcome, ApplicationRule, ClassTime, CourseForRules, Schedule, weekday_from_number,
+    AdditionalOutcome, ApplicationRule, ApplicationRules, ClassTime, CourseForRules,
+    MaxApplications, Schedule, weekday_from_number,
 };
 use sqlx::{SqliteConnection, SqlitePool};
 use time::{Date, OffsetDateTime};
@@ -171,6 +172,29 @@ pub(super) async fn term_ends_on(
         .bind(term_id)
         .fetch_one(conn)
         .await
+}
+
+/// 학기의 신청 규칙 설정(BR-A1~A3).
+pub(super) async fn term_rules(
+    conn: &mut SqliteConnection,
+    term_id: i64,
+) -> Result<ApplicationRules, sqlx::Error> {
+    let (time_overlap, same_subject, max_applications): (bool, bool, Option<i64>) = sqlx::query_as(
+        "SELECT time_overlap_rule, same_subject_rule, max_applications FROM terms WHERE id = ?",
+    )
+    .bind(term_id)
+    .fetch_one(conn)
+    .await?;
+    // 테이블 CHECK가 1~50만 받으므로 실패하면 DB가 망가진 것이다
+    let max_applications = max_applications
+        .map(MaxApplications::new)
+        .transpose()
+        .map_err(|error| sqlx::Error::Decode(Box::new(error)))?;
+    Ok(ApplicationRules {
+        time_overlap,
+        same_subject,
+        max_applications,
+    })
 }
 
 /// 신청 하나를 저장하고 id를 돌려준다. 추가 신청이면 그 결과로 당첨이나 대기, 아니면 접수됨이다.

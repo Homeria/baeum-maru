@@ -3,4 +3,4 @@
 /**
  * 신청 규칙. DB와 같은 이름.
  */
-export type ApplicationRuleCode = "no_duplicate" | "no_time_overlap" | "no_same_subject";
+export type ApplicationRuleCode = "no_duplicate" | "no_time_overlap" | "no_same_subject" | "max_applications";

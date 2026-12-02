@@ -6,27 +6,51 @@ import {
   type FormErrors,
 } from "../../../components/form/formErrors";
 
+/** BR-A3: 최대 신청 개수 허용 범위. */
+export const MAX_APPLICATIONS_MIN = 1;
+export const MAX_APPLICATIONS_MAX = 50;
+
 /** 입력 칸 이름. 호스트 오류의 `field`와 같다. */
 export type TermField = keyof TermRequest;
 
+/** 학기마다 고르는 운영·신청 규칙 설정. */
+export interface TermSettings {
+  confirmationRequired: boolean;
+  timeOverlapRule: boolean;
+  sameSubjectRule: boolean;
+  /** 빈 문자열이면 제한 없음(`null`). */
+  maxApplications: string;
+}
+
+export const DEFAULT_TERM_SETTINGS: TermSettings = {
+  confirmationRequired: false,
+  timeOverlapRule: true,
+  sameSubjectRule: true,
+  maxApplications: "",
+};
+
 /** 입력 칸에 들어 있는 값 그대로. 날짜는 `YYYY-MM-DD`, 비웠으면 `""`. */
-export interface TermFormValues {
+export interface TermFormValues extends TermSettings {
   name: string;
   startsOn: string;
   endsOn: string;
-  confirmationRequired: boolean;
 }
 
 export const EMPTY_TERM_FORM: TermFormValues = {
   name: "",
   startsOn: "",
   endsOn: "",
-  confirmationRequired: false,
+  ...DEFAULT_TERM_SETTINGS,
 };
 
-/** 새 학기 폼 초기값. 지난 학기의 확정 받기 설정을 이어받을 때 쓴다. */
-export function emptyTermForm(confirmationRequired = false): TermFormValues {
-  return { ...EMPTY_TERM_FORM, confirmationRequired };
+/** 새 학기 폼 초기값. 지난 학기의 설정을 이어받을 때 쓴다. */
+export function emptyTermForm(
+  settings: boolean | Partial<TermSettings> = {},
+): TermFormValues {
+  if (typeof settings === "boolean") {
+    return { ...EMPTY_TERM_FORM, confirmationRequired: settings };
+  }
+  return { ...EMPTY_TERM_FORM, ...settings };
 }
 
 /** 새 학기에 미리 채울 확정 받기 설정. 시작일이 가장 늦은 학기(목록 맨 앞) 값을 복사한다. */
@@ -36,8 +60,30 @@ export function defaultConfirmationRequired(
   return terms[0]?.confirmationRequired ?? false;
 }
 
+/** 새 학기에 미리 채울 학기 설정(확정 받기와 신청 규칙). 최근 학기(목록 맨 앞) 값을 복사한다. */
+export function defaultTermSettings(
+  terms: readonly TermResponse[],
+): TermSettings {
+  const recent = terms[0];
+  if (!recent) {
+    return { ...DEFAULT_TERM_SETTINGS };
+  }
+  return {
+    confirmationRequired: recent.confirmationRequired,
+    timeOverlapRule: recent.timeOverlapRule,
+    sameSubjectRule: recent.sameSubjectRule,
+    maxApplications:
+      recent.maxApplications === null ? "" : String(recent.maxApplications),
+  };
+}
+
 /** 화면에 보이는 칸 순서. 오류가 나면 이 순서로 첫 칸에 커서를 둔다. */
-export const TERM_FIELDS: readonly TermField[] = ["name", "startsOn", "endsOn"];
+export const TERM_FIELDS: readonly TermField[] = [
+  "name",
+  "startsOn",
+  "endsOn",
+  "maxApplications",
+];
 
 /** 고칠 학기로 입력 칸을 채운다. */
 export function termFormValuesFrom(term: TermResponse): TermFormValues {
@@ -46,17 +92,59 @@ export function termFormValuesFrom(term: TermResponse): TermFormValues {
     startsOn: term.startsOn,
     endsOn: term.endsOn,
     confirmationRequired: term.confirmationRequired,
+    timeOverlapRule: term.timeOverlapRule,
+    sameSubjectRule: term.sameSubjectRule,
+    maxApplications:
+      term.maxApplications === null ? "" : String(term.maxApplications),
   };
 }
 
-/** 입력 칸 값을 요청 본문으로. 비운 날짜는 `null`. 확인은 호스트가 한다. */
+/** 최대 신청 개수 칸 선검증(BR-A3). 비우면 제한 없음이라 통과한다. */
+export function validateMaxApplications(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (trimmed === "") {
+    return null;
+  }
+  if (!/^\d+$/.test(trimmed)) {
+    return `최대 신청 개수는 ${MAX_APPLICATIONS_MIN}~${MAX_APPLICATIONS_MAX} 사이의 숫자로 입력해 주세요`;
+  }
+  const parsed = Number(trimmed);
+  if (parsed < MAX_APPLICATIONS_MIN || parsed > MAX_APPLICATIONS_MAX) {
+    return `최대 신청 개수는 ${MAX_APPLICATIONS_MIN}~${MAX_APPLICATIONS_MAX} 사이로 입력해 주세요`;
+  }
+  return null;
+}
+
+/** 입력 칸 값을 요청 본문으로. 비운 날짜·최대 신청 개수는 `null`. 확인은 호스트가 한다. */
 export function toTermRequest(values: TermFormValues): TermRequest {
+  const rawMax = values.maxApplications.trim();
+  // 숫자가 아닌 글자를 NaN으로 넘기면 JSON에서 null(제한 없음)이 되므로 0으로 보내 서버 검증을 탄다
+  const maxApplications =
+    rawMax === "" ? null : /^\d+$/.test(rawMax) ? Number(rawMax) : 0;
   return {
     name: values.name,
     startsOn: values.startsOn === "" ? null : values.startsOn,
     endsOn: values.endsOn === "" ? null : values.endsOn,
     confirmationRequired: values.confirmationRequired,
+    timeOverlapRule: values.timeOverlapRule,
+    sameSubjectRule: values.sameSubjectRule,
+    maxApplications,
   };
+}
+
+/** 확인 화면 등에 보여 줄 신청 규칙 요약 한 줄. */
+export function termRuleSummary(
+  values: Pick<
+    TermSettings,
+    "timeOverlapRule" | "sameSubjectRule" | "maxApplications"
+  >,
+): string {
+  const rawMax = values.maxApplications.trim();
+  return [
+    values.timeOverlapRule ? "시간 겹침 금지" : "시간 겹침 허용",
+    values.sameSubjectRule ? "같은 과목 중복 금지" : "같은 과목 중복 허용",
+    rawMax === "" ? "최대 신청 개수 제한 없음" : `최대 ${rawMax}개`,
+  ].join(" · ");
 }
 
 /**

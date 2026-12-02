@@ -48,6 +48,9 @@ const SAMPLE_TERM: TermResponse = {
   startsOn: "2026-09-01",
   endsOn: "2026-12-20",
   confirmationRequired: false,
+  timeOverlapRule: true,
+  sameSubjectRule: true,
+  maxApplications: null,
 };
 
 const SAMPLE_SUBJECT: SubjectResponse = {
@@ -212,10 +215,15 @@ test("새 학기 준비에서 최근 학기 설정과 강좌를 가져오고 학
     startsOn: "2027-03-02",
     endsOn: "2027-06-30",
     confirmationRequired: true,
+    timeOverlapRule: false,
+    sameSubjectRule: true,
+    maxApplications: 3,
   };
   const recentTerm: TermResponse = {
     ...SAMPLE_TERM,
     confirmationRequired: true,
+    timeOverlapRule: false,
+    maxApplications: 3,
   };
   vi.mocked(listTerms)
     .mockResolvedValueOnce({ items: [recentTerm] })
@@ -223,14 +231,19 @@ test("새 학기 준비에서 최근 학기 설정과 강좌를 가져오고 학
   renderPage("admin");
 
   expect(await screen.findByText("확정 받기")).toBeInTheDocument();
+  expect(screen.getByText("최대 3개")).toBeInTheDocument();
 
-  // 새 학기 준비 창을 열면 최근 학기의 확정 받기(켜짐)가 미리 체크되어 있다
+  // 새 학기 준비 창을 열면 최근 학기의 확정 받기와 신청 규칙이 미리 채워져 있다
   await user.click(screen.getByRole("button", { name: "새 학기 준비" }));
   const setupDialog = screen.getByRole("dialog", { name: "새 학기 준비" });
   const newCheckbox = within(setupDialog).getByRole("checkbox", {
     name: "확정 받기",
   });
   expect(newCheckbox).toBeChecked();
+  expect(
+    within(setupDialog).getByRole("checkbox", { name: "시간 겹침 금지" }),
+  ).not.toBeChecked();
+  expect(within(setupDialog).getByLabelText("최대 신청 개수")).toHaveValue(3);
   await user.type(within(setupDialog).getByLabelText("이름"), "2027년 1학기");
   await user.type(within(setupDialog).getByLabelText("시작일"), "20270302");
   await user.type(within(setupDialog).getByLabelText("종료일"), "20270630");
@@ -252,6 +265,9 @@ test("새 학기 준비에서 최근 학기 설정과 강좌를 가져오고 학
     startsOn: "2027-03-02",
     endsOn: "2027-06-30",
     confirmationRequired: true,
+    timeOverlapRule: false,
+    sameSubjectRule: true,
+    maxApplications: 3,
     fromTermId: recentTerm.id,
     courseIds: [SAMPLE_COURSE.id],
   });
@@ -260,7 +276,7 @@ test("새 학기 준비에서 최근 학기 설정과 강좌를 가져오고 학
   );
   expect(screen.getByLabelText("학기")).toHaveValue("2");
 
-  // 학기 고치기에서 확정 받기를 꺼서 저장한다
+  // 학기 고치기에서 확정 받기를 끄고 최대 신청 개수를 비워 제한 없음(null)으로 저장한다
   await user.click(screen.getByRole("button", { name: "학기 고치기" }));
   const editDialog = screen.getByRole("dialog", { name: "학기 고치기" });
   const editCheckbox = within(editDialog).getByRole("checkbox", {
@@ -268,6 +284,7 @@ test("새 학기 준비에서 최근 학기 설정과 강좌를 가져오고 학
   });
   expect(editCheckbox).toBeChecked();
   await user.click(editCheckbox);
+  await user.clear(within(editDialog).getByLabelText("최대 신청 개수"));
   await user.click(within(editDialog).getByRole("button", { name: "저장" }));
 
   expect(updateTerm).toHaveBeenCalledWith(2, {
@@ -275,5 +292,8 @@ test("새 학기 준비에서 최근 학기 설정과 강좌를 가져오고 학
     startsOn: "2027-03-02",
     endsOn: "2027-06-30",
     confirmationRequired: false,
+    timeOverlapRule: false,
+    sameSubjectRule: true,
+    maxApplications: null,
   });
 });

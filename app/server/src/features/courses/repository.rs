@@ -11,7 +11,7 @@ use sqlx::{SqliteConnection, SqlitePool};
 use time::{OffsetDateTime, Weekday};
 
 use super::error::{CourseChoiceError, MissingReference, SaveCourseError, TermSetupError};
-use crate::features::terms::repository as terms;
+use crate::features::terms::repository::{self as terms, TermSettings};
 use crate::infra::db::{DeleteError, timestamp_text};
 
 /// DB에 저장된 강좌 하나와 그 수업 시간.
@@ -172,12 +172,12 @@ pub struct CourseCopy<'a> {
 pub async fn setup_term(
     pool: &SqlitePool,
     term: &NewTerm,
-    confirmation_required: bool,
+    settings: TermSettings,
     copy: Option<CourseCopy<'_>>,
     now: OffsetDateTime,
 ) -> Result<i64, TermSetupError> {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    let term_id = terms::insert_in(&mut tx, term, confirmation_required, now).await?;
+    let term_id = terms::insert_in(&mut tx, term, settings, now).await?;
     if let Some(copy) = copy {
         let now = timestamp_text(now);
         for &course_id in copy.course_ids {

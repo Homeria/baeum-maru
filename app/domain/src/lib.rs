@@ -51,7 +51,9 @@ pub use staff::{
     is_valid_on, record_failed_pin,
 };
 pub use subject::{CategoryName, NewSubject, SubjectError, SubjectInput, SubjectName};
-pub use term::{NewTerm, TermError, TermInput, TermName, TermPeriod};
+pub use term::{
+    ApplicationRules, MaxApplications, NewTerm, TermError, TermInput, TermName, TermPeriod,
+};
 pub use waitlist::{
     AdditionalOutcome, ContactResult, Waiting, WithdrawnFrom, additional_outcome, contact_turns,
     open_seats,
