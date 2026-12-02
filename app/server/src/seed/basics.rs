@@ -272,7 +272,7 @@ async fn insert_term(
         ends_on: Some(today + Duration::days(60)),
     })
     .map_err(fail("학기"))?;
-    terms::insert(pool, &term, false, now)
+    terms::insert(pool, &term, terms::TermSettings::default(), now)
         .await
         .map_err(fail("학기"))
 }

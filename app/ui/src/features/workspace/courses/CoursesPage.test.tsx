@@ -48,6 +48,9 @@ const SAMPLE_TERM: TermResponse = {
   startsOn: "2026-09-01",
   endsOn: "2026-12-20",
   confirmationRequired: false,
+  timeOverlapRule: true,
+  sameSubjectRule: true,
+  maxApplications: null,
 };
 
 const SAMPLE_SUBJECT: SubjectResponse = {
@@ -212,6 +215,9 @@ test("새 학기 준비에서 최근 학기 설정과 강좌를 가져오고 학
     startsOn: "2027-03-02",
     endsOn: "2027-06-30",
     confirmationRequired: true,
+    timeOverlapRule: true,
+    sameSubjectRule: true,
+    maxApplications: null,
   };
   const recentTerm: TermResponse = {
     ...SAMPLE_TERM,

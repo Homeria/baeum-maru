@@ -24,4 +24,16 @@ endsOn: string | null,
 /**
  * BR-C1: 확정 받기. 빼면 만들 때는 끄기, 고칠 때는 그대로.
  */
-confirmationRequired?: boolean, };
+confirmationRequired?: boolean, 
+/**
+ * BR-A1: 시간 겹침 금지. 빼면 만들 때는 켜기, 고칠 때는 그대로.
+ */
+timeOverlapRule?: boolean, 
+/**
+ * BR-A2: 같은 과목 중복 금지. 빼면 만들 때는 켜기, 고칠 때는 그대로.
+ */
+sameSubjectRule?: boolean, 
+/**
+ * BR-A3: 최대 신청 개수(1~50). `null`이면 제한 없음. 빼면 만들 때는 제한 없음, 고칠 때는 그대로.
+ */
+maxApplications?: number | null, };

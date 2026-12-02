@@ -1,7 +1,6 @@
 //! 학기 SQL 테스트.
 
-use baeum_domain::NewTerm;
-use baeum_domain::TermInput;
+use baeum_domain::{MaxApplications, NewTerm, TermInput};
 use time::macros::{date, datetime};
 use time::{Date, OffsetDateTime};
 
@@ -30,7 +29,7 @@ async fn saves_and_lists_term() {
     let id = insert(
         &pool,
         &new_term("2027년 1학기", date!(2027 - 03 - 02), date!(2027 - 06 - 30)),
-        false,
+        TermSettings::default(),
         now(),
     )
     .await
@@ -44,6 +43,9 @@ async fn saves_and_lists_term() {
             starts_on: date!(2027 - 03 - 02),
             ends_on: date!(2027 - 06 - 30),
             confirmation_required: false,
+            time_overlap_rule: true,
+            same_subject_rule: true,
+            max_applications: None,
         }]
     );
 }
@@ -56,9 +58,14 @@ async fn lists_latest_term_first() {
         ("2027년 2학기", date!(2027 - 09 - 01), date!(2027 - 12 - 31)),
         ("2026년 2학기", date!(2026 - 09 - 01), date!(2026 - 12 - 31)),
     ] {
-        insert(&pool, &new_term(name, starts_on, ends_on), false, now())
-            .await
-            .unwrap();
+        insert(
+            &pool,
+            &new_term(name, starts_on, ends_on),
+            TermSettings::default(),
+            now(),
+        )
+        .await
+        .unwrap();
     }
 
     let names: Vec<String> = list(&pool)
@@ -77,7 +84,7 @@ async fn br_t1_duplicate_name_is_told_apart() {
     insert(
         &pool,
         &new_term("2027년 1학기", date!(2027 - 03 - 02), date!(2027 - 06 - 30)),
-        false,
+        TermSettings::default(),
         now(),
     )
     .await
@@ -86,7 +93,7 @@ async fn br_t1_duplicate_name_is_told_apart() {
     let error = insert(
         &pool,
         &new_term("2027년 1학기", date!(2027 - 09 - 01), date!(2027 - 12 - 31)),
-        false,
+        TermSettings::default(),
         now(),
     )
     .await
@@ -101,7 +108,7 @@ async fn get_update_and_unknown_id() {
     let id = insert(
         &pool,
         &new_term("2027년 1학기", date!(2027 - 03 - 02), date!(2027 - 06 - 30)),
-        false,
+        TermSettings::default(),
         now(),
     )
     .await
@@ -115,7 +122,7 @@ async fn get_update_and_unknown_id() {
             date!(2027 - 03 - 04),
             date!(2027 - 06 - 27),
         ),
-        None,
+        TermSettings::default(),
         now(),
     )
     .await
@@ -131,7 +138,7 @@ async fn get_update_and_unknown_id() {
             &pool,
             999,
             &new_term("없음", date!(2027 - 03 - 02), date!(2027 - 06 - 30)),
-            None,
+            TermSettings::default(),
             now()
         )
         .await
@@ -146,7 +153,7 @@ async fn deletes_term_without_course() {
     let id = insert(
         &pool,
         &new_term("2027년 1학기", date!(2027 - 03 - 02), date!(2027 - 06 - 30)),
-        false,
+        TermSettings::default(),
         now(),
     )
     .await
@@ -162,7 +169,7 @@ async fn br_t5_term_with_course_is_in_use() {
     let id = insert(
         &pool,
         &new_term("2027년 1학기", date!(2027 - 03 - 02), date!(2027 - 06 - 30)),
-        false,
+        TermSettings::default(),
         now(),
     )
     .await
@@ -181,17 +188,58 @@ async fn br_t5_term_with_course_is_in_use() {
 async fn br_c1_saves_confirmation_required_and_keeps_it_when_not_given() {
     let (_dir, pool) = open_temp().await;
     let spring = new_term("2027년 1학기", date!(2027 - 03 - 02), date!(2027 - 06 - 30));
-    let id = insert(&pool, &spring, true, now()).await.unwrap();
+    let on = TermSettings {
+        confirmation_required: Some(true),
+        ..TermSettings::default()
+    };
+    let id = insert(&pool, &spring, on, now()).await.unwrap();
 
-    let kept = update(&pool, id, &spring, None, now())
+    let kept = update(&pool, id, &spring, TermSettings::default(), now())
         .await
         .unwrap()
         .unwrap();
-    let off = update(&pool, id, &spring, Some(false), now())
+    let off = TermSettings {
+        confirmation_required: Some(false),
+        ..TermSettings::default()
+    };
+    let off = update(&pool, id, &spring, off, now())
         .await
         .unwrap()
         .unwrap();
 
     assert!(kept.confirmation_required);
     assert!(!off.confirmation_required);
+}
+
+#[tokio::test]
+async fn br_a1_a3_saves_rules_and_keeps_them_when_not_given() {
+    let (_dir, pool) = open_temp().await;
+    let spring = new_term("2027년 1학기", date!(2027 - 03 - 02), date!(2027 - 06 - 30));
+    let three = MaxApplications::new(3).unwrap();
+    let rules = TermSettings {
+        time_overlap_rule: Some(false),
+        same_subject_rule: Some(false),
+        max_applications: Some(Some(three)),
+        ..TermSettings::default()
+    };
+    let id = insert(&pool, &spring, rules, now()).await.unwrap();
+
+    let kept = update(&pool, id, &spring, TermSettings::default(), now())
+        .await
+        .unwrap()
+        .unwrap();
+    let unlimited = TermSettings {
+        max_applications: Some(None),
+        ..TermSettings::default()
+    };
+    let unlimited = update(&pool, id, &spring, unlimited, now())
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert!(!kept.time_overlap_rule);
+    assert!(!kept.same_subject_rule);
+    assert_eq!(kept.max_applications, Some(3));
+    assert!(!unlimited.time_overlap_rule);
+    assert_eq!(unlimited.max_applications, None);
 }

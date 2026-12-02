@@ -11,7 +11,7 @@ use axum::extract::{Path, State};
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
-use baeum_domain::{Action, CourseError, NewCourse, NewTerm};
+use baeum_domain::{Action, CourseError, NewCourse};
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
@@ -22,7 +22,7 @@ use super::dto::{
 use super::error::{CourseChoiceError, MissingReference, SaveCourseError, TermSetupError};
 use super::repository::{self, CourseCopy};
 use crate::features::auth::middleware::CurrentStaff;
-use crate::features::terms::handler::field_name as term_field_name;
+use crate::features::terms::handler::parse as parse_term;
 use crate::features::terms::repository as terms;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::ApiError;
@@ -164,11 +164,10 @@ async fn setup_term(
         Some(from_term_id) => Some(source_course_ids(&db, from_term_id).await?),
         None => None,
     };
-    let term = NewTerm::parse(request.term.as_input())
-        .map_err(|errors| ApiError::invalid_input(errors, term_field_name));
+    let term = parse_term(&request.term);
     let choice = check_course_choice(&request.course_ids, source.as_deref())
         .map_err(|errors| ApiError::invalid_input(errors, course_choice_field_name));
-    let term = match (term, choice) {
+    let (term, settings) = match (term, choice) {
         (Ok(term), Ok(())) => term,
         (Err(ApiError::InvalidInput(mut fields)), Err(ApiError::InvalidInput(more))) => {
             fields.extend(more);
@@ -181,16 +180,8 @@ async fn setup_term(
         from_term_id,
         course_ids: &request.course_ids,
     });
-    // BR-C1: 빼면 끄기 (학기 등록과 같다)
-    let confirmation_required = request.term.confirmation_required.unwrap_or(false);
-    let term_id = repository::setup_term(
-        &db,
-        &term,
-        confirmation_required,
-        copy,
-        OffsetDateTime::now_utc(),
-    )
-    .await?;
+    let term_id =
+        repository::setup_term(&db, &term, settings, copy, OffsetDateTime::now_utc()).await?;
     let course_count = request.course_ids.len();
     tracing::info!(
         staff_id = staff.id,

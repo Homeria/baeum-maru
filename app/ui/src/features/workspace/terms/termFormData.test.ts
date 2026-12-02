@@ -22,6 +22,9 @@ function term(
     startsOn,
     endsOn: "2027-12-31",
     confirmationRequired,
+    timeOverlapRule: true,
+    sameSubjectRule: true,
+    maxApplications: null,
   };
 }
 

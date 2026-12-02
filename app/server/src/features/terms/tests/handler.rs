@@ -1,7 +1,7 @@
 //! 학기 요청 처리 테스트.
 
 use axum::http::StatusCode;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::server::test_support::{
     app, create, create_course, create_subject, delete, get, json_body, patch, post,
@@ -31,7 +31,10 @@ async fn creates_and_lists_term() {
             "name": "2027년 1학기",
             "startsOn": "2027-03-02",
             "endsOn": "2027-06-30",
-            "confirmationRequired": false
+            "confirmationRequired": false,
+            "timeOverlapRule": true,
+            "sameSubjectRule": true,
+            "maxApplications": null
         }]})
     );
 }
@@ -162,4 +165,72 @@ async fn br_c1_confirmation_required_is_kept_unless_sent() {
 
     assert_eq!(kept["confirmationRequired"], true);
     assert_eq!(turned_off["confirmationRequired"], false);
+}
+
+#[tokio::test]
+async fn br_a1_a3_new_term_starts_with_default_rules() {
+    let (_dir, _db, router) = app().await;
+    let id = create(router.clone(), "/api/terms", &spring()).await;
+
+    let read = json_body(get(router, &format!("/api/terms/{id}")).await).await;
+
+    assert_eq!(read["timeOverlapRule"], true);
+    assert_eq!(read["sameSubjectRule"], true);
+    assert_eq!(read["maxApplications"], Value::Null);
+}
+
+#[tokio::test]
+async fn br_a1_a3_rules_are_kept_unless_sent_and_null_means_no_limit() {
+    let (_dir, _db, router) = app().await;
+    let body = json!({
+        "name": "2027년 1학기",
+        "startsOn": "2027-03-02",
+        "endsOn": "2027-06-30",
+        "timeOverlapRule": false,
+        "sameSubjectRule": false,
+        "maxApplications": 3,
+    });
+    let id = create(router.clone(), "/api/terms", &body.to_string()).await;
+    let uri = format!("/api/terms/{id}");
+
+    // 칸을 빼고 고치면 그대로
+    let renamed = term("2027년 봄학기", Some("2027-03-02"), Some("2027-06-30"));
+    let kept = json_body(patch(router.clone(), &uri, &renamed).await).await;
+    // null이면 제한 없음
+    let mut unlimited = body.clone();
+    unlimited["maxApplications"] = Value::Null;
+    let unlimited = json_body(patch(router, &uri, &unlimited.to_string()).await).await;
+
+    assert_eq!(kept["timeOverlapRule"], false);
+    assert_eq!(kept["sameSubjectRule"], false);
+    assert_eq!(kept["maxApplications"], 3);
+    assert_eq!(unlimited["timeOverlapRule"], false);
+    assert_eq!(unlimited["maxApplications"], Value::Null);
+}
+
+#[tokio::test]
+async fn br_a3_max_applications_out_of_range_is_invalid_with_other_fields() {
+    let (_dir, db, router) = app().await;
+    let body = json!({
+        "name": " ",
+        "startsOn": "2027-03-02",
+        "endsOn": "2027-06-30",
+        "maxApplications": 51,
+    });
+
+    let response = post(router, "/api/terms", &body.to_string()).await;
+
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let fields: Vec<Value> = json_body(response).await["fields"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|field| field["field"].clone())
+        .collect();
+    assert_eq!(fields, [json!("name"), json!("maxApplications")]);
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM terms")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
 }

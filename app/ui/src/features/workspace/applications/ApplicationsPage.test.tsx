@@ -65,6 +65,9 @@ const SAMPLE_TERM: TermResponse = {
   startsOn: "2026-09-01",
   endsOn: "2099-12-31",
   confirmationRequired: false,
+  timeOverlapRule: true,
+  sameSubjectRule: true,
+  maxApplications: null,
 };
 
 const SAMPLE_MEMBER: MemberResponse = {

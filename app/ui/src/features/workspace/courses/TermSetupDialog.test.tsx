@@ -19,6 +19,9 @@ const TERM_RECENT: TermResponse = {
   startsOn: "2027-03-02",
   endsOn: "2027-06-30",
   confirmationRequired: true,
+  timeOverlapRule: true,
+  sameSubjectRule: true,
+  maxApplications: null,
 };
 
 const TERM_OLD: TermResponse = {
@@ -27,6 +30,9 @@ const TERM_OLD: TermResponse = {
   startsOn: "2026-09-01",
   endsOn: "2026-12-20",
   confirmationRequired: false,
+  timeOverlapRule: true,
+  sameSubjectRule: true,
+  maxApplications: null,
 };
 
 const COURSE_A: CourseResponse = {

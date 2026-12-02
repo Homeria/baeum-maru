@@ -17,6 +17,9 @@ const EXISTING_TERMS: readonly TermResponse[] = [
     startsOn: "2027-03-02",
     endsOn: "2027-06-30",
     confirmationRequired: true,
+    timeOverlapRule: true,
+    sameSubjectRule: true,
+    maxApplications: null,
   },
 ];
 
