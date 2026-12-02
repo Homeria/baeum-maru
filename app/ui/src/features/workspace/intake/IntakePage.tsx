@@ -336,6 +336,9 @@ export function IntakePage() {
                 stages={stages}
                 additional={additional}
                 termEnded={termEnded}
+                rules={current}
+                canOverride={canOverride}
+                showRuleHints={canIntake}
                 onToggle={(id) => {
                   setChosen((prev) => toggleChoice(prev, id));
                   setPriorities((prev) => {

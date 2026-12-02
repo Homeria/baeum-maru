@@ -322,3 +322,27 @@ test("임시 직원에게는 우선 배정 사유 칸을 숨기고 입력 비우
     screen.getByRole("checkbox", { name: "서예 초급 1반 고르기" }),
   ).not.toBeChecked();
 });
+
+test("신규 접수에서 강좌를 고르면 최대 신청 개수·같은 과목 규칙 안내가 바로 바뀐다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listTerms).mockResolvedValue({
+    items: [{ ...SAMPLE_TERM, maxApplications: 1 }],
+  });
+
+  renderPage("temp_staff");
+  const calligraphy = await screen.findByRole("checkbox", {
+    name: "서예 초급 1반 고르기",
+  });
+  const yoga = screen.getByRole("checkbox", { name: "요가 고르기" });
+
+  expect(yoga).toBeEnabled();
+  await user.click(calligraphy);
+
+  expect(yoga).toBeDisabled();
+  expect(yoga).toHaveAccessibleDescription(/최대 1개를 넘음/);
+
+  // 이미 고른 강좌는 언제든 해제할 수 있고, 해제하면 제한이 바로 풀린다
+  await user.click(calligraphy);
+  expect(calligraphy).not.toBeChecked();
+  expect(yoga).toBeEnabled();
+});

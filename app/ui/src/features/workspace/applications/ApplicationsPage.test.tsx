@@ -370,3 +370,86 @@ test("조회 전용 역할에게는 신청 막대와 신청 지우기 버튼을 
     screen.queryByRole("button", { name: "지우기" }),
   ).not.toBeInTheDocument();
 });
+
+test("임시 직원은 규칙에 걸리는 강좌의 이유를 보되 체크박스와 행 클릭으로 고를 수 없다", async () => {
+  const user = userEvent.setup();
+  const overlappingCourses: CourseResponse[] = [
+    ...SAMPLE_COURSES,
+    {
+      id: 102,
+      termId: 1,
+      subjectId: 3,
+      subjectName: "한글교실",
+      level: null,
+      section: null,
+      capacity: 15,
+      schedules: [
+        {
+          weekday: 1,
+          start: "10:30",
+          end: "11:30",
+          room: { id: 1, building: "본관", name: "201호" },
+        },
+      ],
+    },
+  ];
+  vi.mocked(listTerms).mockResolvedValue({
+    items: [{ ...SAMPLE_TERM, maxApplications: 1 }],
+  });
+  vi.mocked(listCourses).mockResolvedValue({ items: overlappingCourses });
+  vi.mocked(listApplications).mockResolvedValue({
+    items: [
+      {
+        id: 500,
+        courseId: 100,
+        submittedAt: "2026-06-01T00:00:00Z",
+        overriddenRules: [],
+        priorityReasonIds: [],
+      },
+    ],
+  });
+
+  renderPage("temp_staff");
+  await user.click(await screen.findByText("홍길동"));
+
+  const koreanCheck = await screen.findByRole("checkbox", {
+    name: "한글교실 고르기",
+  });
+  expect(koreanCheck).toBeDisabled();
+  expect(koreanCheck).toHaveAccessibleDescription(
+    /월 10:30 서예 초급 1반과 겹침.*최대 1개를 넘음/,
+  );
+
+  // 추가 신청 미리 보기 설명과 규칙 안내 설명이 함께 연결된다
+  const yogaCheck = screen.getByRole("checkbox", { name: "요가 고르기" });
+  expect(yogaCheck).toBeDisabled();
+  expect(yogaCheck).toHaveAccessibleDescription(
+    /추가 신청: 바로 당첨.*최대 1개를 넘음/,
+  );
+
+  // 행 클릭으로도 선택되지 않는다
+  await user.click(screen.getByText("한글교실"));
+  expect(koreanCheck).not.toBeChecked();
+  expect(screen.getByRole("button", { name: "0건 신청하기" })).toBeDisabled();
+});
+
+test("관리자·직원은 규칙에 걸리는 강좌에 예외 필요 표시를 보면서 고를 수 있다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listTerms).mockResolvedValue({
+    items: [{ ...SAMPLE_TERM, maxApplications: 1 }],
+  });
+
+  renderPage("admin");
+  await user.click(await screen.findByText("홍길동"));
+  await user.click(
+    screen.getByRole("checkbox", { name: "서예 초급 1반 고르기" }),
+  );
+
+  const yogaCheck = screen.getByRole("checkbox", { name: "요가 고르기" });
+  expect(yogaCheck).toBeEnabled();
+  expect(yogaCheck).toHaveAccessibleDescription(/최대 1개를 넘음/);
+  expect(screen.getByText("예외 필요")).toBeInTheDocument();
+
+  await user.click(yogaCheck);
+  expect(yogaCheck).toBeChecked();
+});

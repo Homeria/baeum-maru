@@ -46,6 +46,7 @@ export function ApplicationsPage() {
   const [chosen, setChosen] = useState<readonly number[]>([]);
   const [priorities, setPriorities] = useState<ChosenPriorities>(new Map());
   const canTake = useCan("takeApplications");
+  const canOverride = useCan("overrideRules");
   const current = terms.data
     ? currentTerm(terms.data.items, selectedTermId)
     : null;
@@ -173,12 +174,19 @@ export function ApplicationsPage() {
                 courses={courses.data.items}
                 counts={countsByCourse(counts.data.items)}
                 showBuilding={showBuilding}
-                selectable={canTake && memberId !== null}
+                selectable={
+                  canTake && memberId !== null && applications.isSuccess
+                }
                 chosen={chosen}
                 appliedIds={appliedIds}
                 stages={stages}
                 additional={additional}
                 termEnded={termEnded}
+                rules={current}
+                canOverride={canOverride}
+                showRuleHints={
+                  canTake && memberId !== null && applications.isSuccess
+                }
                 onToggle={(id) => {
                   setChosen((prev) => toggleChoice(prev, id));
                   // 빼는 강좌의 사유도 지운다. 다시 고르면 처음부터
