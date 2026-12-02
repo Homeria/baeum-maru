@@ -154,7 +154,7 @@ async fn br_a5_broken_rules_save_nothing() {
         [RuleViolation {
             course_id: f.hangul,
             rule: ApplicationRule::NoTimeOverlap,
-            other_course_id: f.yoga_basic,
+            other_course_id: Some(f.yoga_basic),
         }]
     );
     assert_eq!(f.list().await.len(), 1, "국선도도 저장하지 않는다");

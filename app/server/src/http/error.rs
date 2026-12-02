@@ -684,10 +684,6 @@ pub fn field_error(field: &str, message: String) -> ApiError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
-#[expect(
-    clippy::enum_variant_names,
-    reason = "규칙 이름이 모두 '하지 않기'(no_…)라서 같은 앞말이 뜻을 가진다"
-)]
 pub enum ApplicationRuleCode {
     /// BR-A4
     NoDuplicate,
@@ -695,6 +691,8 @@ pub enum ApplicationRuleCode {
     NoTimeOverlap,
     /// BR-A2
     NoSameSubject,
+    /// BR-A3
+    MaxApplications,
 }
 
 impl From<ApplicationRule> for ApplicationRuleCode {
@@ -703,6 +701,7 @@ impl From<ApplicationRule> for ApplicationRuleCode {
             ApplicationRule::NoDuplicate => ApplicationRuleCode::NoDuplicate,
             ApplicationRule::NoTimeOverlap => ApplicationRuleCode::NoTimeOverlap,
             ApplicationRule::NoSameSubject => ApplicationRuleCode::NoSameSubject,
+            ApplicationRule::MaxApplications => ApplicationRuleCode::MaxApplications,
         }
     }
 }
@@ -716,8 +715,9 @@ pub struct RuleViolationResponse {
     pub course_id: i64,
     pub rule: ApplicationRuleCode,
     /// 부딪힌 강좌. 이미 신청한 강좌이거나 함께 고른 강좌.
-    #[ts(type = "number")]
-    pub other_course_id: i64,
+    /// 최대 신청 개수(BR-A3)는 부딪힌 강좌가 없어서 `null`이다.
+    #[ts(type = "number | null")]
+    pub other_course_id: Option<i64>,
     /// 사유를 적으면 받을 수 있는지(BR-A6, BR-A7).
     pub can_override: bool,
 }
