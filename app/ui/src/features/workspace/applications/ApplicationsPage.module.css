@@ -47,6 +47,30 @@
   cursor: not-allowed;
 }
 
+.courseCell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.courseTitle {
+  color: var(--color-text);
+}
+
+.ruleHints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.ruleHintText {
+  color: var(--color-bad);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  line-height: 1.4;
+}
+
 .capacityCell {
   display: flex;
   flex-direction: column;

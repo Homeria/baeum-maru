@@ -10,7 +10,10 @@ import { StatusPill } from "../../../components/ui/StatusPill";
 import { courseName, scheduleSummary } from "../courses/courseFormData";
 import { STAGE_LABELS, countLabel } from "../courses/courseStatusData";
 import { additionalLabel } from "./applicationsData";
+import { courseRuleHints, type TermApplicationRules } from "./courseRuleHints";
 import styles from "./ApplicationsPage.module.css";
+
+const EMPTY_HINTS: ReadonlyMap<number, readonly string[]> = new Map();
 
 /** {@link CourseChoiceList}의 속성. */
 export interface CourseChoiceListProps {
@@ -34,6 +37,12 @@ export interface CourseChoiceListProps {
   additional: ReadonlyMap<number, AdditionalOutcomeResponse>;
   /** 학기 종료일이 지나 추가 신청을 받지 않는다(BR-X1). */
   termEnded: boolean;
+  /** 이 학기의 신청 규칙(BR-A1~A3). */
+  rules: TermApplicationRules;
+  /** 규칙 예외를 줄 수 있는 역할인지(BR-A6). 아니면 규칙에 걸린 강좌를 고르지 못한다. */
+  canOverride: boolean;
+  /** 규칙 안내를 계산해 보여 줄지. 회원 선택과 기존 신청 불러오기가 끝났을 때 켠다. */
+  showRuleHints: boolean;
   onToggle: (id: number) => void;
 }
 
@@ -41,6 +50,8 @@ export interface CourseChoiceListProps {
  * 이 학기의 강좌와 신청 인원/정원 표.
  *
  * 여러 요일·시간대 수업 시간은 셀 안에서 줄바꿈하고, 추가 신청 가능 강좌는 결과를 꼬리표로 보여 준다.
+ * 신청 규칙(BR-A1~A3)에 걸리는 강좌는 고르기 전에 이유를 함께 표시하고, 예외 권한이 없는
+ * 임시 직원은 고르지 못하게 막는다.
  */
 export function CourseChoiceList({
   courses,
@@ -52,8 +63,15 @@ export function CourseChoiceList({
   stages,
   additional,
   termEnded,
+  rules,
+  canOverride,
+  showRuleHints,
   onToggle,
 }: CourseChoiceListProps) {
+  const hintsByCourse = showRuleHints
+    ? courseRuleHints(courses, appliedIds, chosen, rules)
+    : EMPTY_HINTS;
+
   const rowState = (course: CourseResponse) => {
     const applied = appliedIds.has(course.id);
     const stage = stages.get(course.id) ?? "not_drawn";
@@ -62,7 +80,11 @@ export function CourseChoiceList({
       stage === "closed" && !termEnded ? additional.get(course.id) : undefined;
     const open = stage === "not_drawn" || preview !== undefined;
     const locked = applied || !open;
-    return { applied, stage, preview, locked };
+    const checked = chosen.includes(course.id);
+    const hints = locked ? undefined : hintsByCourse.get(course.id);
+    // 예외 권한이 없는 역할(임시 직원)은 규칙에 걸린 미선택 강좌를 고르지 못한다. 해제는 늘 허용한다.
+    const blockedByRule = Boolean(hints && !canOverride && !checked);
+    return { applied, stage, preview, locked, checked, hints, blockedByRule };
   };
 
   const columns: DataTableColumn<CourseResponse>[] = [
@@ -73,9 +95,21 @@ export function CourseChoiceList({
       align: "center",
       isAction: true,
       render: (course) => {
-        const { applied, stage, preview, locked } = rowState(course);
-        const checked = chosen.includes(course.id);
+        const {
+          applied,
+          stage,
+          preview,
+          locked,
+          checked,
+          hints,
+          blockedByRule,
+        } = rowState(course);
         const previewId = `additional-preview-${course.id}`;
+        const hintId = `rule-hint-${course.id}`;
+        const describedBy =
+          [preview ? previewId : undefined, hints ? hintId : undefined]
+            .filter(Boolean)
+            .join(" ") || undefined;
         if (applied) {
           return <StatusPill tone="primary">신청함</StatusPill>;
         }
@@ -93,9 +127,9 @@ export function CourseChoiceList({
             type="checkbox"
             className={styles.courseCheck}
             checked={checked}
-            disabled={!selectable}
+            disabled={!selectable || blockedByRule}
             aria-label={`${courseName(course)} 고르기`}
-            aria-describedby={preview ? previewId : undefined}
+            aria-describedby={describedBy}
             onChange={() => onToggle(course.id)}
           />
         );
@@ -105,7 +139,23 @@ export function CourseChoiceList({
       key: "course",
       header: "강좌",
       isRowHeader: true,
-      render: (course) => courseName(course),
+      render: (course) => {
+        const { hints, blockedByRule } = rowState(course);
+        const hintId = `rule-hint-${course.id}`;
+        return (
+          <div className={styles.courseCell}>
+            <span className={styles.courseTitle}>{courseName(course)}</span>
+            {hints && (
+              <div id={hintId} className={styles.ruleHints}>
+                <StatusPill tone="bad">
+                  {blockedByRule ? "선택 불가" : "예외 필요"}
+                </StatusPill>
+                <span className={styles.ruleHintText}>{hints.join(" · ")}</span>
+              </div>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: "schedules",
@@ -174,7 +224,8 @@ export function CourseChoiceList({
         onRowClick={
           selectable
             ? (course) => {
-                if (!rowState(course).locked) {
+                const state = rowState(course);
+                if (!state.locked && !state.blockedByRule) {
                   onToggle(course.id);
                 }
               }
