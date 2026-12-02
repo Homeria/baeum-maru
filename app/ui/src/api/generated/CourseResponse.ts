@@ -6,6 +6,18 @@ import type { ScheduleResponse } from "./ScheduleResponse";
  */
 export type CourseResponse = { id: number, termId: number, subjectId: number, subjectName: string, level: string | null, section: string | null, capacity: number, 
 /**
+ * 정하지 않았으면 `null`.
+ */
+instructorId: number | null, 
+/**
+ * 정하지 않았으면 `null`.
+ */
+instructorName: string | null, 
+/**
+ * 정하지 않았거나 생년이 없으면 `null`. 이름이 같은 강사를 구분한다.
+ */
+instructorBirthYear: number | null, 
+/**
  * 요일, 시작 시각 순서.
  */
 schedules: Array<ScheduleResponse>, };

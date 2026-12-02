@@ -19,6 +19,9 @@ const SAMPLE_COURSES: CourseResponse[] = [
     level: "초급",
     section: "1반",
     capacity: 20,
+    instructorId: null,
+    instructorName: null,
+    instructorBirthYear: null,
     schedules: [],
   },
   {
@@ -29,6 +32,9 @@ const SAMPLE_COURSES: CourseResponse[] = [
     level: null,
     section: null,
     capacity: 15,
+    instructorId: null,
+    instructorName: null,
+    instructorBirthYear: null,
     schedules: [],
   },
 ];

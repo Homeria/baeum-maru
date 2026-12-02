@@ -90,6 +90,9 @@ const SAMPLE_COURSES: CourseResponse[] = [
     level: "초급",
     section: "1반",
     capacity: 20,
+    instructorId: null,
+    instructorName: null,
+    instructorBirthYear: null,
     schedules: [
       {
         weekday: 1,
@@ -113,6 +116,9 @@ const SAMPLE_COURSES: CourseResponse[] = [
     level: null,
     section: null,
     capacity: 15,
+    instructorId: null,
+    instructorName: null,
+    instructorBirthYear: null,
     schedules: [
       {
         weekday: 2,
@@ -383,6 +389,9 @@ test("임시 직원은 규칙에 걸리는 강좌의 이유를 보되 체크박�
       level: null,
       section: null,
       capacity: 15,
+      instructorId: null,
+      instructorName: null,
+      instructorBirthYear: null,
       schedules: [
         {
           weekday: 1,

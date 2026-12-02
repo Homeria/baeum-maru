@@ -22,6 +22,10 @@ section: string | null,
  */
 capacity: number | null, 
 /**
+ * BR-I3: 선택. 정하지 않았으면 `null`. 고칠 때도 늘 보낸다(빼면 비운다).
+ */
+instructorId: number | null, 
+/**
  * 화면 순서대로. 오류의 줄 번호가 이 순서를 따른다.
  */
 schedules: Array<ScheduleRequest>, };

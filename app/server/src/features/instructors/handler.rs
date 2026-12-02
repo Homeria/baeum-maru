@@ -38,12 +38,17 @@ where
         )
         .route(
             "/api/instructors/{id}",
+            // 강좌 목록이 강사 이름을 보여 주므로 강좌 알림도 보낸다
             notifies(
-                get(get_instructor)
-                    .patch(update_instructor)
-                    .delete(delete_instructor),
+                notifies(
+                    get(get_instructor)
+                        .patch(update_instructor)
+                        .delete(delete_instructor),
+                    notices,
+                    ChangeKind::Instructor,
+                ),
                 notices,
-                ChangeKind::Instructor,
+                ChangeKind::Course,
             ),
         )
 }

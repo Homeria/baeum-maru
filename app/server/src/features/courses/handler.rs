@@ -265,10 +265,11 @@ fn field_name(error: &CourseError) -> &'static str {
     }
 }
 
-/// 없는 과목·강의실이 어느 칸의 것인지. [`field_name`]과 같은 이름을 쓴다.
+/// 없는 과목·강사·강의실이 어느 칸의 것인지. [`field_name`]과 같은 이름을 쓴다.
 fn reference_field_name(missing: &MissingReference) -> &'static str {
     match missing {
         MissingReference::Subject => "subjectId",
+        MissingReference::Instructor => "instructorId",
         MissingReference::Room { .. } => "schedules",
     }
 }

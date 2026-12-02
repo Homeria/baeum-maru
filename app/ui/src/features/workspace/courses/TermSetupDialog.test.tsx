@@ -43,6 +43,9 @@ const COURSE_A: CourseResponse = {
   level: "초급",
   section: "1반",
   capacity: 20,
+  instructorId: null,
+  instructorName: null,
+  instructorBirthYear: null,
   schedules: [
     {
       weekday: 1,
@@ -61,6 +64,9 @@ const COURSE_B: CourseResponse = {
   level: null,
   section: null,
   capacity: 15,
+  instructorId: null,
+  instructorName: null,
+  instructorBirthYear: null,
   schedules: [
     {
       weekday: 3,
@@ -79,6 +85,9 @@ const COURSE_OLD: CourseResponse = {
   level: null,
   section: null,
   capacity: 30,
+  instructorId: null,
+  instructorName: null,
+  instructorBirthYear: null,
   schedules: [
     {
       weekday: 5,

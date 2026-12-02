@@ -68,6 +68,9 @@ async fn creates_and_lists_course() {
             "level": "초급",
             "section": null,
             "capacity": 20,
+            "instructorId": null,
+            "instructorName": null,
+            "instructorBirthYear": null,
             "schedules": [
                 { "weekday": 1, "start": "10:00", "end": "11:00",
                   "room": { "id": room_id, "building": "본관", "name": "201호" } },

@@ -284,19 +284,22 @@ pub struct CourseInput<'a> {
     pub section: Option<&'a str>,
     /// 정원. 넣지 않았으면 `None`.
     pub capacity: Option<i64>,
+    /// 강사 DB id. BR-I3: 선택이라 `None`이어도 된다.
+    pub instructor_id: Option<i64>,
     /// 수업 시간 줄들. 화면 순서대로.
     pub schedules: Vec<ScheduleInput<'a>>,
 }
 
 /// 확인을 통과한 강좌. DB에 저장하기 전의 모양이다.
 ///
-/// BR-T3(같은 학기 안 겹침)과 과목·강의실이 있는지는 DB가 막는다.
+/// BR-T3(같은 학기 안 겹침)과 과목·강사·강의실이 있는지는 DB가 막는다.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewCourse {
     subject_id: i64,
     level: Option<LevelName>,
     section: Option<SectionName>,
     capacity: Capacity,
+    instructor_id: Option<i64>,
     schedules: Vec<Schedule>,
 }
 
@@ -324,6 +327,7 @@ impl NewCourse {
                     level,
                     section,
                     capacity,
+                    instructor_id: input.instructor_id,
                     schedules,
                 })
             }
@@ -337,6 +341,11 @@ impl NewCourse {
                 )
             }
         }
+    }
+
+    /// 강사 DB id. 없으면 `None`.
+    pub fn instructor_id(&self) -> Option<i64> {
+        self.instructor_id
     }
 
     /// 과목 DB id.

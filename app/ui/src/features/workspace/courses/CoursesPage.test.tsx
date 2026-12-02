@@ -74,6 +74,9 @@ const SAMPLE_COURSE: CourseResponse = {
   level: "초급",
   section: "1반",
   capacity: 20,
+  instructorId: null,
+  instructorName: null,
+  instructorBirthYear: null,
   schedules: [
     {
       weekday: 1,

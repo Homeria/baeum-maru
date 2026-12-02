@@ -66,6 +66,7 @@ fn new_course(
         level,
         section: None,
         capacity: Some(20),
+        instructor_id: None,
         schedules,
     })
     .unwrap()
@@ -104,6 +105,7 @@ async fn saves_course_with_schedules_in_weekday_order() {
             level: Some("초급".to_owned()),
             section: None,
             capacity: 20,
+            instructor: None,
             schedules: vec![
                 ScheduleRecord {
                     weekday: Weekday::Monday,

@@ -66,6 +66,9 @@ describe("toCourseRequest", () => {
       level: "초급",
       section: null,
       capacity: 20,
+      instructorId: null,
+      instructorName: null,
+      instructorBirthYear: null,
       schedules: [schedule(1, "10:00", "11:00", ROOM_201)],
     });
 

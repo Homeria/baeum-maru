@@ -343,6 +343,7 @@ fn course_input(
         level: spec.level,
         section: spec.section,
         capacity: Some(i64::from(spec.capacity)),
+        instructor_id: None,
         schedules,
     })
     .map_err(fail("강좌"))
