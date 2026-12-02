@@ -99,6 +99,7 @@ function renderDialog(
   terms: readonly TermResponse[] = [TERM_RECENT, TERM_OLD],
   options: {
     showBuilding?: boolean;
+    instructorLabels?: ReadonlyMap<number, string>;
     onCompleted?: (termId: number, notice: string) => void;
     onCancel?: () => void;
   } = {},
@@ -113,6 +114,7 @@ function renderDialog(
       <TermSetupDialog
         terms={terms}
         showBuilding={options.showBuilding ?? false}
+        instructorLabels={options.instructorLabels}
         onCompleted={onCompleted}
         onCancel={onCancel}
       />
@@ -426,7 +428,7 @@ test("최근 학기의 신청 규칙을 미리 채우고 1단계에서 최대 �
   });
 });
 
-test("2단계 강좌 가져오기 목록에서 강사 이름(동명이인은 생년 구분)을 함께 보여 준다", async () => {
+test("2단계 강좌 가져오기 목록에서 강사 이름(동명이인은 휴대전화 뒷자리 구분)을 함께 보여 준다", async () => {
   const user = userEvent.setup();
   vi.mocked(listCourses).mockResolvedValue({
     items: [
@@ -434,18 +436,22 @@ test("2단계 강좌 가져오기 목록에서 강사 이름(동명이인은 생
         ...COURSE_A,
         instructorId: 30,
         instructorName: "김강사",
-        instructorBirthYear: 1965,
       },
       {
         ...COURSE_B,
         instructorId: 31,
         instructorName: "김강사",
-        instructorBirthYear: 1972,
       },
     ],
   });
 
-  renderDialog([TERM_RECENT], { showBuilding: true });
+  renderDialog([TERM_RECENT], {
+    showBuilding: true,
+    instructorLabels: new Map([
+      [30, "김강사(9001)"],
+      [31, "김강사(9002)"],
+    ]),
+  });
   const dialog = screen.getByRole("dialog", { name: "새 학기 준비" });
   await user.type(within(dialog).getByLabelText("이름"), "2027년 2학기");
   await user.type(within(dialog).getByLabelText("시작일"), "20270901");
@@ -454,12 +460,12 @@ test("2단계 강좌 가져오기 목록에서 강사 이름(동명이인은 생
 
   expect(
     await within(dialog).findByText(
-      "정원 20명 · 김강사(1965) · 월 10:00~11:00 · 본관 201호",
+      "정원 20명 · 김강사(9001) · 월 10:00~11:00 · 본관 201호",
     ),
   ).toBeInTheDocument();
   expect(
     within(dialog).getByText(
-      "정원 15명 · 김강사(1972) · 수 14:00~15:00 · 별관 강당",
+      "정원 15명 · 김강사(9002) · 수 14:00~15:00 · 별관 강당",
     ),
   ).toBeInTheDocument();
 });

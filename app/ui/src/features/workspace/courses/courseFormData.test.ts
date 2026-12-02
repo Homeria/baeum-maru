@@ -69,7 +69,6 @@ describe("toCourseRequest", () => {
       capacity: 20,
       instructorId: 7,
       instructorName: "김강사",
-      instructorBirthYear: 1965,
       schedules: [schedule(1, "10:00", "11:00", ROOM_201)],
     });
 

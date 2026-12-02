@@ -6,10 +6,7 @@ import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { useCan } from "../../gate/auth/useCan";
 import { listInstructors } from "../instructors/api";
-import {
-  duplicateCourseInstructorNames,
-  duplicateInstructorNames,
-} from "../instructors/instructorFormData";
+import { instructorLabelsById } from "../instructors/instructorFormData";
 import { listRooms } from "../rooms/api";
 import { hasSeveralBuildings } from "../rooms/roomFormData";
 import { listSubjects } from "../subjects/api";
@@ -100,9 +97,9 @@ export function CoursesPage() {
   const showBuilding = rooms.data
     ? hasSeveralBuildings(rooms.data.items)
     : false;
-  const duplicateNames = instructors.data
-    ? duplicateInstructorNames(instructors.data.items)
-    : duplicateCourseInstructorNames(courses.data?.items ?? []);
+  const instructorLabels = instructors.data
+    ? instructorLabelsById(instructors.data.items)
+    : undefined;
   const selectedCourseId = drawer?.mode === "edit" ? drawer.id : null;
   const selectedCourse =
     courses.data?.items.find((course) => course.id === selectedCourseId) ??
@@ -140,7 +137,7 @@ export function CoursesPage() {
       <CourseList
         courses={courses}
         showBuilding={showBuilding}
-        duplicateInstructorNames={duplicateNames}
+        instructorLabels={instructorLabels}
         selectedId={selectedCourseId}
         canEdit={canEdit}
         onSelect={(id) => {
@@ -202,7 +199,7 @@ export function CoursesPage() {
         <TermSetupDialog
           terms={terms.data.items}
           showBuilding={showBuilding}
-          duplicateInstructorNames={duplicateNames}
+          instructorLabels={instructorLabels}
           onCompleted={(termId, nextNotice) => {
             setSettingUpTerm(false);
             setNotice(nextNotice);

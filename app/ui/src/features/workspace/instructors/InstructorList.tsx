@@ -7,6 +7,7 @@ import {
   type DataTableColumn,
 } from "../../../components/surface/DataTable";
 import { Button } from "../../../components/ui/Button";
+import { formatPhoneNumber } from "../members/formatPhoneNumber";
 import {
   duplicateInstructorNames,
   instructorLabel,
@@ -24,7 +25,7 @@ export interface InstructorListProps {
   onCreate: () => void;
 }
 
-/** 전체 폭 강사 표. 이름이 같은 강사는 생년으로 구분해 보여 준다(BR-I1). */
+/** 전체 폭 강사 표. 이름이 같은 강사는 휴대전화 뒷자리로 구분해 보여 준다(BR-I1). */
 export function InstructorList({
   instructors,
   selectedId,
@@ -44,11 +45,20 @@ export function InstructorList({
       render: (instructor) => instructorLabel(instructor, duplicates),
     },
     {
-      key: "birthYear",
-      header: "생년",
-      width: "120px",
+      key: "phone",
+      header: "휴대전화",
+      width: "160px",
+      render: (instructor) => formatPhoneNumber(instructor.phone),
+    },
+    {
+      key: "memo",
+      header: "메모",
       render: (instructor) =>
-        instructor.birthYear !== null ? `${instructor.birthYear}년` : "",
+        instructor.memo ? (
+          <span className={styles.memoCell}>{instructor.memo}</span>
+        ) : (
+          ""
+        ),
     },
   ];
 

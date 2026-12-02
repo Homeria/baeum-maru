@@ -307,13 +307,13 @@ test("새 학기 준비에서 최근 학기 설정과 강좌를 가져오고 학
   });
 });
 
-test("강사 열은 지정된 강좌가 있을 때 동명이인을 생년으로 구분해 보이고 강좌 서랍에서 고르거나 비울 수 있다", async () => {
+test("강사 열은 지정된 강좌가 있을 때 동명이인을 휴대전화 뒷자리로 구분해 보이고 강좌 서랍에서 고르거나 비울 수 있다", async () => {
   const user = userEvent.setup();
   vi.mocked(listInstructors).mockResolvedValue({
     items: [
-      { id: 30, name: "김강사", birthYear: 1965 },
-      { id: 31, name: "김강사", birthYear: 1972 },
-      { id: 32, name: "이강사", birthYear: null },
+      { id: 30, name: "김강사", phone: "01000009001", memo: null },
+      { id: 31, name: "김강사", phone: "01000009002", memo: null },
+      { id: 32, name: "이강사", phone: "01000009003", memo: null },
     ],
   });
   vi.mocked(listCourses).mockResolvedValue({
@@ -322,7 +322,6 @@ test("강사 열은 지정된 강좌가 있을 때 동명이인을 생년으로 
         ...SAMPLE_COURSE,
         instructorId: 30,
         instructorName: "김강사",
-        instructorBirthYear: 1965,
       },
     ],
   });
@@ -331,15 +330,15 @@ test("강사 열은 지정된 강좌가 있을 때 동명이인을 생년으로 
   expect(
     await screen.findByRole("columnheader", { name: "강사" }),
   ).toBeInTheDocument();
-  expect(screen.getByText("김강사(1965)")).toBeInTheDocument();
+  expect(screen.getByText("김강사(9001)")).toBeInTheDocument();
 
-  // 강좌 고치기 서랍에서 동명이인 강사가 생년으로 구분되고, "강사 없음"으로 비워 저장할 수 있다
+  // 강좌 고치기 서랍에서 동명이인 강사가 휴대전화 뒷자리로 구분되고, "강사 없음"으로 비워 저장할 수 있다
   await user.click(screen.getByRole("button", { name: "고치기" }));
   const drawer = screen.getByRole("dialog", { name: "강좌 고치기" });
   const instructorSelect = within(drawer).getByLabelText("강사");
   expect(instructorSelect).toHaveValue("30");
   expect(
-    within(instructorSelect).getByRole("option", { name: "김강사(1972)" }),
+    within(instructorSelect).getByRole("option", { name: "김강사(9002)" }),
   ).toBeInTheDocument();
 
   await user.selectOptions(instructorSelect, "");

@@ -98,17 +98,17 @@ beforeEach(() => {
 
   vi.mocked(listInstructors).mockResolvedValue({
     items: [
-      { id: 30, name: "김강사", birthYear: 1965 },
-      { id: 31, name: "김강사", birthYear: 1972 },
-      { id: 32, name: "김강사", birthYear: null },
-      { id: 33, name: "이강사", birthYear: null },
+      { id: 30, name: "김강사", phone: "01000009001", memo: "수채화·서예" },
+      { id: 31, name: "김강사", phone: "01000009002", memo: null },
+      { id: 32, name: "이강사", phone: "01000009003", memo: "요가" },
     ],
   });
-  vi.mocked(createInstructor).mockResolvedValue({ id: 34 });
+  vi.mocked(createInstructor).mockResolvedValue({ id: 33 });
   vi.mocked(updateInstructor).mockResolvedValue({
     id: 30,
     name: "김강사",
-    birthYear: 1965,
+    phone: "01000009001",
+    memo: "수채화·서예",
   });
   vi.mocked(deleteInstructor).mockResolvedValue(undefined);
 
@@ -206,7 +206,7 @@ test("우선 배정 사유 탭은 일반 직원에게는 안내만 띄우고 관
   });
 });
 
-test("강사 탭에서 동명이인을 생년으로 구분해 보이고 등록·사용 중 삭제 거부를 처리한다", async () => {
+test("강사 탭에서 동명이인을 휴대전화 뒷자리로 구분해 보이고 등록·사용 중 삭제 거부를 처리한다", async () => {
   const user = userEvent.setup();
   vi.mocked(deleteInstructor).mockRejectedValueOnce(
     new HostError(
@@ -219,20 +219,26 @@ test("강사 탭에서 동명이인을 생년으로 구분해 보이고 등록·
   renderPage("staff");
 
   await user.click(screen.getByRole("tab", { name: "강사" }));
-  expect(await screen.findByText("김강사(1965)")).toBeInTheDocument();
-  expect(screen.getByText("김강사(1972)")).toBeInTheDocument();
-  expect(screen.getByText("김강사(생년 없음)")).toBeInTheDocument();
+  expect(await screen.findByText("김강사(9001)")).toBeInTheDocument();
+  expect(screen.getByText("김강사(9002)")).toBeInTheDocument();
   expect(screen.getByText("이강사")).toBeInTheDocument();
+  expect(screen.getByText("010-0000-9001")).toBeInTheDocument();
+  expect(screen.getByText("수채화·서예")).toBeInTheDocument();
 
   // 새 강사 등록
   await user.click(screen.getByRole("button", { name: "강사 등록" }));
   const createDrawer = screen.getByRole("dialog", { name: "새 강사 등록" });
   await user.type(within(createDrawer).getByLabelText("이름"), "박강사");
-  await user.type(within(createDrawer).getByLabelText("생년"), "1980");
+  await user.type(
+    within(createDrawer).getByLabelText("휴대전화"),
+    "010-0000-9004",
+  );
+  await user.type(within(createDrawer).getByLabelText("메모"), "도예 전문");
   await user.click(within(createDrawer).getByRole("button", { name: "등록" }));
   expect(createInstructor).toHaveBeenCalledWith({
     name: "박강사",
-    birthYear: 1980,
+    phone: "010-0000-9004",
+    memo: "도예 전문",
   });
   expect(await screen.findByRole("status")).toHaveTextContent(
     "등록했습니다: 박강사",

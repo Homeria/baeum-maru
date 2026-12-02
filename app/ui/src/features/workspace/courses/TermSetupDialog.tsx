@@ -20,10 +20,7 @@ import {
   type TermFormErrors,
   type TermFormValues,
 } from "../terms/termFormData";
-import {
-  courseInstructorLabel,
-  duplicateCourseInstructorNames,
-} from "../instructors/instructorFormData";
+import { courseInstructorLabel } from "../instructors/instructorFormData";
 import { TermRuleFields } from "../terms/TermRuleFields";
 import { createTermSetup, listCourses } from "./api";
 import { courseName, scheduleSummary } from "./courseFormData";
@@ -44,8 +41,8 @@ export interface TermSetupDialogProps {
   terms: readonly TermResponse[];
   /** 강의실 이름에 건물을 붙일지. 건물이 여럿일 때만. */
   showBuilding: boolean;
-  /** 동명이인 강사 이름 집합. 넘기지 않으면 가져올 강좌 목록에서 계산한다. */
-  duplicateInstructorNames?: ReadonlySet<string>;
+  /** 강사 id별 표시 이름 맵. 동명이인을 휴대전화 뒷자리로 구분할 때 쓴다. */
+  instructorLabels?: ReadonlyMap<number, string>;
   /** 저장을 마쳤다. `termId`는 새 학기 id, `notice`는 보여 줄 알림. */
   onCompleted: (termId: number, notice: string) => void;
   /** 저장하지 않고 닫는다. */
@@ -55,10 +52,10 @@ export interface TermSetupDialogProps {
 function courseDescription(
   course: CourseResponse,
   showBuilding: boolean,
-  duplicates: ReadonlySet<string>,
+  instructorLabels?: ReadonlyMap<number, string>,
 ): string {
   const summary = scheduleSummary(course.schedules, showBuilding);
-  const instructor = courseInstructorLabel(course, duplicates);
+  const instructor = courseInstructorLabel(course, instructorLabels);
   return [`정원 ${course.capacity}명`, instructor, summary.times, summary.room]
     .filter((part) => part.length > 0)
     .join(" · ");
@@ -73,7 +70,7 @@ function courseDescription(
 export function TermSetupDialog({
   terms,
   showBuilding,
-  duplicateInstructorNames: duplicateInstructorNamesProp,
+  instructorLabels,
   onCompleted,
   onCancel,
 }: TermSetupDialogProps) {
@@ -132,8 +129,6 @@ export function TermSetupDialog({
       ? null
       : (terms.find((term) => term.id === sourceTermId) ?? null);
   const courseItems = sourceTermId !== null ? (courses.data?.items ?? []) : [];
-  const duplicateNames =
-    duplicateInstructorNamesProp ?? duplicateCourseInstructorNames(courseItems);
   const selectedCourses = courseItems.filter(
     (course) => !excludedIds.has(course.id),
   );
@@ -547,7 +542,7 @@ export function TermSetupDialog({
                           description={courseDescription(
                             course,
                             showBuilding,
-                            duplicateNames,
+                            instructorLabels,
                           )}
                           checked={checked}
                           onChange={(event) =>

@@ -10,7 +10,7 @@ import { TextField } from "../../../components/ui/TextField";
 import { createInstructor, deleteInstructor, updateInstructor } from "./api";
 import {
   EMPTY_INSTRUCTOR_FORM,
-  INSTRUCTOR_BIRTH_YEAR_MIN,
+  INSTRUCTOR_MEMO_MAX_LENGTH,
   firstErrorField,
   instructorFormErrorsFrom,
   instructorFormValuesFrom,
@@ -41,6 +41,7 @@ export function InstructorForm({
   onClose,
 }: InstructorFormProps) {
   const formId = useId();
+  const memoId = useId();
   const queryClient = useQueryClient();
   const initialValues = editing
     ? instructorFormValuesFrom(editing)
@@ -51,13 +52,14 @@ export function InstructorForm({
   const [errors, setErrors] = useState<InstructorFormErrors>(NO_FORM_ERRORS);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const cancelDeleteRef = useRef<HTMLButtonElement>(null);
-  const inputs = useRef<
-    Partial<Record<InstructorField, HTMLInputElement | null>>
-  >({});
+  const inputs = useRef<Partial<Record<InstructorField, HTMLElement | null>>>(
+    {},
+  );
 
   const isDirty =
     values.name !== initialValues.name ||
-    values.birthYear !== initialValues.birthYear;
+    values.phone !== initialValues.phone ||
+    values.memo !== initialValues.memo;
 
   const showErrors = (error: unknown) => {
     const next = instructorFormErrorsFrom(error);
@@ -101,7 +103,6 @@ export function InstructorForm({
   });
 
   const busy = save.isPending || remove.isPending;
-  const maxBirthYear = new Date().getFullYear();
 
   const change = (field: InstructorField, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -120,12 +121,18 @@ export function InstructorForm({
     save.mutate(values);
   };
 
+  const memoHintId = `${memoId}-hint`;
+  const memoErrorId = errors.fields.memo ? `${memoId}-error` : undefined;
+  const memoDescribedBy = [memoHintId, memoErrorId].filter(Boolean).join(" ");
+
   return (
     <Drawer
       open
       title={editing ? "강사 고치기" : "새 강사 등록"}
       subtitle={
-        editing ? editing.name : "강사 이름과 생년(선택)을 입력해 주세요"
+        editing
+          ? editing.name
+          : "강사 이름, 휴대전화, 메모(선택)를 입력해 주세요"
       }
       isDirty={isDirty}
       busy={busy}
@@ -172,19 +179,48 @@ export function InstructorForm({
 
         <TextField
           ref={(element) => {
-            inputs.current.birthYear = element;
+            inputs.current.phone = element;
           }}
-          label="생년"
-          type="number"
-          inputMode="numeric"
-          min={INSTRUCTOR_BIRTH_YEAR_MIN}
-          max={maxBirthYear}
-          placeholder="예: 1965"
-          hint={`선택 입력. 동명이인을 구분할 때 씁니다 (${INSTRUCTOR_BIRTH_YEAR_MIN}~${maxBirthYear}).`}
-          value={values.birthYear}
-          onChange={(event) => change("birthYear", event.target.value)}
-          error={errors.fields.birthYear}
+          label="휴대전화"
+          required
+          type="tel"
+          inputMode="tel"
+          autoComplete="off"
+          placeholder="예: 010-1234-5678"
+          hint="하이픈 없이 숫자만 입력해도 됩니다. 동명이인은 뒷자리 4개로 구분합니다."
+          value={values.phone}
+          onChange={(event) => change("phone", event.target.value)}
+          error={errors.fields.phone}
         />
+
+        <div className={styles.field}>
+          <label htmlFor={memoId} className={styles.label}>
+            메모
+          </label>
+          <p id={memoHintId} className={styles.hint}>
+            선택 입력 ({INSTRUCTOR_MEMO_MAX_LENGTH}자까지). 담당 분야나 연락
+            가능 시간 등을 적어 둘 수 있습니다.
+          </p>
+          <textarea
+            ref={(element) => {
+              inputs.current.memo = element;
+            }}
+            id={memoId}
+            rows={3}
+            maxLength={INSTRUCTOR_MEMO_MAX_LENGTH}
+            aria-invalid={errors.fields.memo ? true : undefined}
+            aria-describedby={memoDescribedBy}
+            className={styles.textarea}
+            placeholder="예: 수채화 전문, 화·목 오전 가능"
+            value={values.memo}
+            onChange={(event) => change("memo", event.target.value)}
+          />
+          {errors.fields.memo && (
+            <p id={memoErrorId} className={styles.error} role="alert">
+              {errors.fields.memo}
+            </p>
+          )}
+        </div>
 
         {errors.form && <NoticeBanner tone="error" message={errors.form} />}
       </form>
