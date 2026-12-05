@@ -4,6 +4,7 @@
 
 mod commands;
 mod data_dir;
+mod remote;
 
 use tauri::Manager;
 use tracing_subscriber::EnvFilter;
