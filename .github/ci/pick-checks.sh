@@ -46,7 +46,7 @@ if $deps; then
   entries+=('{"kind":"deps","name":"Rust 의존성 (보안·라이선스)","tools":"just,cargo-deny","recipes":"check-deps"}')
 fi
 if $rust; then
-  entries+=('{"kind":"rust","name":"앱 본체 (Rust: 도메인·서버·런처)","tools":"just","recipes":"check-rust check-bindings"}')
+  entries+=('{"kind":"rust","name":"앱 본체 (Rust: 도메인·서버·런처)","tools":"just","recipes":"check-rust check-bindings check-openapi"}')
 fi
 
 (IFS=,; echo "[${entries[*]}]")

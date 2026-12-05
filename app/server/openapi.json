@@ -1,0 +1,259 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "배움마루 서버 API",
+    "description": "호스트 PC의 서버가 이 PC와 다른 PC의 화면에 여는 요청 주소. 요청은 HTTP + JSON (ADR 0008).",
+    "license": {
+      "name": "MIT",
+      "identifier": "MIT"
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/version": {
+      "get": {
+        "tags": [
+          "version"
+        ],
+        "summary": "`/api/version`: 기기 승인 없이 버전과 데이터 묶음 ID, 세대 번호를 알려 준다.",
+        "description": "# Errors\n\n묶음 정보를 읽지 못하면 [`ApiError::Internal`].",
+        "operationId": "get_version",
+        "parameters": [
+          {
+            "name": "x-baeum-version",
+            "in": "header",
+            "description": "요청한 앱의 버전",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "묶음 정보를 읽지 못함",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApplicationRuleCode": {
+        "type": "string",
+        "description": "신청 규칙. DB와 같은 이름.",
+        "enum": [
+          "no_duplicate",
+          "no_time_overlap",
+          "no_same_subject",
+          "max_applications"
+        ]
+      },
+      "ErrorCode": {
+        "type": "string",
+        "description": "오류 종류. 한 번 정하면 바꾸지 않는다.",
+        "enum": [
+          "MALFORMED_REQUEST",
+          "INVALID_INPUT",
+          "DUPLICATE_MEMBER_NO",
+          "MEMBER_NOT_FOUND",
+          "MEMBER_IN_USE",
+          "DUPLICATE_ROOM_NAME",
+          "ROOM_NOT_FOUND",
+          "DUPLICATE_SUBJECT_NAME",
+          "SUBJECT_NOT_FOUND",
+          "SUBJECT_IN_USE",
+          "DUPLICATE_PRIORITY_REASON_NAME",
+          "PRIORITY_REASON_NOT_FOUND",
+          "PRIORITY_REASON_IN_USE",
+          "ROOM_IN_USE",
+          "INSTRUCTOR_NOT_FOUND",
+          "INSTRUCTOR_IN_USE",
+          "DUPLICATE_TERM_NAME",
+          "TERM_NOT_FOUND",
+          "TERM_IN_USE",
+          "DUPLICATE_COURSE",
+          "COURSE_NOT_FOUND",
+          "COURSE_IN_USE",
+          "COURSE_DRAWN",
+          "TERM_ENDED",
+          "SELECTION_CLOSED",
+          "NOT_DRAWN",
+          "SELECTION_NOT_CLOSED",
+          "NO_CLOSED_COURSES",
+          "SELECTION_CHANGE_NOT_ALLOWED",
+          "NO_OPEN_SEAT",
+          "CONFIRMATION_NOT_REQUIRED",
+          "NO_APPLICANTS",
+          "PRIORITY_OVER_CAPACITY",
+          "HOST_ONLY",
+          "RULES_BROKEN",
+          "APPLICATION_NOT_FOUND",
+          "APPLICATION_NOT_DELETABLE",
+          "APPLICATION_NOT_CHANGEABLE",
+          "SETUP_ALREADY_DONE",
+          "STAFF_NOT_FOUND",
+          "DUPLICATE_STAFF_NAME",
+          "LAST_ADMIN",
+          "WRONG_PIN",
+          "ACCOUNT_LOCKED",
+          "ACCOUNT_UNAVAILABLE",
+          "WRONG_RECOVERY_CODE",
+          "RECOVERY_ADMIN_ONLY",
+          "LOGIN_REQUIRED",
+          "SESSION_LOCKED",
+          "NOT_ALLOWED",
+          "DEVICE_NOT_APPROVED",
+          "APPROVAL_REQUEST_NOT_OPEN",
+          "TOO_MANY_APPROVAL_REQUESTS",
+          "DEVICE_NOT_FOUND",
+          "VERSION_MISMATCH",
+          "BACKUP_FAILED",
+          "INTERNAL"
+        ]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "description": "오류 응답 본문.",
+        "required": [
+          "code",
+          "message",
+          "fields",
+          "violations"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "message": {
+            "type": "string"
+          },
+          "rule": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "업무 규칙 위반일 때만. 예: `BR-M2`"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            },
+            "description": "[`ErrorCode::InvalidInput`]일 때 틀린 칸들. 그 밖에는 비어 있다."
+          },
+          "violations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleViolationResponse"
+            },
+            "description": "[`ErrorCode::RulesBroken`]일 때 어긴 신청 규칙들. 그 밖에는 비어 있다."
+          }
+        }
+      },
+      "FieldError": {
+        "type": "object",
+        "description": "형식에 맞지 않는 칸 하나.",
+        "required": [
+          "field",
+          "message"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "요청 JSON의 칸 이름. 예: `memberNo`"
+          },
+          "message": {
+            "type": "string",
+            "description": "직원에게 보여 줄 문장."
+          }
+        }
+      },
+      "RuleViolationResponse": {
+        "type": "object",
+        "description": "신청하려는 강좌가 어긴 규칙 하나. 오류 응답의 `violations`에 담긴다.",
+        "required": [
+          "courseId",
+          "rule",
+          "canOverride"
+        ],
+        "properties": {
+          "courseId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/ApplicationRuleCode"
+          },
+          "otherCourseId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "부딪힌 강좌. 이미 신청한 강좌이거나 함께 고른 강좌.\n최대 신청 개수(BR-A3)는 부딪힌 강좌가 없어서 `null`이다."
+          },
+          "canOverride": {
+            "type": "boolean",
+            "description": "사유를 적으면 받을 수 있는지(BR-A6, BR-A7)."
+          }
+        }
+      },
+      "VersionResponse": {
+        "type": "object",
+        "description": "`/api/version` 응답.",
+        "required": [
+          "hostVersion",
+          "compatible",
+          "bundleId",
+          "generation"
+        ],
+        "properties": {
+          "hostVersion": {
+            "type": "string",
+            "description": "호스트 버전."
+          },
+          "compatible": {
+            "type": "boolean",
+            "description": "요청한 앱과 함께 쓸 수 있는지. 헤더가 없거나 형식이 틀리면 `false`."
+          },
+          "bundleId": {
+            "type": "string",
+            "description": "이 호스트 데이터의 묶음 ID(BR-H4). 무작위 값이라 개인정보가 아니다."
+          },
+          "generation": {
+            "type": "integer",
+            "format": "int32",
+            "description": "이 호스트의 세대 번호(BR-H4).",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "version",
+      "description": "버전 맞춰 보기 (ADR 0012, BR-H5)"
+    }
+  ]
+}

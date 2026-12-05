@@ -12,8 +12,9 @@ use axum::response::Response;
 use serde::Serialize;
 use sqlx::SqlitePool;
 use ts_rs::TS;
+use utoipa::ToSchema;
 
-use super::error::ApiError;
+use super::error::{ApiError, ErrorResponse};
 use crate::infra::data_bundle;
 use crate::infra::version::{self, Version};
 
@@ -21,7 +22,7 @@ use crate::infra::version::{self, Version};
 pub const VERSION_HEADER: &str = "x-baeum-version";
 
 /// `/api/version` 응답.
-#[derive(Debug, Serialize, PartialEq, Eq, TS)]
+#[derive(Debug, Serialize, PartialEq, Eq, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct VersionResponse {
@@ -35,6 +36,16 @@ pub struct VersionResponse {
     pub generation: u32,
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/version",
+    tag = "version",
+    params(("x-baeum-version" = Option<String>, Header, description = "요청한 앱의 버전")),
+    responses(
+        (status = 200, body = VersionResponse),
+        (status = 500, description = "묶음 정보를 읽지 못함", body = ErrorResponse),
+    ),
+)]
 /// `/api/version`: 기기 승인 없이 버전과 데이터 묶음 ID, 세대 번호를 알려 준다.
 ///
 /// # Errors
