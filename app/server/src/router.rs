@@ -1,8 +1,6 @@
-//! 이 PC와 다른 PC의 화면이 붙는 HTTP 서버: 요청 주소를 묶고 서버를 띄운다.
+//! 이 PC와 다른 PC의 화면이 붙는 HTTP 서버의 요청 주소 묶기. 서버 띄우기는 [`crate::serve`].
 //!
 //! ADR 0008: 요청은 HTTP + JSON, 변경 알림은 SSE.
-
-use std::net::{Ipv4Addr, SocketAddr};
 
 use axum::extract::FromRef;
 use axum::http::{HeaderName, HeaderValue, Method, header};
@@ -20,15 +18,6 @@ use crate::features::{
 use crate::http::changes::ChangeNotices;
 use crate::http::version;
 use crate::infra::version::Version;
-
-/// ADR 0004: 포트 47800 고정.
-pub const PORT: u16 = 47800;
-
-/// 요청을 받는 주소. 같은 네트워크의 다른 PC도 붙도록 모든 주소에서 받는다(ADR 0001).
-///
-/// 같은 Wi-Fi의 누구든 요청할 수 있으므로, 승인한 기기가 아니면 승인 요청과 버전 확인 말고는
-/// 받지 않는다(BR-K14, [`auth::middleware::require_device`]).
-const LISTEN_ADDR: Ipv4Addr = Ipv4Addr::UNSPECIFIED;
 
 /// 응답을 읽어도 되는 Tauri 창의 주소.
 const APP_ORIGINS: [&str; 2] = [
@@ -189,37 +178,16 @@ fn cors() -> CorsLayer {
         ])
 }
 
-/// 서버를 띄워 끝날 때까지 돈다. 포트를 열지 못하면 로그만 남긴다.
-pub async fn serve(host: Version, db: SqlitePool, backups: Backups) {
-    if let Err(error) = listen(host, db, backups).await {
-        tracing::error!(%error, "서버를 시작하지 못했습니다 (포트 {PORT})");
-    }
-}
-
-async fn listen(host: Version, db: SqlitePool, backups: Backups) -> Result<(), std::io::Error> {
-    let addr = SocketAddr::from((LISTEN_ADDR, PORT));
-    let listener = tokio::net::TcpListener::bind(addr).await?;
-    tracing::info!(%addr, version = crate::infra::version::CURRENT, "서버 시작");
-    // 처리 함수가 요청을 보낸 PC의 주소를 알게 한다 (BR-L6, auth::middleware::Client)
-    let app = router(AppState::new(host, db, backups))
-        .into_make_service_with_connect_info::<SocketAddr>();
-    axum::serve(listener, app).await?;
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
+    use std::net::{Ipv4Addr, SocketAddr};
+
     use axum::body::Body;
     use axum::extract::connect_info::MockConnectInfo;
     use axum::http::{Request, Response, StatusCode};
     use tower::ServiceExt;
 
     use super::*;
-
-    #[test]
-    fn listens_for_other_pcs() {
-        assert!(LISTEN_ADDR.is_unspecified());
-    }
 
     async fn send(request: Request<Body>) -> Response<Body> {
         let dir = tempfile::tempdir().unwrap();
