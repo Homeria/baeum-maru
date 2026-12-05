@@ -8,37 +8,35 @@ import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { todayText } from "../../../lib/dates";
-import { useCan } from "../../gate/auth/useCan";
+import { useCan } from "../../gate/auth";
 import {
   additionalByCourse,
   isTermEnded,
   toggleChoice,
   togglePriority,
   type ChosenPriorities,
-} from "../applications/applicationsData";
-import { CourseChoiceList } from "../applications/CourseChoiceList";
-import { RuleViolationDialog } from "../applications/RuleViolationDialog";
+  CourseChoiceList,
+  RuleViolationDialog,
+} from "../applications";
 import {
   listApplicationCounts,
   listCourses,
   listSelections,
-} from "../courses/api";
-import { countsByCourse, stagesByCourse } from "../courses/courseStatusData";
-import { MemberFields } from "../members/MemberFields";
+  countsByCourse,
+  stagesByCourse,
+} from "../courses";
 import {
+  MemberFields,
   EMPTY_MEMBER_FORM,
   firstErrorField,
   type MemberField,
   type MemberFormErrors,
   type MemberFormValues,
-} from "../members/memberFormData";
-import { listPriorityReasons } from "../priority-reasons/api";
-import { listRooms } from "../rooms/api";
-import { hasSeveralBuildings } from "../rooms/roomFormData";
-import { listClosedCourses } from "../selection-results/api";
-import { listTerms } from "../terms/api";
-import { TermBar } from "../terms/TermBar";
-import { currentTerm } from "../terms/termFormData";
+} from "../members";
+import { listPriorityReasons } from "../priority-reasons";
+import { listRooms, hasSeveralBuildings } from "../rooms";
+import { listClosedCourses } from "../selection-results";
+import { listTerms, TermBar, currentTerm } from "../terms";
 import { submitIntake } from "./api";
 import { IntakeBar } from "./IntakeBar";
 import {

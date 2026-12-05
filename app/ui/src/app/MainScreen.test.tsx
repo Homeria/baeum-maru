@@ -3,10 +3,10 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import type { Session } from "../api/session";
-import { useIsHostPc } from "../features/gate/run-mode/useRunMode";
-import { listBackups } from "../features/workspace/backups/api";
+import { useIsHostPc } from "../features/gate/run-mode";
+import { listBackups } from "../features/workspace/backups";
 import { useChangeNotices } from "./changes/useChangeNotices";
-import { useOpenRequestCount } from "../features/workspace/devices/useOpenRequestCount";
+import { useOpenRequestCount } from "../features/workspace/devices";
 import { useHostVersion } from "./host/useHostVersion";
 import { MainScreen } from "./MainScreen";
 

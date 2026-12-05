@@ -11,7 +11,7 @@ import {
   StatusPill,
   type StatusPillTone,
 } from "../../../components/ui/StatusPill";
-import { STAGE_LABELS } from "../courses/courseStatusData";
+import { STAGE_LABELS } from "../courses";
 import { closeSelection, getLottery, runLottery } from "./api";
 import {
   SHUFFLE_INTERVAL_MS,

@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { restartApp } from "../../../api/appCommands";
-import { startHandover } from "../../gate/handover/api";
+import { startHandover } from "../../gate/handover";
 import {
   createBackup,
   listBackups,

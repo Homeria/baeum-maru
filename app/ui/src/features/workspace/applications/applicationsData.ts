@@ -6,7 +6,7 @@ import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { RuleViolationResponse } from "../../../api/generated/RuleViolationResponse";
 import type { SubmittedResponse } from "../../../api/generated/SubmittedResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
-import { courseName } from "../courses/courseFormData";
+import { courseName } from "../courses";
 
 /** 신청 규칙의 화면 이름. 용어집의 "신청 규칙 종류"를 따른다. */
 export const RULE_LABELS: Record<ApplicationRuleCode, string> = {

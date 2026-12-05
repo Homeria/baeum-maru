@@ -1,14 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { SplitAuthLayout } from "../components/shell/SplitAuthLayout";
 import { NoticeBanner } from "../components/surface/NoticeBanner";
-import { startupState } from "../features/gate/broken-db/api";
-import { BrokenDbPage } from "../features/gate/broken-db/BrokenDbPage";
-import { StartupProblemPage } from "../features/gate/broken-db/StartupProblemPage";
-import { HandedOverPage } from "../features/gate/handover/HandedOverPage";
-import { HandingOverPage } from "../features/gate/handover/HandingOverPage";
-import { RemoteGate } from "../features/gate/remote/RemoteGate";
-import { ChooseRunModePage } from "../features/gate/run-mode/ChooseRunModePage";
-import { useRunMode } from "../features/gate/run-mode/useRunMode";
+import {
+  startupState,
+  BrokenDbPage,
+  StartupProblemPage,
+} from "../features/gate/broken-db";
+import { HandedOverPage, HandingOverPage } from "../features/gate/handover";
+import { RemoteGate } from "../features/gate/remote";
+import { ChooseRunModePage, useRunMode } from "../features/gate/run-mode";
 import { StaffFlow } from "./StaffFlow";
 
 /**

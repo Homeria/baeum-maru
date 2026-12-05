@@ -19,9 +19,9 @@ import {
   type TermField,
   type TermFormErrors,
   type TermFormValues,
-} from "../terms/termFormData";
-import { courseInstructorLabel } from "../instructors/instructorFormData";
-import { TermRuleFields } from "../terms/TermRuleFields";
+  TermRuleFields,
+} from "../terms";
+import { courseInstructorLabel } from "../instructors";
 import { createTermSetup, listCourses } from "./api";
 import { courseName, scheduleSummary } from "./courseFormData";
 import {

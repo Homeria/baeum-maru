@@ -7,8 +7,8 @@ import type { CourseResultResponse } from "../../../api/generated/CourseResultRe
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { saveFile } from "../../../api/saveFile";
 import { setSession, type Session } from "../../../api/session";
-import { listCourses } from "../courses/api";
-import { listTerms } from "../terms/api";
+import { listCourses } from "../courses";
+import { listTerms } from "../terms";
 import {
   confirmApplication,
   correctConfirmation,

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
-import { useIsHostPc } from "../../gate/run-mode/useRunMode";
+import { useIsHostPc } from "../../gate/run-mode";
 import {
   approveDevice,
   hostAddress,

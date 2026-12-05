@@ -1,12 +1,11 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { listLoginStaff } from "../auth/api";
+import { listLoginStaff, AdminPinFields } from "../auth";
 import type { RunMode } from "../../../api/generated/RunMode";
 import { changeRunMode, permitRunModeChange } from "../../../api/runMode";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import { AdminPinFields } from "../auth/AdminPinFields";
 import authStyles from "../../../components/shell/gateForm.module.css";
 import styles from "./runMode.module.css";
 

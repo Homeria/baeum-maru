@@ -2,17 +2,18 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SplitAuthLayout } from "../components/shell/SplitAuthLayout";
 import { NoticeBanner } from "../components/surface/NoticeBanner";
-import { fetchSetupStatus } from "../features/gate/auth/setupApi";
-import { LockScreen } from "../features/gate/auth/LockScreen";
-import { LoginPage } from "../features/gate/auth/LoginPage";
-import { RecoveryCodeNotice } from "../features/gate/auth/RecoveryCodeNotice";
-import { RecoveryPage } from "../features/gate/auth/RecoveryPage";
-import { SetupBasicsPage } from "../features/gate/setup-basics/SetupBasicsPage";
-import { SetupPage } from "../features/gate/auth/SetupPage";
-import { useIdleLock } from "../features/gate/auth/useIdleLock";
-import { useSession } from "../features/gate/auth/useSession";
-import { RunModeSwitch } from "../features/gate/run-mode/RunModeSwitch";
-import { useRunMode } from "../features/gate/run-mode/useRunMode";
+import {
+  fetchSetupStatus,
+  LockScreen,
+  LoginPage,
+  RecoveryCodeNotice,
+  RecoveryPage,
+  SetupPage,
+  useIdleLock,
+  useSession,
+} from "../features/gate/auth";
+import { SetupBasicsPage } from "../features/gate/setup-basics";
+import { RunModeSwitch, useRunMode } from "../features/gate/run-mode";
 import { MainScreen } from "./MainScreen";
 
 /**

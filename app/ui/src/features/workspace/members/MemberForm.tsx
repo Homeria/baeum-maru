@@ -6,7 +6,7 @@ import { Drawer } from "../../../components/overlay/Drawer";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import { useCan } from "../../gate/auth/useCan";
+import { useCan } from "../../gate/auth";
 import { createMember, deleteMember, updateMember } from "./api";
 import { MemberFields } from "./MemberFields";
 import {

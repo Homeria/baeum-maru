@@ -6,9 +6,9 @@ import {
 } from "../../../components/shell/SplitAuthLayout";
 import { Card } from "../../../components/surface/Card";
 import { Button } from "../../../components/ui/Button";
-import { listPriorityReasons } from "../../workspace/priority-reasons/api";
-import { listRooms } from "../../workspace/rooms/api";
-import { listSubjects } from "../../workspace/subjects/api";
+import { listPriorityReasons } from "../../workspace/priority-reasons";
+import { listRooms } from "../../workspace/rooms";
+import { listSubjects } from "../../workspace/subjects";
 import { RoomsStep } from "./RoomsStep";
 import { SubjectsAndReasonsStep } from "./SubjectsAndReasonsStep";
 import styles from "./SetupBasicsPage.module.css";

@@ -10,7 +10,7 @@ import {
   type TermField,
   type TermFormErrors,
   type TermFormValues,
-} from "../terms/termFormData";
+} from "../terms";
 
 /** 새 학기 준비 단계. */
 export type TermSetupStep = "info" | "courses" | "confirm";

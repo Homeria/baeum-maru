@@ -9,20 +9,20 @@ import {
   deleteInstructor,
   listInstructors,
   updateInstructor,
-} from "../instructors/api";
+} from "../instructors";
 import {
   createPriorityReason,
   deletePriorityReason,
   listPriorityReasons,
   updatePriorityReason,
-} from "../priority-reasons/api";
-import { createRoom, deleteRoom, listRooms, updateRoom } from "../rooms/api";
+} from "../priority-reasons";
+import { createRoom, deleteRoom, listRooms, updateRoom } from "../rooms";
 import {
   createSubject,
   deleteSubject,
   listSubjects,
   updateSubject,
-} from "../subjects/api";
+} from "../subjects";
 import { ReferenceDataPage } from "./ReferenceDataPage";
 
 vi.mock("../subjects/api", () => ({

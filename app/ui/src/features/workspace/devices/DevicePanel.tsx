@@ -10,7 +10,7 @@ import {
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { formatLocalDateTime } from "../../../lib/dates";
-import { useIsHostPc } from "../../gate/run-mode/useRunMode";
+import { useIsHostPc } from "../../gate/run-mode";
 import { hostAddress, listDevices, revokeDevice } from "./api";
 import { DeviceRequestList } from "./DeviceRequestList";
 import styles from "./devices.module.css";

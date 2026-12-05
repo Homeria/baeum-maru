@@ -4,8 +4,8 @@ import { SplitAuthLayout } from "../../../components/shell/SplitAuthLayout";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import authStyles from "../../../components/shell/gateForm.module.css";
-import { TakeOverPage } from "../handover/TakeOverPage";
-import { RunModeSwitch } from "../run-mode/RunModeSwitch";
+import { TakeOverPage } from "../handover";
+import { RunModeSwitch } from "../run-mode";
 import { AddressForm } from "./AddressForm";
 import {
   clearDeviceRequest,

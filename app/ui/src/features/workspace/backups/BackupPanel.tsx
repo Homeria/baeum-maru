@@ -13,7 +13,7 @@ import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { StatusPill } from "../../../components/ui/StatusPill";
 import { formatHostDateTime } from "../../../lib/dates";
-import { HandoverDialog } from "../../gate/handover/HandoverDialog";
+import { HandoverDialog } from "../../gate/handover";
 import {
   createBackup,
   listBackups,

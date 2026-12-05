@@ -16,20 +16,19 @@ import { TextField } from "../../../components/ui/TextField";
 import {
   createPriorityReason,
   deletePriorityReason,
-} from "../../workspace/priority-reasons/api";
-import {
   priorityReasonFormErrorsFrom,
   type PriorityReasonFormErrors,
-} from "../../workspace/priority-reasons/priorityReasonFormData";
-import { createSubject, deleteSubject } from "../../workspace/subjects/api";
+} from "../../workspace/priority-reasons";
 import {
+  createSubject,
+  deleteSubject,
   categoryNames,
   firstErrorField,
   subjectFormErrorsFrom,
   toSubjectRequest,
   type SubjectField,
   type SubjectFormErrors,
-} from "../../workspace/subjects/subjectFormData";
+} from "../../workspace/subjects";
 import styles from "./SetupBasicsPage.module.css";
 
 const SUBJECT_CATEGORY_LIST_ID = "setup-basics-categories";

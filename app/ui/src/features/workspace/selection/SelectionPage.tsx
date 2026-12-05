@@ -6,17 +6,13 @@ import {
   listApplicationCounts,
   listCourses,
   listSelections,
-} from "../courses/api";
-import { courseName } from "../courses/courseFormData";
-import {
+  courseName,
   STAGE_LABELS,
   countLabel,
   countsByCourse,
   stagesByCourse,
-} from "../courses/courseStatusData";
-import { listTerms } from "../terms/api";
-import { TermBar } from "../terms/TermBar";
-import { currentTerm } from "../terms/termFormData";
+} from "../courses";
+import { listTerms, TermBar, currentTerm } from "../terms";
 import { LotteryBoard } from "./LotteryBoard";
 import styles from "./SelectionPage.module.css";
 

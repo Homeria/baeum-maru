@@ -10,8 +10,7 @@ import { Checkbox } from "../../../components/ui/Checkbox";
 import { DateField } from "../../../components/ui/DateField";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
-import { pinConfirmError } from "../../gate/auth/pinConfirm";
-import { ROLE_LABELS } from "../../gate/auth/roles";
+import { pinConfirmError, ROLE_LABELS } from "../../gate/auth";
 import { createStaff, updateStaff } from "./api";
 import {
   EMPTY_STAFF_FORM,

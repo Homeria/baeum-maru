@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { StaffResponse } from "../../../api/generated/StaffResponse";
-import { listAccessLogs } from "../access-logs/api";
+import { listAccessLogs } from "../access-logs";
 import { createStaff, listStaff, resetStaffPin, updateStaff } from "./api";
 import { StaffAdminPage } from "./StaffAdminPage";
 

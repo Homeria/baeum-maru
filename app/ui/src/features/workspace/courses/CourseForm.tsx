@@ -12,10 +12,7 @@ import { Button } from "../../../components/ui/Button";
 import { SelectField } from "../../../components/ui/SelectField";
 import { StatusPill } from "../../../components/ui/StatusPill";
 import { TextField } from "../../../components/ui/TextField";
-import {
-  duplicateInstructorNames,
-  instructorLabel,
-} from "../instructors/instructorFormData";
+import { duplicateInstructorNames, instructorLabel } from "../instructors";
 import { createCourse, deleteCourse, updateCourse } from "./api";
 import {
   EMPTY_COURSE_FORM,

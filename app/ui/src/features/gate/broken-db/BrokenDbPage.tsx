@@ -9,11 +9,11 @@ import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { SelectField } from "../../../components/ui/SelectField";
 import { formatHostDateTime } from "../../../lib/dates";
-import type { RestoreSource } from "../../workspace/backups/api";
 import {
+  type RestoreSource,
   BACKUP_KIND_LABELS,
   previewLines,
-} from "../../workspace/backups/backupData";
+} from "../../workspace/backups";
 import authStyles from "../../../components/shell/gateForm.module.css";
 import { previewBrokenDbBackup, restoreBrokenDb } from "./api";
 

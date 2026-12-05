@@ -11,17 +11,21 @@ import {
   createPriorityReason,
   deletePriorityReason,
   listPriorityReasons,
-} from "../../workspace/priority-reasons/api";
-import { createRoom, deleteRoom, listRooms } from "../../workspace/rooms/api";
+} from "../../workspace/priority-reasons";
+import { createRoom, deleteRoom, listRooms } from "../../workspace/rooms";
 import {
   createSubject,
   deleteSubject,
   listSubjects,
-} from "../../workspace/subjects/api";
-import { listLoginStaff, login } from "../auth/api";
-import { recover } from "../auth/recoveryApi";
-import { fetchSetupStatus, setup } from "../auth/setupApi";
-import { useRunMode } from "../run-mode/useRunMode";
+} from "../../workspace/subjects";
+import {
+  listLoginStaff,
+  login,
+  recover,
+  fetchSetupStatus,
+  setup,
+} from "../auth";
+import { useRunMode } from "../run-mode";
 import { SetupBasicsPage } from "./SetupBasicsPage";
 
 vi.mock("../../workspace/rooms/api", () => ({

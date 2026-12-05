@@ -3,21 +3,19 @@ import { useQuery } from "@tanstack/react-query";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { todayText } from "../../../lib/dates";
-import { useCan } from "../../gate/auth/useCan";
+import { useCan } from "../../gate/auth";
 import {
   listApplicationCounts,
   listCourses,
   listSelections,
-} from "../courses/api";
-import { countsByCourse, stagesByCourse } from "../courses/courseStatusData";
-import { MemberList } from "../members/MemberList";
-import { listPriorityReasons } from "../priority-reasons/api";
-import { listRooms } from "../rooms/api";
-import { hasSeveralBuildings } from "../rooms/roomFormData";
-import { listClosedCourses } from "../selection-results/api";
-import { listTerms } from "../terms/api";
-import { TermBar } from "../terms/TermBar";
-import { currentTerm } from "../terms/termFormData";
+  countsByCourse,
+  stagesByCourse,
+} from "../courses";
+import { MemberList } from "../members";
+import { listPriorityReasons } from "../priority-reasons";
+import { listRooms, hasSeveralBuildings } from "../rooms";
+import { listClosedCourses } from "../selection-results";
+import { listTerms, TermBar, currentTerm } from "../terms";
 import { listApplications } from "./api";
 import {
   additionalByCourse,

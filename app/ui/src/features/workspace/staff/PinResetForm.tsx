@@ -10,7 +10,7 @@ import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { TextField } from "../../../components/ui/TextField";
-import { pinConfirmError } from "../../gate/auth/pinConfirm";
+import { pinConfirmError } from "../../gate/auth";
 import { resetStaffPin } from "./api";
 import styles from "./StaffPage.module.css";
 

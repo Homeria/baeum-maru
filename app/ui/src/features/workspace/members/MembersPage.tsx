@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
-import { useCan } from "../../gate/auth/useCan";
+import { useCan } from "../../gate/auth";
 import { MemberEditor } from "./MemberEditor";
 import { MemberForm } from "./MemberForm";
 import { MemberList } from "./MemberList";

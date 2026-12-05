@@ -1,0 +1,1 @@
+export { SetupBasicsPage } from "./SetupBasicsPage";

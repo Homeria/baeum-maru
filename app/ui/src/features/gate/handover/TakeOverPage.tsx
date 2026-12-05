@@ -5,7 +5,7 @@ import { SplitAuthLayout } from "../../../components/shell/SplitAuthLayout";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import { AdminPinFields } from "../auth/AdminPinFields";
+import { AdminPinFields } from "../auth";
 import authStyles from "../../../components/shell/gateForm.module.css";
 import { pickHandoverFile, previewTakeOver, takeOver } from "./api";
 import { fileLines } from "./handoverData";

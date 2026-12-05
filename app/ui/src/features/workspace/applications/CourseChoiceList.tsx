@@ -7,8 +7,12 @@ import {
   type DataTableColumn,
 } from "../../../components/surface/DataTable";
 import { StatusPill } from "../../../components/ui/StatusPill";
-import { courseName, scheduleSummary } from "../courses/courseFormData";
-import { STAGE_LABELS, countLabel } from "../courses/courseStatusData";
+import {
+  courseName,
+  scheduleSummary,
+  STAGE_LABELS,
+  countLabel,
+} from "../courses";
 import { additionalLabel } from "./applicationsData";
 import { courseRuleHints, type TermApplicationRules } from "./courseRuleHints";
 import styles from "./ApplicationsPage.module.css";
