@@ -1,7 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import type { CourseLotteryResponse } from "../../../api/generated/CourseLotteryResponse";
-import type { EntrantResponse } from "../../../api/generated/EntrantResponse";
 import type { SelectionStageCode } from "../../../api/generated/SelectionStageCode";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { Card } from "../../../components/surface/Card";
@@ -12,18 +10,15 @@ import {
   type StatusPillTone,
 } from "../../../components/ui/StatusPill";
 import { STAGE_LABELS } from "../courses";
-import { closeSelection, getLottery, runLottery } from "./api";
+import { EntrantColumn } from "./EntrantColumn";
 import {
-  SHUFFLE_INTERVAL_MS,
   drawPool,
-  entrantLabel,
   guaranteedOf,
   lotteryButtons,
-  needsShuffle,
   resultColumns,
-  shuffled,
 } from "./selectionData";
 import styles from "./SelectionPage.module.css";
+import { useLotteryBoard } from "./useLotteryBoard";
 
 /** {@link LotteryBoard}의 속성. */
 export interface LotteryBoardProps {
@@ -54,62 +49,18 @@ export function LotteryBoard({
   courseId,
   courseName,
 }: LotteryBoardProps) {
-  const queryClient = useQueryClient();
-  const lottery = useQuery({
-    queryKey: ["lottery", courseId],
-    queryFn: () => getLottery(courseId),
-  });
-  // 섞는 동안 보여 주는 순서. 섞지 않을 때는 null
-  const [shown, setShown] = useState<readonly EntrantResponse[] | null>(null);
-  const [asking, setAsking] = useState<"redraw" | "close" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    lottery,
+    shown,
+    shuffling,
+    asking,
+    setAsking,
+    error,
+    draw,
+    close,
+    start,
+  } = useLotteryBoard(termId, courseId);
   const cancelAskRef = useRef<HTMLButtonElement>(null);
-  const shuffling = shown !== null;
-
-  useEffect(() => {
-    if (!shuffling) {
-      return;
-    }
-    const timer = setInterval(() => {
-      setShown((prev) => (prev ? shuffled(prev) : prev));
-    }, SHUFFLE_INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [shuffling]);
-
-  const afterChange = () => {
-    void queryClient.invalidateQueries({ queryKey: ["selections", termId] });
-    // 신청 탭의 신청 목록과 고를 수 있는 강좌가 바뀐다
-    void queryClient.invalidateQueries({ queryKey: ["applications"] });
-  };
-
-  const draw = useMutation({
-    mutationFn: () => runLottery(courseId),
-    onSuccess: (result) => {
-      queryClient.setQueryData(["lottery", courseId], result);
-      setShown(null);
-      setAsking(null);
-      afterChange();
-    },
-    onError: (failure) => {
-      setShown(null);
-      setAsking(null);
-      setError(failure.message);
-      void queryClient.invalidateQueries({ queryKey: ["lottery", courseId] });
-    },
-  });
-
-  const close = useMutation({
-    mutationFn: () => closeSelection(courseId),
-    onSuccess: () => {
-      setAsking(null);
-      void queryClient.invalidateQueries({ queryKey: ["lottery", courseId] });
-      afterChange();
-    },
-    onError: (failure) => {
-      setAsking(null);
-      setError(failure.message);
-    },
-  });
 
   if (lottery.isPending) {
     return <NoticeBanner message="추첨 화면을 불러오는 중입니다…" />;
@@ -126,15 +77,6 @@ export function LotteryBoard({
   }
 
   const data = lottery.data;
-  /** 시작: 지금 순서부터 섞기 시작한다. 섞을 까닭이 없으면 바로 뽑는다. */
-  const start = (current: CourseLotteryResponse) => {
-    setError(null);
-    if (needsShuffle(current)) {
-      setShown(shuffled(drawPool(current.entrants)));
-    } else {
-      draw.mutate();
-    }
-  };
   const applicants = drawPool(data.entrants);
   const guaranteedCount = guaranteedOf(data.entrants).length;
   // 섞는 동안에는 신청자 칸은 고정하고 당첨자·대기자 칸이 실시간으로 섞인다
@@ -359,92 +301,4 @@ function noneHint(lottery: CourseLotteryResponse): string {
     return "추첨과 선발 마감은 호스트 PC에서 관리자·직원이 합니다. 이 화면에서는 결과만 봅니다.";
   }
   return "추첨할 신청이 없습니다.";
-}
-
-/** {@link EntrantColumn}의 속성. */
-interface EntrantColumnProps {
-  title: string;
-  entrants: readonly EntrantResponse[];
-  /** 섞는 중이면 목록을 강조한다. */
-  shuffling?: boolean;
-  /** 대기자처럼 순번을 붙일지. */
-  numbered?: boolean;
-  /** 당첨자 칸처럼 파란 머리줄을 쓸지. */
-  highlightHeader?: boolean;
-  /** 제목 아래 붙일 짧은 안내. */
-  note?: string;
-  /** 비어 있을 때 안내 문구. */
-  emptyText: string;
-}
-
-/** 세 목록 가운데 하나. 제목과 인원을 보여 준다. */
-function EntrantColumn({
-  title,
-  entrants,
-  shuffling = false,
-  numbered = false,
-  highlightHeader = false,
-  note,
-  emptyText,
-}: EntrantColumnProps) {
-  return (
-    <section
-      className={styles.column}
-      data-shuffling={shuffling ? "true" : undefined}
-      aria-label={title}
-      aria-busy={shuffling}
-    >
-      <div
-        className={[
-          styles.columnHeader,
-          highlightHeader ? styles.columnWinnerHeader : "",
-        ]
-          .filter(Boolean)
-          .join(" ")}
-      >
-        <h3 className={styles.columnTitle}>{title}</h3>
-        <div className={styles.metaGroup}>
-          {shuffling && (
-            <StatusPill tone={highlightHeader ? "neutral" : "primary"}>
-              섞는 중
-            </StatusPill>
-          )}
-          <span className={styles.columnCount}>{entrants.length}명</span>
-        </div>
-      </div>
-
-      {note && <p className={styles.columnNote}>{note}</p>}
-
-      {entrants.length === 0 ? (
-        <p className={styles.emptyColumn}>{emptyText}</p>
-      ) : numbered ? (
-        <ol className={styles.numberedList}>
-          {entrants.map((entrant) => (
-            <li key={entrant.applicationId} className={styles.numberedItem}>
-              {entrantLabel(entrant)}
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <ul className={styles.entrantList}>
-          {entrants.map((entrant) => (
-            <li
-              key={entrant.applicationId}
-              className={[
-                styles.entrantItem,
-                entrant.guaranteed ? styles.guaranteed : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              <span>{entrantLabel(entrant)}</span>
-              {entrant.guaranteed && (
-                <StatusPill tone="primary">우선</StatusPill>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
 }

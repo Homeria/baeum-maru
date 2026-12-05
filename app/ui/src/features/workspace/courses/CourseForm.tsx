@@ -10,20 +10,15 @@ import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { SelectField } from "../../../components/ui/SelectField";
-import { StatusPill } from "../../../components/ui/StatusPill";
 import { TextField } from "../../../components/ui/TextField";
 import { duplicateInstructorNames, instructorLabel } from "../instructors";
 import { createCourse, deleteCourse, updateCourse } from "./api";
 import {
   EMPTY_COURSE_FORM,
-  WEEKDAYS,
-  addScheduleRow,
   courseFormErrorsFrom,
   courseFormValuesFrom,
   courseName,
   firstErrorField,
-  roomLabel,
-  timeRangeLabel,
   toCourseRequest,
   type CourseField,
   type CourseFormErrors,
@@ -32,6 +27,7 @@ import {
   type TimeRange,
 } from "./courseFormData";
 import styles from "./CourseForm.module.css";
+import { CourseScheduleFields } from "./CourseScheduleFields";
 
 /** {@link CourseForm}의 속성. */
 export interface CourseFormProps {
@@ -171,16 +167,6 @@ export function CourseForm({
     }));
   };
 
-  const changeRow = (key: number, patch: Partial<ScheduleRowValues>) =>
-    change(
-      {
-        schedules: values.schedules.map((row) =>
-          row.key === key ? { ...row, ...patch } : row,
-        ),
-      },
-      "schedules",
-    );
-
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) {
@@ -188,8 +174,6 @@ export function CourseForm({
     }
     save.mutate(values);
   };
-
-  const scheduleError = errors.fields.schedules;
 
   return (
     <Drawer
@@ -330,160 +314,17 @@ export function CourseForm({
           )}
         </div>
 
-        <fieldset
-          className={styles.fieldset}
-          aria-describedby={
-            scheduleError ? "course-schedules-error" : undefined
-          }
-        >
-          <legend className={styles.legendRow}>
-            수업 시간
-            <StatusPill tone="bad">필수</StatusPill>
-          </legend>
-          <div className={styles.rows}>
-            {values.schedules.map((row, index) => {
-              const number = index + 1;
-              return (
-                <div key={row.key} className={styles.row}>
-                  <span className={styles.rowNumber}>{number}</span>
-                  <select
-                    ref={(element) => {
-                      if (index === 0) {
-                        inputs.current.schedules = element;
-                      }
-                    }}
-                    className={styles.control}
-                    aria-label={`${number}번째 요일`}
-                    value={row.weekday}
-                    onChange={(event) =>
-                      changeRow(row.key, { weekday: event.target.value })
-                    }
-                  >
-                    {WEEKDAYS.map((label, day) => (
-                      <option key={label} value={day + 1}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                  {usedTimes.length > 0 && (
-                    <select
-                      className={styles.control}
-                      aria-label={`${number}번째 시간대 고르기`}
-                      value={
-                        usedTimes.some(
-                          (time) =>
-                            timeRangeLabel(time) === timeRangeLabel(row),
-                        )
-                          ? timeRangeLabel(row)
-                          : ""
-                      }
-                      onChange={(event) => {
-                        const range = usedTimes.find(
-                          (time) => timeRangeLabel(time) === event.target.value,
-                        );
-                        if (range) {
-                          changeRow(row.key, {
-                            start: range.start,
-                            end: range.end,
-                          });
-                        }
-                      }}
-                    >
-                      <option value="" hidden>
-                        쓴 시간대
-                      </option>
-                      {usedTimes.map((time) => (
-                        <option
-                          key={timeRangeLabel(time)}
-                          value={timeRangeLabel(time)}
-                        >
-                          {timeRangeLabel(time)}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  <input
-                    className={styles.control}
-                    type="time"
-                    aria-label={`${number}번째 시작 시각`}
-                    value={row.start}
-                    onChange={(event) =>
-                      changeRow(row.key, { start: event.target.value })
-                    }
-                  />
-                  <span>~</span>
-                  <input
-                    className={styles.control}
-                    type="time"
-                    aria-label={`${number}번째 종료 시각`}
-                    value={row.end}
-                    onChange={(event) =>
-                      changeRow(row.key, { end: event.target.value })
-                    }
-                  />
-                  <select
-                    className={`${styles.control} ${styles.room}`}
-                    aria-label={`${number}번째 강의실`}
-                    value={row.roomId}
-                    onChange={(event) =>
-                      changeRow(row.key, { roomId: event.target.value })
-                    }
-                  >
-                    <option value="">강의실 없음</option>
-                    {rooms.map((room) => (
-                      <option key={room.id} value={room.id}>
-                        {roomLabel(room, showBuilding)}
-                      </option>
-                    ))}
-                  </select>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    aria-label={`${number}번째 수업 시간 빼기`}
-                    // 수업 시간은 한 줄 이상이라 마지막 줄은 뺄 수 없음 (BR-T4)
-                    disabled={values.schedules.length === 1}
-                    onClick={() =>
-                      change(
-                        {
-                          schedules: values.schedules.filter(
-                            (other) => other.key !== row.key,
-                          ),
-                        },
-                        "schedules",
-                      )
-                    }
-                  >
-                    빼기
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-          <Button
-            size="sm"
-            variant="secondary"
-            className={styles.addButton}
-            onClick={() =>
-              change(
-                { schedules: addScheduleRow(values.schedules) },
-                "schedules",
-              )
-            }
-          >
-            수업 시간 더하기
-          </Button>
-          {scheduleError && (
-            <ul
-              id="course-schedules-error"
-              className={styles.errors}
-              role="alert"
-            >
-              {scheduleError.split("\n").map((message) => (
-                <li key={message}>{message}</li>
-              ))}
-            </ul>
-          )}
-        </fieldset>
+        <CourseScheduleFields
+          schedules={values.schedules}
+          rooms={rooms}
+          showBuilding={showBuilding}
+          usedTimes={usedTimes}
+          error={errors.fields.schedules}
+          onFirstInputRef={(element) => {
+            inputs.current.schedules = element;
+          }}
+          onChangeSchedules={(schedules) => change({ schedules }, "schedules")}
+        />
 
         {errors.form && <NoticeBanner tone="error" message={errors.form} />}
       </form>
