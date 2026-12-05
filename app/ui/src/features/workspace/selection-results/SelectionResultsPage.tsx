@@ -29,6 +29,7 @@ export function SelectionResultsPage() {
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const canExportRaw = useCan("exportRawRoster");
+  const canExportAttendance = useCan("exportAttendanceSheet");
   const current = terms.data
     ? currentTerm(terms.data.items, selectedTermId)
     : null;
@@ -111,6 +112,8 @@ export function SelectionResultsPage() {
           termId={current.id}
           termName={current.name}
           canExportRaw={canExportRaw}
+          canExportAttendance={canExportAttendance}
+          confirmationRequired={current.confirmationRequired}
           onSaved={(path) => {
             setExporting(false);
             setNotice(`저장했습니다: ${path}`);

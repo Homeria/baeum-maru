@@ -30,6 +30,7 @@ export type Action =
   | "recordWithdrawals"
   | "correctWithdrawals"
   | "exportRawRoster"
+  | "exportAttendanceSheet"
   | "managePriorityReasons"
   | "manageStaff"
   | "viewAccessLog"
