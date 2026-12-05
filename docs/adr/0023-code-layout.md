@@ -127,6 +127,8 @@ server/
 
 ### domain 안
 
+> [0025](0025-domain-concept-folders.md)가 바꿨다: 개념마다 폴더 하나에 코드와 테스트를 모으고, 폴더 밖 파일은 목차만 둔다.
+
 개념마다 파일 하나로 평평하게 둔다(`member.rs`, `lottery.rs` …). 이름은 server의 기능 폴더와 맞춘다. 테스트는 늘 `member/tests.rs`처럼 따로 둔다.
 
 ### ui 안
