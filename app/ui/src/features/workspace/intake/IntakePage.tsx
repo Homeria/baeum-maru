@@ -1,51 +1,29 @@
 import { useId, useRef, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { HostError } from "../../../api/client";
-import type { AdditionalOutcomeResponse } from "../../../api/generated/AdditionalOutcomeResponse";
-import type { RuleViolationResponse } from "../../../api/generated/RuleViolationResponse";
 import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import { todayText } from "../../../lib/dates";
 import { useCan } from "../../gate/auth";
 import {
-  additionalByCourse,
-  isTermEnded,
-  toggleChoice,
-  togglePriority,
-  type ChosenPriorities,
   CourseChoiceList,
   RuleViolationDialog,
+  toggleChoice,
+  togglePriority,
+  useTermApplicationData,
+  type ChosenPriorities,
 } from "../applications";
 import {
-  listApplicationCounts,
-  listCourses,
-  listSelections,
-  countsByCourse,
-  stagesByCourse,
-} from "../courses";
-import {
-  MemberFields,
   EMPTY_MEMBER_FORM,
-  firstErrorField,
+  MemberFields,
   type MemberField,
   type MemberFormErrors,
   type MemberFormValues,
 } from "../members";
-import { listPriorityReasons } from "../priority-reasons";
-import { listRooms, hasSeveralBuildings } from "../rooms";
-import { listClosedCourses } from "../selection-results";
-import { listTerms, TermBar, currentTerm } from "../terms";
-import { submitIntake } from "./api";
+import { TermBar } from "../terms";
 import { IntakeBar } from "./IntakeBar";
-import {
-  hasIntakeInput,
-  intakeFormErrorsFrom,
-  intakeSubmittedNotice,
-  toIntakeRequest,
-} from "./intakeData";
+import { hasIntakeInput } from "./intakeData";
 import styles from "./IntakePage.module.css";
+import { useIntakeSubmit } from "./useIntakeSubmit";
 
 const EMPTY_APPLIED_IDS: ReadonlySet<number> = new Set();
 
@@ -59,18 +37,11 @@ const EMPTY_APPLIED_IDS: ReadonlySet<number> = new Set();
  */
 export function IntakePage() {
   const formId = useId();
-  const queryClient = useQueryClient();
-  const terms = useQuery({ queryKey: ["terms"], queryFn: listTerms });
   const [selectedTermId, setSelectedTermId] = useState<number | null>(null);
   const [values, setValues] = useState<MemberFormValues>(EMPTY_MEMBER_FORM);
   const [errors, setErrors] = useState<MemberFormErrors>(NO_FORM_ERRORS);
   const [chosen, setChosen] = useState<readonly number[]>([]);
   const [priorities, setPriorities] = useState<ChosenPriorities>(new Map());
-  const [violations, setViolations] = useState<
-    readonly RuleViolationResponse[] | null
-  >(null);
-  const [reasonError, setReasonError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<readonly string[] | null>(null);
   const inputs = useRef<Partial<Record<MemberField, HTMLInputElement | null>>>(
     {},
   );
@@ -81,109 +52,33 @@ export function IntakePage() {
   const canOverride = useCan("overrideRules");
   const canAssign = useCan("assignPriority");
 
-  const current = terms.data
-    ? currentTerm(terms.data.items, selectedTermId)
-    : null;
-  const termId = current?.id ?? null;
+  const {
+    terms,
+    current,
+    termId,
+    courses,
+    courseCounts,
+    showBuilding,
+    reasonItems,
+    stages,
+    additional,
+    termEnded,
+  } = useTermApplicationData(selectedTermId);
 
-  const courses = useQuery({
-    queryKey: ["courses", termId],
-    queryFn: () => listCourses(termId ?? 0),
-    enabled: termId !== null,
-  });
-  const counts = useQuery({
-    queryKey: ["applicationCounts", termId],
-    queryFn: () => listApplicationCounts(termId ?? 0),
-    enabled: termId !== null,
-  });
-  const selections = useQuery({
-    queryKey: ["selections", termId],
-    queryFn: () => listSelections(termId ?? 0),
-    enabled: termId !== null,
-  });
-  const closedCourses = useQuery({
-    queryKey: ["closed-courses", termId],
-    queryFn: () => listClosedCourses(termId ?? 0),
-    enabled: termId !== null,
-  });
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: listRooms });
-  const reasons = useQuery({
-    queryKey: ["priority-reasons"],
-    queryFn: listPriorityReasons,
-  });
-
-  const submit = useMutation({
-    mutationFn: ({
-      member,
-      courseIds,
-      overrideReason,
-      previews,
-    }: {
-      member: MemberFormValues;
-      courseIds: readonly number[];
-      overrideReason: string | null;
-      previews: ReadonlyMap<number, AdditionalOutcomeResponse>;
-    }) =>
-      submitIntake(
-        termId ?? 0,
-        toIntakeRequest({
-          member,
-          courseIds,
-          priorities,
-          overrideReason,
-          canAssign,
-          additional: previews,
-        }),
-      ),
-    onSuccess: (response, { member, previews }) => {
-      setViolations(null);
-      setReasonError(null);
+  const submit = useIntakeSubmit({
+    termId,
+    priorities,
+    canAssign,
+    courses: courses.data?.items ?? [],
+    onResetForm: () => {
       setErrors(NO_FORM_ERRORS);
       setValues(EMPTY_MEMBER_FORM);
       setChosen([]);
       setPriorities(new Map());
-      setNotice(
-        intakeSubmittedNotice(
-          member.name,
-          member.memberNo,
-          response.items,
-          previews,
-          courses.data?.items ?? [],
-        ),
-      );
-      inputs.current.memberNo?.focus();
-      void queryClient.invalidateQueries({ queryKey: ["members"] });
-      void queryClient.invalidateQueries({
-        queryKey: ["applicationCounts", termId],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["closed-courses", termId],
-      });
     },
-    onError: (failure) => {
-      if (failure instanceof HostError && failure.code === "RULES_BROKEN") {
-        setViolations(failure.violations);
-        setReasonError(null);
-        setErrors(NO_FORM_ERRORS);
-        return;
-      }
-      if (violations !== null && failure instanceof HostError) {
-        const overrideField = failure.fields.find(
-          (entry) => entry.field === "overrideReason",
-        );
-        if (overrideField) {
-          setReasonError(overrideField.message);
-          return;
-        }
-      }
-      setViolations(null);
-      setReasonError(null);
-      const next = intakeFormErrorsFrom(failure);
-      setErrors(next);
-      const field = firstErrorField(next.fields);
-      if (field) {
-        inputs.current[field]?.focus();
-      }
+    onErrors: setErrors,
+    onFocusField: (field) => {
+      inputs.current[field]?.focus();
     },
   });
 
@@ -206,27 +101,19 @@ export function IntakePage() {
     );
   }
 
-  const showBuilding = rooms.data
-    ? hasSeveralBuildings(rooms.data.items)
-    : false;
-  const reasonItems = reasons.data?.items ?? [];
-  const stages = stagesByCourse(selections.data?.items ?? []);
-  const additional = additionalByCourse(closedCourses.data?.items ?? []);
-  const termEnded = isTermEnded(current, todayText());
   const hasInput = hasIntakeInput(values, chosen);
 
   const clearChoices = () => {
     setChosen([]);
     setPriorities(new Map());
-    setViolations(null);
-    setReasonError(null);
+    submit.clearViolations();
   };
 
   const resetAll = () => {
     setValues(EMPTY_MEMBER_FORM);
     setErrors(NO_FORM_ERRORS);
     clearChoices();
-    setNotice(null);
+    submit.clearNotice();
     inputs.current.memberNo?.focus();
   };
 
@@ -251,7 +138,7 @@ export function IntakePage() {
       }));
       return;
     }
-    setNotice(null);
+    submit.clearNotice();
     setErrors((prev) => ({ ...prev, form: null }));
     submit.mutate({
       member: values,
@@ -270,7 +157,7 @@ export function IntakePage() {
           setSelectedTermId(id);
           clearChoices();
           setErrors((prev) => ({ ...prev, form: null }));
-          setNotice(null);
+          submit.clearNotice();
         }}
         notice={null}
         onNotice={() => undefined}
@@ -322,11 +209,11 @@ export function IntakePage() {
               actionLabel="다시 해 보기"
               onAction={() => void courses.refetch()}
             />
-          ) : courses.data && counts.data ? (
+          ) : courses.data && courseCounts ? (
             <>
               <CourseChoiceList
                 courses={courses.data.items}
-                counts={countsByCourse(counts.data.items)}
+                counts={courseCounts}
                 showBuilding={showBuilding}
                 selectable={canIntake && !submit.isPending}
                 chosen={chosen}
@@ -361,9 +248,9 @@ export function IntakePage() {
                 }
                 additional={additional}
                 memberName={values.name}
-                busy={submit.isPending && violations === null}
+                busy={submit.isPending && submit.violations === null}
                 error={errors.form}
-                notice={notice}
+                notice={submit.notice}
               />
             </>
           ) : (
@@ -372,14 +259,14 @@ export function IntakePage() {
         </div>
       </div>
 
-      {violations && courses.data && (
+      {submit.violations && courses.data && (
         <RuleViolationDialog
-          violations={violations}
+          violations={submit.violations}
           courses={courses.data.items}
           maxApplications={current.maxApplications}
           canOverride={canOverride}
           saving={submit.isPending}
-          reasonError={reasonError}
+          reasonError={submit.reasonError}
           onOverride={(reason) =>
             submit.mutate({
               member: values,
@@ -388,10 +275,7 @@ export function IntakePage() {
               previews: additional,
             })
           }
-          onCancel={() => {
-            setViolations(null);
-            setReasonError(null);
-          }}
+          onCancel={submit.clearViolations}
         />
       )}
     </div>

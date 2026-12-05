@@ -2,24 +2,11 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
-import { todayText } from "../../../lib/dates";
 import { useCan } from "../../gate/auth";
-import {
-  listApplicationCounts,
-  listCourses,
-  listSelections,
-  countsByCourse,
-  stagesByCourse,
-} from "../courses";
 import { MemberList } from "../members";
-import { listPriorityReasons } from "../priority-reasons";
-import { listRooms, hasSeveralBuildings } from "../rooms";
-import { listClosedCourses } from "../selection-results";
-import { listTerms, TermBar, currentTerm } from "../terms";
+import { TermBar } from "../terms";
 import { listApplications } from "./api";
 import {
-  additionalByCourse,
-  isTermEnded,
   toggleChoice,
   togglePriority,
   type ChosenPriorities,
@@ -28,6 +15,7 @@ import styles from "./ApplicationsPage.module.css";
 import { ApplyBar } from "./ApplyBar";
 import { CourseChoiceList } from "./CourseChoiceList";
 import { MemberApplications } from "./MemberApplications";
+import { useTermApplicationData } from "./useTermApplicationData";
 
 /**
  * 신청 탭. 맨 위에서 학기를 고르고, 왼쪽에서 회원을 찾아 고르면 그 회원의 신청이 보인다.
@@ -38,46 +26,25 @@ import { MemberApplications } from "./MemberApplications";
  * 신청을 받을 수 없는 역할(BR-K3)에게는 강좌 선택·신청 막대를 숨긴다.
  */
 export function ApplicationsPage() {
-  const terms = useQuery({ queryKey: ["terms"], queryFn: listTerms });
   const [selectedTermId, setSelectedTermId] = useState<number | null>(null);
   const [memberId, setMemberId] = useState<number | null>(null);
   const [chosen, setChosen] = useState<readonly number[]>([]);
   const [priorities, setPriorities] = useState<ChosenPriorities>(new Map());
   const canTake = useCan("takeApplications");
   const canOverride = useCan("overrideRules");
-  const current = terms.data
-    ? currentTerm(terms.data.items, selectedTermId)
-    : null;
-  const termId = current?.id ?? null;
+  const {
+    terms,
+    current,
+    termId,
+    courses,
+    courseCounts,
+    showBuilding,
+    reasonItems,
+    stages,
+    additional,
+    termEnded,
+  } = useTermApplicationData(selectedTermId);
 
-  const courses = useQuery({
-    queryKey: ["courses", termId],
-    // enabled가 학기 없을 때 막으므로 0으로 부를 일은 없음
-    queryFn: () => listCourses(termId ?? 0),
-    enabled: termId !== null,
-  });
-  const counts = useQuery({
-    queryKey: ["applicationCounts", termId],
-    queryFn: () => listApplicationCounts(termId ?? 0),
-    enabled: termId !== null,
-  });
-  // 추첨한 강좌는 고르지 못하게 (BR-L3)
-  const selections = useQuery({
-    queryKey: ["selections", termId],
-    queryFn: () => listSelections(termId ?? 0),
-    enabled: termId !== null,
-  });
-  // 마감한 강좌에 추가 신청을 받으면 어떻게 되는지 미리 보기 (BR-X2)
-  const closedCourses = useQuery({
-    queryKey: ["closed-courses", termId],
-    queryFn: () => listClosedCourses(termId ?? 0),
-    enabled: termId !== null,
-  });
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: listRooms });
-  const reasons = useQuery({
-    queryKey: ["priority-reasons"],
-    queryFn: listPriorityReasons,
-  });
   // MemberApplications와 같은 키라 한 번만 받음
   const applications = useQuery({
     queryKey: ["applications", termId, memberId],
@@ -104,13 +71,6 @@ export function ApplicationsPage() {
     );
   }
 
-  const showBuilding = rooms.data
-    ? hasSeveralBuildings(rooms.data.items)
-    : false;
-  const reasonItems = reasons.data?.items ?? [];
-  const stages = stagesByCourse(selections.data?.items ?? []);
-  const additional = additionalByCourse(closedCourses.data?.items ?? []);
-  const termEnded = isTermEnded(current, todayText());
   const clearChoices = () => {
     setChosen([]);
     setPriorities(new Map());
@@ -166,11 +126,11 @@ export function ApplicationsPage() {
               actionLabel="다시 해 보기"
               onAction={() => void courses.refetch()}
             />
-          ) : courses.data && counts.data ? (
+          ) : courses.data && courseCounts ? (
             <>
               <CourseChoiceList
                 courses={courses.data.items}
-                counts={countsByCourse(counts.data.items)}
+                counts={courseCounts}
                 showBuilding={showBuilding}
                 selectable={
                   canTake && memberId !== null && applications.isSuccess
