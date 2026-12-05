@@ -8,8 +8,8 @@ use utoipa::openapi::security::{ApiKey, ApiKeyValue, HttpAuthScheme, HttpBuilder
 use utoipa::{Modify, OpenApi};
 
 use crate::features::{
-    applications, courses, instructors, lotteries, members, priority_reasons, rooms, rosters,
-    selection_results, subjects, terms,
+    access_logs, applications, auth, courses, devices, instructors, lotteries, members,
+    priority_reasons, rooms, rosters, selection_results, setup, staff, subjects, terms,
 };
 use crate::http::error::ErrorResponse;
 use crate::http::version;
@@ -82,6 +82,26 @@ use crate::http::version;
         selection_results::handler::confirm,
         selection_results::handler::correct_confirmation,
         rosters::handler::export_roster,
+        auth::handler::list_login_staff,
+        auth::handler::login,
+        auth::handler::unlock,
+        auth::handler::logout,
+        auth::handler::recover,
+        staff::handler::list_staff,
+        staff::handler::get_staff,
+        staff::handler::create_staff,
+        staff::handler::update_staff,
+        staff::handler::reset_staff_pin,
+        setup::handler::get_setup_status,
+        setup::handler::setup,
+        devices::handler::request_approval,
+        devices::handler::approval_status,
+        devices::handler::list_device_requests,
+        devices::handler::approve_device,
+        devices::handler::reject_device,
+        devices::handler::list_devices,
+        devices::handler::revoke_device,
+        access_logs::handler::list_access_logs,
     ),
     components(schemas(ErrorResponse)),
     modifiers(&Security),
@@ -99,6 +119,11 @@ use crate::http::version;
         (name = "lotteries", description = "추첨과 선발 마감 (BR-L1~L6, BR-S3)"),
         (name = "selection-results", description = "선발 결과, 포기, 대기자 연락, 확정 (BR-C1~C5, BR-W1~W8, BR-X1~X3)"),
         (name = "rosters", description = "결과 명단 Excel (BR-P1~P11)"),
+        (name = "auth", description = "로그인, 잠금 풀기, 로그아웃, 복구 코드 (BR-K1, BR-K5~K8, BR-K11~K13, ADR 0014)"),
+        (name = "staff", description = "직원 (BR-K2~K6, BR-K9, BR-K10)"),
+        (name = "setup", description = "처음 설정 (BR-K11)"),
+        (name = "devices", description = "기기 승인 (BR-K14~K16, ADR 0003)"),
+        (name = "access-logs", description = "접속 기록 보기 (BR-K13)"),
     )
 )]
 pub(crate) struct ApiDocs;

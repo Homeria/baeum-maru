@@ -5,9 +5,10 @@
 use baeum_domain::{Role, StaffInput};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+use utoipa::ToSchema;
 
 /// `GET /api/setup` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct SetupStatusResponse {
     /// 직원이 하나도 없어서 처음 설정을 해야 하면 `true`.
@@ -15,7 +16,7 @@ pub struct SetupStatusResponse {
 }
 
 /// `POST /api/setup` 본문: 첫 관리자. 확인 전이라 글자 그대로다.
-#[derive(Deserialize, TS)]
+#[derive(Deserialize, TS, ToSchema)]
 #[ts(export)]
 pub struct SetupRequest {
     pub name: String,
@@ -43,7 +44,7 @@ impl std::fmt::Debug for SetupRequest {
 }
 
 /// `POST /api/setup` 응답. 복구 코드는 이때 한 번만 보여 준다 (BR-K11).
-#[derive(Serialize, TS)]
+#[derive(Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SetupResponse {

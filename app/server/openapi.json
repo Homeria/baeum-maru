@@ -4170,10 +4170,1420 @@
           }
         }
       }
+    },
+    "/api/login/staff": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "로그인 화면에서 고를 직원을 이름 순서로 보여 준다.\n사용 중지했거나 유효기간이 지난 계정은 빠진다.",
+        "operationId": "list_login_staff",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginStaffListResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ]
+      }
+    },
+    "/api/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "고른 직원의 PIN을 확인하고 세션 증표를 준다.",
+        "description": "실패는 모두 접속 기록에 남긴다 (BR-K13). 잠겼거나 쓸 수 없는 계정은 PIN을 확인하지 않는다.",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "세션 증표를 줌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "PIN이 틀림 (BR-K7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "잠겼거나 쓸 수 없는 계정",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "직원이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ]
+      }
+    },
+    "/api/unlock": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "BR-K8: 잠긴 세션을 같은 직원의 PIN으로 연다. 성공하면 204(본문 없음).",
+        "description": "잠기지 않은 세션에 보내도 PIN이 맞으면 그대로 성공한다. 틀리면 BR-K7의 횟수에 들어간다.",
+        "operationId": "unlock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnlockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "세션을 엶"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "세션이 없거나 PIN이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "잠겼거나 쓸 수 없는 계정",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "요청에 실린 세션을 끝낸다. 늘 204(본문 없음)를 돌려준다.",
+        "description": "세션이 이미 없어도(지워졌거나 증표가 없어도) 성공으로 본다. 앱은 어차피 증표를 버린다.",
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "세션을 끝냄 (세션이 없어도)"
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ]
+      }
+    },
+    "/api/recovery": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`/api/recovery`: 복구 코드로 관리자 PIN 다시 정하기 (BR-K12).\nPIN을 잊어 로그인하지 못한 관리자가 쓰므로 로그인 없이 받는다.",
+        "description": "복구 코드가 맞으면 고른 관리자의 PIN을 새로 정하고 새 복구 코드를 돌려준다.\n\n쓴 코드는 버린다. 계정 잠금(BR-K7)도 풀린다. 다른 역할의 직원은 403.",
+        "operationId": "recover",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "새 PIN을 정하고 새 복구 코드를 줌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "복구 코드가 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "관리자가 아니거나 쓸 수 없는 계정",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "직원이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "복구 코드 모양이나 새 PIN이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ]
+      }
+    },
+    "/api/staff": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "직원을 모두 보여 준다. 사용 중인 직원 먼저, 이름 순서.",
+        "operationId": "list_staff",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffListResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "새 직원을 저장한다. 성공하면 201과 새 id를 돌려준다.",
+        "operationId": "create_staff",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStaffRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "저장함",
+            "headers": {
+              "location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "새 직원의 주소"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateStaffResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "같은 이름의 직원이 있음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/{id}": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "`id`인 직원 하나를 보여 준다.",
+        "operationId": "get_staff",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "직원 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "직원이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "`id`인 직원의 이름·역할·유효기간·사용 중지를 본문 값으로 바꾼다.",
+        "description": "BR-K9: 사용 중인 관리자가 하나도 남지 않게 되면 409.",
+        "operationId": "update_staff",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "직원 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStaffRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "직원이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "같은 이름의 직원이 있음, 사용 중인 관리자가 남지 않음 (BR-K9)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/{id}/pin": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "summary": "BR-K10: `id`인 직원의 PIN을 새로 정한다. 계정 잠금도 풀린다. 성공하면 204(본문 없음).",
+        "description": "PIN 길이는 그 직원의 역할로 확인한다 (BR-K4: 관리자는 6자리 이상).",
+        "operationId": "reset_staff_pin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "직원 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "PIN을 새로 정함"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "직원이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "PIN이 틀림 (fields, BR-K4)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/setup": {
+      "get": {
+        "tags": [
+          "setup"
+        ],
+        "summary": "처음 설정이 필요한지 알려 준다. 화면이 처음 설정과 로그인 중 무엇을 띄울지 정한다.",
+        "operationId": "get_setup_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStatusResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "setup"
+        ],
+        "summary": "첫 관리자와 복구 코드를 만든다. 성공하면 201과 복구 코드를 돌려준다.",
+        "description": "이미 직원이 있으면 409. 복구 코드는 이 응답에서만 보이고 DB에는 해시만 남는다.",
+        "operationId": "setup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "첫 관리자와 복구 코드를 만듦",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "이미 직원이 있음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ]
+      }
+    },
+    "/api/approval/request": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "BR-K15: 이 PC의 승인을 요청한다. 기기 증표와 승인 번호를 돌려준다.",
+        "description": "증표는 관리자가 허락한 뒤에만 쓸 수 있다. 요청이 쏟아지지 않게 기다리는 요청 수를 제한한다.",
+        "operationId": "request_approval",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "기기 증표와 승인 번호를 줌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "기기 이름이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "기다리는 승인 요청이 너무 많음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/approval/status": {
+      "get": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "요청에 실린 기기 증표의 승인 요청 상태.",
+        "description": "# Errors\n\n증표가 없거나 그런 요청이 없으면 [`ApiError::ApprovalRequestNotOpen`].",
+        "operationId": "approval_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalStatusResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "증표가 없거나 그런 요청이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ]
+      }
+    },
+    "/api/device-requests": {
+      "get": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "호스트 화면에 보여 줄 기다리는 승인 요청. 관리자가 호스트 PC에서만 본다.",
+        "operationId": "list_device_requests",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRequestListResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음, 호스트 PC가 아님",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/device-requests/{id}/approve": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "BR-K15: 관리자가 호스트 PC에서 PIN을 넣어 승인 요청을 허락한다. 성공하면 204(본문 없음).",
+        "operationId": "approve_device",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "승인 요청 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveDeviceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "승인함"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "PIN이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음, 호스트 PC가 아님, 잠긴 계정",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "이미 처리한 요청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/device-requests/{id}/reject": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "BR-K15: 관리자가 호스트 PC에서 승인 요청을 거절한다. 성공하면 204(본문 없음).",
+        "operationId": "reject_device",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "승인 요청 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "거절함"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음, 호스트 PC가 아님",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "이미 처리한 요청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/devices": {
+      "get": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "BR-K16: 승인한 기기 목록. 관리자는 어느 PC에서나 본다.",
+        "operationId": "list_devices",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceListResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/devices/{id}": {
+      "delete": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "BR-K16: 기기 승인을 취소한다. 그 기기는 다음 요청부터 막힌다. 성공하면 204(본문 없음).",
+        "operationId": "revoke_device",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "기기 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "승인을 취소함"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "기기가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/access-logs": {
+      "get": {
+        "tags": [
+          "access-logs"
+        ],
+        "summary": "접속 기록을 최근 것부터 한 쪽씩 보여 준다.",
+        "operationId": "list_access_logs",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "1부터. 없으면 1.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "1~100. 없으면 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessLogListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "쪽 번호나 한 쪽 개수가 범위 밖 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AccessEventCode": {
+        "type": "string",
+        "description": "접속 기록에 남은 일. BR-K13",
+        "enum": [
+          "login",
+          "login_failed",
+          "logout",
+          "unlock_failed",
+          "recovery_used",
+          "restore",
+          "device_approved",
+          "device_rejected",
+          "device_revoked",
+          "device_approval_failed",
+          "run_mode_changed",
+          "handover",
+          "handover_canceled",
+          "take_over"
+        ]
+      },
+      "AccessLogListResponse": {
+        "type": "object",
+        "description": "`GET /api/access-logs` 응답. 최근 것부터.",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccessLogResponse"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "전체 줄 수."
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "AccessLogResponse": {
+        "type": "object",
+        "description": "접속 기록 한 줄.",
+        "required": [
+          "id",
+          "occurredAt",
+          "event"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "occurredAt": {
+            "type": "string",
+            "description": "UTC, ISO 8601. 예: `2026-11-15T01:02:03.000Z`"
+          },
+          "staffId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "고른 직원이 없는 실패면 `null`."
+          },
+          "staffName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deviceName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "어느 기기의 일인지. 호스트 PC 자신이면 `null`."
+          },
+          "event": {
+            "$ref": "#/components/schemas/AccessEventCode"
+          }
+        }
+      },
       "AdditionalOutcomeResponse": {
         "oneOf": [
           {
@@ -4311,6 +5721,72 @@
           "no_same_subject",
           "max_applications"
         ]
+      },
+      "ApprovalRequest": {
+        "type": "object",
+        "description": "`POST /api/approval/request` 본문.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "이 PC의 이름. 호스트 화면에 보인다. 1~40자."
+          }
+        }
+      },
+      "ApprovalRequestResponse": {
+        "type": "object",
+        "description": "`POST /api/approval/request` 응답.",
+        "required": [
+          "token",
+          "code"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "기기 증표(16진수 64자). 허락받은 뒤에만 쓸 수 있다. 앱이 보관한다."
+          },
+          "code": {
+            "type": "string",
+            "description": "승인 번호 6자리. 이 PC 화면에 보여 준다."
+          }
+        }
+      },
+      "ApprovalStatusCode": {
+        "type": "string",
+        "description": "승인 요청의 상태.",
+        "enum": [
+          "pending",
+          "approved",
+          "rejected",
+          "expired"
+        ]
+      },
+      "ApprovalStatusResponse": {
+        "type": "object",
+        "description": "`GET /api/approval/status` 응답.",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/ApprovalStatusCode"
+          }
+        }
+      },
+      "ApproveDeviceRequest": {
+        "type": "object",
+        "description": "`POST /api/device-requests/{id}/approve` 본문.",
+        "required": [
+          "pin"
+        ],
+        "properties": {
+          "pin": {
+            "type": "string",
+            "description": "허락하는 관리자의 PIN."
+          }
+        }
       },
       "ClosedCourseListResponse": {
         "type": "object",
@@ -4750,6 +6226,49 @@
           }
         }
       },
+      "CreateStaffRequest": {
+        "type": "object",
+        "description": "`POST /api/staff` 본문. 확인 전이라 글자 그대로다.",
+        "required": [
+          "name",
+          "role",
+          "pin"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleCode"
+          },
+          "validUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "마지막 날. 임시 직원은 필수."
+          },
+          "pin": {
+            "type": "string",
+            "description": "숫자 4~8자리, 관리자는 6자리 이상."
+          }
+        }
+      },
+      "CreateStaffResponse": {
+        "type": "object",
+        "description": "`POST /api/staff` 응답.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "새 직원의 DB id."
+          }
+        }
+      },
       "CreateSubjectResponse": {
         "type": "object",
         "description": "`POST /api/subjects` 응답.",
@@ -4788,6 +6307,89 @@
               "null"
             ],
             "description": "지우는 사유(BR-D3). 선택."
+          }
+        }
+      },
+      "DeviceListResponse": {
+        "type": "object",
+        "description": "`GET /api/devices` 응답. 허락한 순서.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeviceResponse"
+            }
+          }
+        }
+      },
+      "DeviceRequestListResponse": {
+        "type": "object",
+        "description": "`GET /api/device-requests` 응답. 먼저 온 것부터.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeviceRequestResponse"
+            }
+          }
+        }
+      },
+      "DeviceRequestResponse": {
+        "type": "object",
+        "description": "호스트 화면의 기다리는 승인 요청 한 줄.",
+        "required": [
+          "id",
+          "name",
+          "code",
+          "requestedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "type": "string",
+            "description": "UTC, ISO 8601."
+          }
+        }
+      },
+      "DeviceResponse": {
+        "type": "object",
+        "description": "승인한 기기 한 줄.",
+        "required": [
+          "id",
+          "name",
+          "approvedAt",
+          "approvedBy"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "approvedAt": {
+            "type": "string",
+            "description": "UTC, ISO 8601."
+          },
+          "approvedBy": {
+            "type": "string",
+            "description": "허락한 직원의 이름."
           }
         }
       },
@@ -5072,6 +6674,77 @@
           }
         }
       },
+      "LoginRequest": {
+        "type": "object",
+        "description": "`POST /api/login` 본문.",
+        "required": [
+          "staffId",
+          "pin"
+        ],
+        "properties": {
+          "staffId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "고른 직원의 id."
+          },
+          "pin": {
+            "type": "string"
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "description": "`POST /api/login` 응답.",
+        "required": [
+          "token",
+          "staff"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "세션 증표. 메모리에만 두고 요청마다 `Authorization: Bearer <증표>`로 싣는다."
+          },
+          "staff": {
+            "$ref": "#/components/schemas/SignedInStaffResponse"
+          }
+        }
+      },
+      "LoginStaffListResponse": {
+        "type": "object",
+        "description": "`GET /api/login/staff` 응답. 이름 순서.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoginStaffResponse"
+            }
+          }
+        }
+      },
+      "LoginStaffResponse": {
+        "type": "object",
+        "description": "로그인 화면에서 고를 직원 하나. 화면은 역할별로 묶어 보여 준다.",
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleCode"
+          }
+        }
+      },
       "MaskCharCode": {
         "type": "string",
         "description": "가림 글자(BR-P7).",
@@ -5308,6 +6981,55 @@
           }
         }
       },
+      "RecoveryRequest": {
+        "type": "object",
+        "description": "`POST /api/recovery` 본문.",
+        "required": [
+          "staffId",
+          "code",
+          "pin"
+        ],
+        "properties": {
+          "staffId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "PIN을 잊은 관리자의 id. 로그인 화면의 이름 목록에서 고른다."
+          },
+          "code": {
+            "type": "string",
+            "description": "인쇄해 둔 복구 코드. `-`와 공백은 없어도 되고 소문자도 받는다."
+          },
+          "pin": {
+            "type": "string",
+            "description": "새 PIN. 숫자 6~8자리."
+          }
+        }
+      },
+      "RecoveryResponse": {
+        "type": "object",
+        "description": "`POST /api/recovery` 응답. 새 복구 코드는 이때 한 번만 보여 준다 (BR-K12).",
+        "required": [
+          "recoveryCode"
+        ],
+        "properties": {
+          "recoveryCode": {
+            "type": "string",
+            "description": "4자씩 끊은 16자. 예: `K7QF-M2XA-9TRE-HW4C`"
+          }
+        }
+      },
+      "ResetPinRequest": {
+        "type": "object",
+        "description": "`POST /api/staff/{id}/pin` 본문: 새 PIN (BR-K10).",
+        "required": [
+          "pin"
+        ],
+        "properties": {
+          "pin": {
+            "type": "string"
+          }
+        }
+      },
       "ResultMemberResponse": {
         "type": "object",
         "description": "결과 목록의 회원 한 명. 화면은 `이름(회원번호)`로 보여 준다.",
@@ -5328,6 +7050,16 @@
             "type": "string"
           }
         }
+      },
+      "RoleCode": {
+        "type": "string",
+        "description": "역할. BR-K3",
+        "enum": [
+          "admin",
+          "staff",
+          "temp_staff",
+          "read_only"
+        ]
       },
       "RoomListResponse": {
         "type": "object",
@@ -5658,6 +7390,123 @@
           }
         }
       },
+      "SetupRequest": {
+        "type": "object",
+        "description": "`POST /api/setup` 본문: 첫 관리자. 확인 전이라 글자 그대로다.",
+        "required": [
+          "name",
+          "pin"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "pin": {
+            "type": "string",
+            "description": "숫자 6~8자리 (관리자)."
+          }
+        }
+      },
+      "SetupResponse": {
+        "type": "object",
+        "description": "`POST /api/setup` 응답. 복구 코드는 이때 한 번만 보여 준다 (BR-K11).",
+        "required": [
+          "recoveryCode"
+        ],
+        "properties": {
+          "recoveryCode": {
+            "type": "string",
+            "description": "4자씩 끊은 16자. 예: `K7QF-M2XA-9TRE-HW4C`"
+          }
+        }
+      },
+      "SetupStatusResponse": {
+        "type": "object",
+        "description": "`GET /api/setup` 응답.",
+        "required": [
+          "needed"
+        ],
+        "properties": {
+          "needed": {
+            "type": "boolean",
+            "description": "직원이 하나도 없어서 처음 설정을 해야 하면 `true`."
+          }
+        }
+      },
+      "SignedInStaffResponse": {
+        "type": "object",
+        "description": "로그인한 직원.",
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleCode"
+          }
+        }
+      },
+      "StaffListResponse": {
+        "type": "object",
+        "description": "`GET /api/staff` 응답. 직원은 적어서 쪽을 나누지 않는다.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffResponse"
+            }
+          }
+        }
+      },
+      "StaffResponse": {
+        "type": "object",
+        "description": "직원 하나. 목록의 한 줄이자 `GET`·`PATCH /api/staff/{id}` 응답.",
+        "required": [
+          "id",
+          "name",
+          "role",
+          "disabled",
+          "locked"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleCode"
+          },
+          "validUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "없으면 `null`(기한 없음)."
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "locked": {
+            "type": "boolean",
+            "description": "BR-K7: PIN을 여러 번 틀려 지금 잠겨 있는지. PIN을 새로 정해 주면 풀린다."
+          }
+        }
+      },
       "SubjectListResponse": {
         "type": "object",
         "description": "`GET /api/subjects` 응답. 과목은 적어서 쪽을 나누지 않는다.",
@@ -5974,6 +7823,46 @@
           }
         }
       },
+      "UnlockRequest": {
+        "type": "object",
+        "description": "`POST /api/unlock` 본문. 세션 증표는 머리글에 싣는다.",
+        "required": [
+          "pin"
+        ],
+        "properties": {
+          "pin": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdateStaffRequest": {
+        "type": "object",
+        "description": "`PATCH /api/staff/{id}` 본문. 칸을 모두 보낸다. PIN은 따로 바꾼다.",
+        "required": [
+          "name",
+          "role",
+          "disabled"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleCode"
+          },
+          "validUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "disabled": {
+            "type": "boolean",
+            "description": "BR-K6: `true`면 사용 중지."
+          }
+        }
+      },
       "VersionResponse": {
         "type": "object",
         "description": "`/api/version` 응답.",
@@ -6158,6 +8047,26 @@
     {
       "name": "rosters",
       "description": "결과 명단 Excel (BR-P1~P11)"
+    },
+    {
+      "name": "auth",
+      "description": "로그인, 잠금 풀기, 로그아웃, 복구 코드 (BR-K1, BR-K5~K8, BR-K11~K13, ADR 0014)"
+    },
+    {
+      "name": "staff",
+      "description": "직원 (BR-K2~K6, BR-K9, BR-K10)"
+    },
+    {
+      "name": "setup",
+      "description": "처음 설정 (BR-K11)"
+    },
+    {
+      "name": "devices",
+      "description": "기기 승인 (BR-K14~K16, ADR 0003)"
+    },
+    {
+      "name": "access-logs",
+      "description": "접속 기록 보기 (BR-K13)"
     }
   ]
 }

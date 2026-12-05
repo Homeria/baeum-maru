@@ -2,15 +2,17 @@
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+use utoipa::{IntoParams, ToSchema};
 
 use super::repository::AccessLogRecord;
 use crate::infra::access_log::AccessEvent;
 use crate::infra::db::timestamp_text;
 
 /// `GET /api/access-logs`의 `?` 뒤 값.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, IntoParams)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
+#[into_params(parameter_in = Query)]
 pub struct AccessLogParams {
     /// 1부터. 없으면 1.
     pub page: Option<u32>,
@@ -19,7 +21,7 @@ pub struct AccessLogParams {
 }
 
 /// 접속 기록에 남은 일. BR-K13
-#[derive(Debug, Clone, Copy, Serialize, TS)]
+#[derive(Debug, Clone, Copy, Serialize, TS, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum AccessEventCode {
@@ -61,7 +63,7 @@ impl From<AccessEvent> for AccessEventCode {
 }
 
 /// 접속 기록 한 줄.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct AccessLogResponse {
@@ -92,7 +94,7 @@ impl From<AccessLogRecord> for AccessLogResponse {
 }
 
 /// `GET /api/access-logs` 응답. 최근 것부터.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct AccessLogListResponse {

@@ -16,7 +16,7 @@ use super::error::SetupError;
 use super::repository;
 use super::service;
 use crate::features::staff::dto::field_name;
-use crate::http::error::ApiError;
+use crate::http::error::{ApiError, ErrorResponse};
 use crate::infra::secret::AdminSecrets;
 
 use super::dto::{SetupRequest, SetupResponse, SetupStatusResponse};
@@ -31,6 +31,16 @@ where
 }
 
 /// 처음 설정이 필요한지 알려 준다. 화면이 처음 설정과 로그인 중 무엇을 띄울지 정한다.
+#[utoipa::path(
+    get,
+    path = "/api/setup",
+    tag = "setup",
+    security(("device" = [])),
+    responses(
+        (status = 200, body = SetupStatusResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn get_setup_status(
     State(db): State<SqlitePool>,
 ) -> Result<Json<SetupStatusResponse>, ApiError> {
@@ -43,6 +53,20 @@ async fn get_setup_status(
 /// 첫 관리자와 복구 코드를 만든다. 성공하면 201과 복구 코드를 돌려준다.
 ///
 /// 이미 직원이 있으면 409. 복구 코드는 이 응답에서만 보이고 DB에는 해시만 남는다.
+#[utoipa::path(
+    post,
+    path = "/api/setup",
+    tag = "setup",
+    request_body = SetupRequest,
+    security(("device" = [])),
+    responses(
+        (status = 201, description = "첫 관리자와 복구 코드를 만듦", body = SetupResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 409, description = "이미 직원이 있음", body = ErrorResponse),
+        (status = 422, description = "입력 칸이 틀림 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn setup(
     State(db): State<SqlitePool>,
     body: Result<Json<SetupRequest>, JsonRejection>,

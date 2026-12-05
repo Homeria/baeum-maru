@@ -24,7 +24,7 @@ use super::middleware::{CurrentDevice, bearer_token, device_token};
 use super::repository;
 use super::service::{self, check_pin};
 use crate::http::changes::{BACKLOG, ChangeKind, ChangeNotices};
-use crate::http::error::{ApiError, FieldError};
+use crate::http::error::{ApiError, ErrorResponse, FieldError};
 use crate::infra::access_log::{self, AccessEvent};
 use crate::infra::clock::local_today;
 use crate::infra::secret::{self, AdminSecrets, SessionToken};
@@ -70,6 +70,16 @@ impl From<PinRefusal> for ApiError {
 
 /// 로그인 화면에서 고를 직원을 이름 순서로 보여 준다.
 /// 사용 중지했거나 유효기간이 지난 계정은 빠진다.
+#[utoipa::path(
+    get,
+    path = "/api/login/staff",
+    tag = "auth",
+    security(("device" = [])),
+    responses(
+        (status = 200, body = LoginStaffListResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn list_login_staff(
     State(db): State<SqlitePool>,
 ) -> Result<Json<LoginStaffListResponse>, ApiError> {
@@ -85,6 +95,21 @@ async fn list_login_staff(
 /// 고른 직원의 PIN을 확인하고 세션 증표를 준다.
 ///
 /// 실패는 모두 접속 기록에 남긴다 (BR-K13). 잠겼거나 쓸 수 없는 계정은 PIN을 확인하지 않는다.
+#[utoipa::path(
+    post,
+    path = "/api/login",
+    tag = "auth",
+    request_body = LoginRequest,
+    security(("device" = [])),
+    responses(
+        (status = 200, description = "세션 증표를 줌", body = LoginResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 401, description = "PIN이 틀림 (BR-K7)", body = ErrorResponse),
+        (status = 403, description = "잠겼거나 쓸 수 없는 계정", body = ErrorResponse),
+        (status = 404, description = "직원이 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn login(
     State(db): State<SqlitePool>,
     device: CurrentDevice,
@@ -123,6 +148,19 @@ async fn login(
 /// BR-K8: 잠긴 세션을 같은 직원의 PIN으로 연다. 성공하면 204(본문 없음).
 ///
 /// 잠기지 않은 세션에 보내도 PIN이 맞으면 그대로 성공한다. 틀리면 BR-K7의 횟수에 들어간다.
+#[utoipa::path(
+    post,
+    path = "/api/unlock",
+    tag = "auth",
+    request_body = UnlockRequest,
+    responses(
+        (status = 204, description = "세션을 엶"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 401, description = "세션이 없거나 PIN이 틀림", body = ErrorResponse),
+        (status = 403, description = "잠겼거나 쓸 수 없는 계정", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn unlock(
     State(db): State<SqlitePool>,
     device: CurrentDevice,
@@ -157,6 +195,16 @@ async fn unlock(
 /// 요청에 실린 세션을 끝낸다. 늘 204(본문 없음)를 돌려준다.
 ///
 /// 세션이 이미 없어도(지워졌거나 증표가 없어도) 성공으로 본다. 앱은 어차피 증표를 버린다.
+#[utoipa::path(
+    post,
+    path = "/api/logout",
+    tag = "auth",
+    security(("device" = [])),
+    responses(
+        (status = 204, description = "세션을 끝냄 (세션이 없어도)"),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn logout(State(db): State<SqlitePool>, headers: HeaderMap) -> Result<StatusCode, ApiError> {
     if let Some(token) = bearer_token(&headers) {
         let ended = service::end(&db, &token.hash(), OffsetDateTime::now_utc())
@@ -175,6 +223,22 @@ async fn logout(State(db): State<SqlitePool>, headers: HeaderMap) -> Result<Stat
 /// 복구 코드가 맞으면 고른 관리자의 PIN을 새로 정하고 새 복구 코드를 돌려준다.
 ///
 /// 쓴 코드는 버린다. 계정 잠금(BR-K7)도 풀린다. 다른 역할의 직원은 403.
+#[utoipa::path(
+    post,
+    path = "/api/recovery",
+    tag = "auth",
+    request_body = RecoveryRequest,
+    security(("device" = [])),
+    responses(
+        (status = 200, description = "새 PIN을 정하고 새 복구 코드를 줌", body = RecoveryResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 401, description = "복구 코드가 틀림", body = ErrorResponse),
+        (status = 403, description = "관리자가 아니거나 쓸 수 없는 계정", body = ErrorResponse),
+        (status = 404, description = "직원이 없음", body = ErrorResponse),
+        (status = 422, description = "복구 코드 모양이나 새 PIN이 틀림 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn recover(
     State(db): State<SqlitePool>,
     body: Result<Json<RecoveryRequest>, JsonRejection>,
