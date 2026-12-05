@@ -150,12 +150,25 @@ pub async fn update(
 ///
 /// 수준(초급, 중급…)은 글자 순서로 늘어놓으면 어색해서 등록 순서를 따른다.
 pub async fn list(pool: &SqlitePool, term_id: i64) -> Result<Vec<CourseRecord>, sqlx::Error> {
-    read(pool, Filter::Term(term_id)).await
+    let mut conn = pool.acquire().await?;
+    list_in(&mut conn, term_id).await
+}
+
+/// [`list`]를 트랜잭션 안에서 읽는다.
+pub async fn list_in(
+    conn: &mut SqliteConnection,
+    term_id: i64,
+) -> Result<Vec<CourseRecord>, sqlx::Error> {
+    read(conn, Filter::Term(term_id)).await
 }
 
 /// `id`인 강좌를 읽는다. 없으면 `None`.
 pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<CourseRecord>, sqlx::Error> {
-    Ok(read(pool, Filter::Course(id)).await?.into_iter().next())
+    let mut conn = pool.acquire().await?;
+    Ok(read(&mut conn, Filter::Course(id))
+        .await?
+        .into_iter()
+        .next())
 }
 
 /// `id`인 강좌와 그 수업 시간을 지운다. 지웠으면 `true`, 없으면 `false`.
@@ -416,12 +429,18 @@ impl TryFrom<ScheduleRow> for ScheduleRecord {
 }
 
 /// 강좌들을 읽고, 수업 시간을 따로 읽어 강좌마다 붙인다.
-async fn read(pool: &SqlitePool, filter: Filter) -> Result<Vec<CourseRecord>, sqlx::Error> {
+async fn read(
+    conn: &mut SqliteConnection,
+    filter: Filter,
+) -> Result<Vec<CourseRecord>, sqlx::Error> {
     let (courses_sql, schedules_sql, id) = filter.queries();
-    let courses: Vec<CourseRow> = sqlx::query_as(courses_sql).bind(id).fetch_all(pool).await?;
+    let courses: Vec<CourseRow> = sqlx::query_as(courses_sql)
+        .bind(id)
+        .fetch_all(&mut *conn)
+        .await?;
     let schedules: Vec<ScheduleRow> = sqlx::query_as(schedules_sql)
         .bind(id)
-        .fetch_all(pool)
+        .fetch_all(&mut *conn)
         .await?;
 
     let mut by_course: HashMap<i64, Vec<ScheduleRecord>> = HashMap::new();

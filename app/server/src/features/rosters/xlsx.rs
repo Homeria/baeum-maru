@@ -335,6 +335,8 @@ mod tests {
             course_id: 1,
             name: name.to_owned(),
             capacity: Capacity::new(20).unwrap(),
+            instructor_name: None,
+            schedules: Vec::new(),
             entries: Vec::new(),
         };
         let roster = [
