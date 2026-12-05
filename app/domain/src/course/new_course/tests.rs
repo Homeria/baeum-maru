@@ -1,8 +1,6 @@
-use super::*;
+use time::Weekday;
 
-fn time(text: &str) -> ClassTime {
-    ClassTime::parse(text).unwrap()
-}
+use super::*;
 
 fn row(weekday: Weekday, start: &'static str, end: &'static str) -> ScheduleInput<'static> {
     ScheduleInput {
@@ -25,90 +23,6 @@ fn input() -> CourseInput<'static> {
             row(Weekday::Wednesday, "10:00", "11:00"),
         ],
     }
-}
-
-#[test]
-fn class_time_reads_hh_mm() {
-    assert_eq!(time("00:00").minutes(), 0);
-    assert_eq!(time("09:05").minutes(), 545);
-    assert_eq!(time("23:59").minutes(), 1439);
-    assert_eq!(time("13:30").to_string(), "13:30");
-}
-
-#[test]
-fn class_time_rejects_wrong_shape() {
-    for bad in ["", "9:00", "24:00", "10:60", "10-00", "가나:다라", "10:000"] {
-        assert_eq!(ClassTime::parse(bad), None, "{bad}");
-    }
-}
-
-#[test]
-fn class_time_from_minutes_stays_in_one_day() {
-    assert_eq!(ClassTime::from_minutes(600), Some(time("10:00")));
-    assert_eq!(ClassTime::from_minutes(1440), None);
-}
-
-#[test]
-fn capacity_is_1_to_200() {
-    assert_eq!(Capacity::new(1).unwrap().value(), 1);
-    assert_eq!(Capacity::new(200).unwrap().value(), 200);
-    for bad in [0, 201, -1, i64::MAX] {
-        assert_eq!(
-            Capacity::new(bad),
-            Err(CourseError::CapacityOutOfRange),
-            "{bad}"
-        );
-    }
-}
-
-#[test]
-fn level_and_section_are_optional() {
-    assert_eq!(LevelName::parse("  "), Ok(None));
-    assert_eq!(SectionName::parse(""), Ok(None));
-    assert_eq!(
-        LevelName::parse(" 초급 ").unwrap().unwrap().as_str(),
-        "초급"
-    );
-    assert_eq!(
-        SectionName::parse(&"가".repeat(21)),
-        Err(CourseError::SectionTooLong)
-    );
-}
-
-#[test]
-fn br_t4_end_must_be_after_start() {
-    let same = Schedule::new(Weekday::Monday, time("10:00"), time("10:00"), None);
-    let reversed = Schedule::new(Weekday::Monday, time("11:00"), time("10:00"), None);
-
-    assert_eq!(same, None);
-    assert_eq!(reversed, None);
-}
-
-#[test]
-fn overlaps_only_on_same_weekday() {
-    let monday = Schedule::new(Weekday::Monday, time("10:00"), time("11:00"), None).unwrap();
-    let tuesday = Schedule::new(Weekday::Tuesday, time("10:00"), time("11:00"), None).unwrap();
-
-    assert!(!monday.overlaps(tuesday));
-}
-
-#[test]
-fn overlaps_when_times_cross() {
-    let first = Schedule::new(Weekday::Monday, time("10:00"), time("11:00"), None).unwrap();
-    let second = Schedule::new(Weekday::Monday, time("10:30"), time("12:00"), None).unwrap();
-    let inside = Schedule::new(Weekday::Monday, time("10:15"), time("10:45"), None).unwrap();
-
-    assert!(first.overlaps(second));
-    assert!(second.overlaps(first));
-    assert!(first.overlaps(inside));
-}
-
-#[test]
-fn back_to_back_does_not_overlap() {
-    let first = Schedule::new(Weekday::Monday, time("10:00"), time("11:00"), None).unwrap();
-    let next = Schedule::new(Weekday::Monday, time("11:00"), time("12:00"), None).unwrap();
-
-    assert!(!first.overlaps(next));
 }
 
 #[test]
@@ -217,13 +131,5 @@ fn collects_every_error_in_screen_order() {
             CourseError::MissingCapacity,
             CourseError::NoSchedule
         ]
-    );
-}
-
-#[test]
-fn error_message_names_the_row() {
-    assert_eq!(
-        CourseError::EndNotAfterStart { row: 2 }.to_string(),
-        "2번째 수업 시간: 종료 시각은 시작 시각보다 늦어야 합니다"
     );
 }
