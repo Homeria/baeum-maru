@@ -95,6 +95,8 @@ pub enum Action {
     CorrectWithdrawals,
     /// 원본 명단 내보내기(BR-P10). 게시용 명단은 보기와 같다.
     ExportRawRoster,
+    /// 출석부 내보내기(BR-P10). 원본 명단과 역할은 같지만 할 일이 달라 따로 둔다.
+    ExportAttendanceSheet,
     /// 우선 배정 사유 목록 바꾸기(BR-S10).
     ManagePriorityReasons,
     /// 직원 계정 관리.

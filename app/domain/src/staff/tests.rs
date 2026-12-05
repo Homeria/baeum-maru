@@ -31,6 +31,7 @@ fn br_k3_role_table() {
         RecordWithdrawals,
         CorrectWithdrawals,
         ExportRawRoster,
+        ExportAttendanceSheet,
         ManagePriorityReasons,
         ManageStaff,
         ViewAccessLog,
@@ -54,7 +55,8 @@ fn br_k3_role_table() {
             AssignPriority,
             RunLottery,
             RecordWithdrawals,
-            ExportRawRoster
+            ExportRawRoster,
+            ExportAttendanceSheet
         ]
     );
     assert_eq!(

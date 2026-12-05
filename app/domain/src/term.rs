@@ -1,6 +1,8 @@
 //! 학기 항목과 형식 확인.
 
-use time::Date;
+use std::iter;
+
+use time::{Date, Weekday};
 
 /// 학기 항목이 형식에 맞지 않는다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -83,6 +85,17 @@ impl TermPeriod {
     /// 종료일.
     pub fn ends_on(self) -> Date {
         self.ends_on
+    }
+
+    /// 기간 안에서 요일이 `weekdays` 가운데 하나인 날짜를 앞에서부터 모두 돌려준다.
+    ///
+    /// BR-P13: 출석부의 날짜 칸이다. 같은 요일이 `weekdays`에 여러 번 있어도 날짜마다 한 번이다.
+    /// 휴일은 빼지 않는다. `weekdays`가 비었으면 빈 목록이다.
+    pub fn dates_on(self, weekdays: &[Weekday]) -> Vec<Date> {
+        iter::successors(Some(self.starts_on), |day| day.next_day())
+            .take_while(|day| *day <= self.ends_on)
+            .filter(|day| weekdays.contains(&day.weekday()))
+            .collect()
     }
 }
 
