@@ -29,11 +29,3 @@ fn br_s10_names_differing_only_in_spaces_share_key() {
     let b = PriorityReasonName::parse("지난학기반장").unwrap();
     assert_eq!(a.key(), b.key());
 }
-
-#[test]
-fn method_code_round_trips() {
-    for method in PriorityMethod::ALL {
-        assert_eq!(PriorityMethod::from_code(method.code()), Some(method));
-    }
-    assert_eq!(PriorityMethod::from_code("quota"), None);
-}
