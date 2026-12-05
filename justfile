@@ -11,10 +11,10 @@ default:
 setup:
     npm ci --prefix app/ui
 
-# 개발 모드: Vite와 앱 창을 함께 띄운다
+# 개발 모드: Vite와 앱 창을 함께 띄운다. 서버 API 명세는 http://localhost:47800/docs (ADR 0027)
 [working-directory: 'app/launcher']
 dev:
-    ../ui/node_modules/.bin/tauri dev
+    ../ui/node_modules/.bin/tauri dev --features api-docs
 
 # 실제 앱 빌드 (설치 파일 없이)
 [working-directory: 'app/launcher']

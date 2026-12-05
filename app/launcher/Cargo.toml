@@ -12,6 +12,10 @@ publish = false
 [lib]
 name = "baeum_maru_lib"
 
+[features]
+# ADR 0027: just dev가 켠다. 서버의 /docs(Swagger UI)
+api-docs = ["baeum-server/api-docs"]
+
 [dependencies]
 baeum-domain = { version = "0.1.0", path = "../domain" }
 baeum-server = { version = "0.1.0", path = "../server" }

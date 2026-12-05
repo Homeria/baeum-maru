@@ -125,3 +125,24 @@ async fn responses_are_not_cached() {
 
     assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
 }
+
+async fn status_of(uri: &str) -> StatusCode {
+    let request = Request::get(uri).body(Body::empty()).unwrap();
+    send(request).await.status()
+}
+
+/// ADR 0027: 개발 빌드는 /docs에 Swagger UI와 명세를 낸다.
+#[cfg(feature = "api-docs")]
+#[tokio::test]
+async fn dev_build_serves_api_docs() {
+    assert_eq!(status_of("/docs/").await, StatusCode::OK);
+    assert_eq!(status_of("/docs/openapi.json").await, StatusCode::OK);
+}
+
+/// ADR 0027: 배포 빌드에는 /docs가 없다.
+#[cfg(not(feature = "api-docs"))]
+#[tokio::test]
+async fn release_build_has_no_api_docs() {
+    assert_eq!(status_of("/docs/").await, StatusCode::NOT_FOUND);
+    assert_eq!(status_of("/docs/openapi.json").await, StatusCode::NOT_FOUND);
+}

@@ -135,12 +135,28 @@ pub fn router(state: AppState) -> Router {
             version::require_compatible,
         ));
 
-    Router::new()
+    let app = Router::new()
         .route("/api/version", get(version::get_version))
         .merge(checked)
-        .with_state(state)
-        .layer(no_store())
-        .layer(cors())
+        .with_state(state);
+    with_api_docs(app).layer(no_store()).layer(cors())
+}
+
+/// ADR 0027: 개발 빌드(`api-docs` 기능)에서만 `/docs`에 Swagger UI를 붙인다.
+/// 로그인·기기 확인 바깥이라 명세를 누구나 본다. 배포 빌드에는 들어가지 않는다.
+#[cfg(feature = "api-docs")]
+fn with_api_docs(app: Router) -> Router {
+    use utoipa::OpenApi;
+    use utoipa_swagger_ui::SwaggerUi;
+
+    app.merge(
+        SwaggerUi::new("/docs").url("/docs/openapi.json", crate::api_docs::ApiDocs::openapi()),
+    )
+}
+
+#[cfg(not(feature = "api-docs"))]
+fn with_api_docs(app: Router) -> Router {
+    app
 }
 
 /// 응답에 회원 정보가 담기므로 창(WebView)이 디스크에 캐시하지 않게 한다.
