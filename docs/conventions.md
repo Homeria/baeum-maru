@@ -304,13 +304,13 @@ tracing::info!(application_id = %id, "신청 저장");
 
 - `routes()`는 상태 타입을 `S`로 받고 `SqlitePool: FromRef<S>`만 요구한다. 기능 폴더는 `router.rs`의 `AppState`를 모른다. 변경 알림처럼 다른 상태도 꺼내야 하면 그 조건을 더한다. 인증 단계가 다른 주소는 함수를 나눈다(예: `devices::handler::approval_routes()`, `auth::handler::login_routes()`).
 - 요청 처리 함수는 `routes()`만 부르므로 공개하지 않는다. 요청 주소 표의 순서(찾기, 보기, 만들기, 고치기, 지우기)로 둔다.
-- 다른 기능의 SQL을 부를 때는 `use crate::features::terms::repository as terms;`처럼 기능 이름으로 들여온다. 기능끼리 부르는 방향은 ADR 0023의 의존 방향 표에 있는 것만 쓴다.
+- 다른 기능의 SQL을 부를 때는 `use crate::features::terms::repository as terms;`처럼 기능 이름으로 들여온다. 기능끼리 부르는 방향은 ADR 0026의 표에 있는 것만 쓴다. 다른 기능의 `repository`, `service`, `dto`, `error`와 auth의 `middleware`는 부를 수 있고, `handler`는 부르지 않는다. 여러 기능이 쓰는 입력 확인과 칸 이름(`field_name`)은 `dto.rs`에 둔다.
 - 기능은 모두 `features/`에 있다. 옛 자리 `server/`와 `db/`에는 여러 기능이 함께 쓰는 테스트 도우미만 남았다. 어디로 옮길지는 흐름 테스트 PR에서 정한다.
 - service가 있는 기능은 service만 트랜잭션을 연다(`pool.begin_with("BEGIN IMMEDIATE")`). 트랜잭션 안에서 쓰는 repository 함수는 `conn: &mut SqliteConnection`을 받고, 읽기만 하는 함수는 `&SqlitePool`을 받는다. service 함수는 `pool: &SqlitePool`을 받는다.
-- repository의 SQL 도우미는 같은 기능의 service만 쓰도록 `pub(super)`(하위 파일이면 `pub(in crate::features::<기능>)`)로 연다. 다른 기능이 트랜잭션 안에서 부르는 것(진행 중인 추첨 취소, 선발 결과 읽기)만 `pub(crate)`로 둔다. 기능끼리 service를 부르지 않는다.
+- repository의 SQL 도우미는 같은 기능의 service만 쓰도록 `pub(super)`(하위 파일이면 `pub(in crate::features::<기능>)`)로 연다. 다른 기능이 부르는 것(진행 중인 추첨 취소, 선발 결과 읽기, 학기 읽기)만 `pub(crate)`로 둔다.
 - 지금 service가 있는 기능은 신청, 추첨, 선발 결과, auth, 직원, 처음 설정, 백업, 넘기기다. 강좌, 기기 승인, 명단은 단순한 기능이라 repository가 연다(ADR 0023 구현 메모).
 - 백업과 넘기기의 service(`backups/service.rs`·`service/`, `handover/service/`)는 파일과 데이터 폴더를 많이 다뤄 repository로 나누지 않았다. 앱 명령이 화면에 주는 모양도 그 기능의 `dto.rs`에 두고, launcher가 찾는 이름으로 service 모듈에서 다시 내보낸다.
-- auth의 service(PIN 확인 `check_pin`)는 다른 기능(기기 승인, 넘기기)도 부른다. 기능끼리 service를 부르지 않는다는 규칙의 예외다(ADR 0023).
+- 접속 기록 남기기는 기능이 아니라 공통층 `infra/access_log.rs`에 있다. 로그인, 직원, 기기, 백업, 넘기기가 모두 부른다. `features/access_logs/`는 기록 보기 화면만 맡는다(ADR 0026).
 - 앱 명령(Tauri 명령)은 `app/launcher/src/commands/`에 둔다. 창, 대화상자, 다시 켜기, 켤 때 맡긴 상태 꺼내기만 하고 나머지는 server의 본체(`handover`, `take_over`, `broken_db`, `run_mode` 등)를 부른다. 이 이름들은 `features/backups/service/`, `features/handover/service/` 안에 있고 `lib.rs`가 같은 이름으로 내보낸다.
 - server는 `lib.rs`에서 앱이 부르는 것만 공개한다. DB 함수와 HTTP 요청 처리는 공개하지 않는다. 앱이 새로 필요한 것이 생기면 안쪽 모듈을 열지 말고 함수 하나를 `pub use`로 내보낸다.
 
