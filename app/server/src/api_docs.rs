@@ -8,9 +8,10 @@ use utoipa::openapi::security::{ApiKey, ApiKeyValue, HttpAuthScheme, HttpBuilder
 use utoipa::{Modify, OpenApi};
 
 use crate::features::{
-    access_logs, applications, auth, courses, devices, instructors, lotteries, members,
-    priority_reasons, rooms, rosters, selection_results, setup, staff, subjects, terms,
+    access_logs, applications, auth, backups, courses, devices, handover, instructors, lotteries,
+    members, priority_reasons, rooms, rosters, selection_results, setup, staff, subjects, terms,
 };
+use crate::http::changes::ChangeKind;
 use crate::http::error::ErrorResponse;
 use crate::http::version;
 
@@ -102,8 +103,16 @@ use crate::http::version;
         devices::handler::list_devices,
         devices::handler::revoke_device,
         access_logs::handler::list_access_logs,
+        backups::handler::list_backups,
+        backups::handler::create_backup,
+        backups::handler::set_second_location,
+        backups::handler::preview_restore,
+        backups::handler::restore,
+        handover::handler::start_handover,
+        handover::handler::permit,
+        auth::handler::stream_changes,
     ),
-    components(schemas(ErrorResponse)),
+    components(schemas(ErrorResponse, ChangeKind)),
     modifiers(&Security),
     security(("device" = [], "session" = [])),
     tags(
@@ -124,6 +133,9 @@ use crate::http::version;
         (name = "setup", description = "처음 설정 (BR-K11)"),
         (name = "devices", description = "기기 승인 (BR-K14~K16, ADR 0003)"),
         (name = "access-logs", description = "접속 기록 보기 (BR-K13)"),
+        (name = "backups", description = "백업, 두 번째 위치, 복원 (ADR 0011)"),
+        (name = "handover", description = "호스트 넘기기와 실행 모드 허락 (BR-H1~H4, BR-K17, ADR 0002, ADR 0021)"),
+        (name = "changes", description = "변경 알림 (ADR 0008)"),
     )
 )]
 pub(crate) struct ApiDocs;

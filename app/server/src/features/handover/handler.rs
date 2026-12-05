@@ -22,7 +22,7 @@ use crate::features::auth::middleware::{Client, CurrentDevice, CurrentStaff};
 use crate::features::auth::repository as auth;
 use crate::features::auth::service::check_pin;
 use crate::features::backups::service::Backups;
-use crate::http::error::ApiError;
+use crate::http::error::{ApiError, ErrorResponse};
 use crate::infra::access_log::{self, AccessEvent};
 
 /// 넘기기 시작 주소. 로그인한 요청만 받는 묶음에 들어간다.
@@ -48,6 +48,20 @@ where
 /// 관리자 PIN이 맞으면 넘기기를 시작하고 204(본문 없음)를 돌려준다. 호스트 PC에서만.
 ///
 /// 틀린 PIN은 로그인과 같이 BR-K7의 횟수에 들어가고 로그인 실패로 남는다.
+#[utoipa::path(
+    post,
+    path = "/api/handover",
+    tag = "handover",
+    request_body = HandoverRequest,
+    responses(
+        (status = 204, description = "넘기기를 시작함"),
+        (status = 400, description = "본문의 모양이 틀림", body = ErrorResponse),
+        (status = 401, description = "PIN이 틀림 (BR-K7)", body = ErrorResponse),
+        (status = 403, description = "권한 없음, 호스트 PC가 아님, 잠긴 계정", body = ErrorResponse),
+        (status = 404, description = "직원이 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn start_handover(
     State(db): State<SqlitePool>,
     State(backups): State<Backups>,
@@ -79,6 +93,21 @@ async fn start_handover(
 /// 고른 관리자의 PIN이 맞으면 204(본문 없음)를 돌려주고 접속 기록에 남긴다.
 ///
 /// 틀린 PIN은 로그인과 같이 BR-K7의 횟수에 들어가고 로그인 실패로 남는다.
+#[utoipa::path(
+    post,
+    path = "/api/run-mode/permit",
+    tag = "handover",
+    request_body = RunModePermitRequest,
+    security(("device" = [])),
+    responses(
+        (status = 204, description = "PIN이 맞음"),
+        (status = 400, description = "본문의 모양이 틀림", body = ErrorResponse),
+        (status = 401, description = "PIN이 틀림 (BR-K7)", body = ErrorResponse),
+        (status = 403, description = "관리자가 아니거나 잠긴 계정", body = ErrorResponse),
+        (status = 404, description = "직원이 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn permit(
     State(db): State<SqlitePool>,
     device: CurrentDevice,

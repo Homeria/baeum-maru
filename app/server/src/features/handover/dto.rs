@@ -3,9 +3,10 @@
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+use utoipa::ToSchema;
 
 /// `POST /api/handover` 본문. PIN이 들어 있어 `Debug`를 만들지 않는다.
-#[derive(Deserialize, TS)]
+#[derive(Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct HandoverRequest {
@@ -14,7 +15,7 @@ pub struct HandoverRequest {
 }
 
 /// `POST /api/run-mode/permit` 본문. PIN이 들어 있어 `Debug`를 만들지 않는다.
-#[derive(Deserialize, TS)]
+#[derive(Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct RunModePermitRequest {
@@ -25,7 +26,7 @@ pub struct RunModePermitRequest {
 }
 
 /// 넘기기 파일 확인 화면에 보여 줄 것. 회원 이름 같은 개인정보는 담지 않는다.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct HandoverFileResponse {
@@ -37,7 +38,7 @@ pub struct HandoverFileResponse {
 }
 
 /// 넘김 화면의 관리자 목록 한 줄.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct HandedOverAdmin {
@@ -47,7 +48,7 @@ pub struct HandedOverAdmin {
 }
 
 /// 넘겨받기 확인 화면에 보여 줄 것. 관리자 이름 말고는 개인정보를 담지 않는다.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct TakeOverPreviewResponse {
@@ -61,7 +62,7 @@ pub struct TakeOverPreviewResponse {
 }
 
 /// 파일 안의 관리자 한 명.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct TakeOverAdmin {

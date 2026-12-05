@@ -5484,6 +5484,476 @@
           }
         }
       }
+    },
+    "/api/backups": {
+      "get": {
+        "tags": [
+          "backups"
+        ],
+        "summary": "백업 목록, 마지막 자동 백업 실패, 두 번째 위치.",
+        "operationId": "list_backups",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupListResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "backups"
+        ],
+        "summary": "지금 백업. 성공하면 201과 만든 백업.",
+        "operationId": "create_backup",
+        "responses": {
+          "201": {
+            "description": "백업을 만듦",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "백업을 만들지 못함 (BACKUP_FAILED), 서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/second-location": {
+      "put": {
+        "tags": [
+          "backups"
+        ],
+        "summary": "두 번째 위치를 바꾸거나 끈다. 호스트 PC에서만. 바뀐 두 번째 위치를 돌려준다.",
+        "operationId": "set_second_location",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondLocationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondLocationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음, 호스트 PC가 아님",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "쓸 수 없는 폴더 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/restore-preview": {
+      "post": {
+        "tags": [
+          "backups"
+        ],
+        "summary": "복원할 백업을 살펴보고 미리보기를 돌려준다. 호스트 PC에서만.",
+        "operationId": "preview_restore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestorePreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음, 호스트 PC가 아님",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "고른 파일이 없거나 복원할 수 없는 백업 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/restore": {
+      "post": {
+        "tags": [
+          "backups"
+        ],
+        "summary": "복원을 준비한다. 성공하면 204이고, 화면이 앱을 다시 켜면 바뀐다. 호스트 PC에서만.",
+        "operationId": "restore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "복원을 준비함. 앱을 다시 켜면 바뀜"
+          },
+          "400": {
+            "description": "본문의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음, 호스트 PC가 아님",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "고른 파일이 없거나 복원할 수 없는 백업 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "복원 직전 백업을 만들지 못함 (BACKUP_FAILED), 서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/handover": {
+      "post": {
+        "tags": [
+          "handover"
+        ],
+        "summary": "관리자 PIN이 맞으면 넘기기를 시작하고 204(본문 없음)를 돌려준다. 호스트 PC에서만.",
+        "description": "틀린 PIN은 로그인과 같이 BR-K7의 횟수에 들어가고 로그인 실패로 남는다.",
+        "operationId": "start_handover",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoverRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "넘기기를 시작함"
+          },
+          "400": {
+            "description": "본문의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "PIN이 틀림 (BR-K7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음, 호스트 PC가 아님, 잠긴 계정",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "직원이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/run-mode/permit": {
+      "post": {
+        "tags": [
+          "handover"
+        ],
+        "summary": "고른 관리자의 PIN이 맞으면 204(본문 없음)를 돌려주고 접속 기록에 남긴다.",
+        "description": "틀린 PIN은 로그인과 같이 BR-K7의 횟수에 들어가고 로그인 실패로 남는다.",
+        "operationId": "permit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunModePermitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "PIN이 맞음"
+          },
+          "400": {
+            "description": "본문의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "PIN이 틀림 (BR-K7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "관리자가 아니거나 잠긴 계정",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "직원이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ]
+      }
+    },
+    "/api/changes": {
+      "get": {
+        "tags": [
+          "changes"
+        ],
+        "summary": "`GET /api/changes`: 변경 알림을 SSE로 흘려보낸다.",
+        "description": "로그인 확인을 거친 뒤에만 열린다. 열린 뒤에도 세션이 잠기거나 끝났거나, 기기 승인이\n취소되면 끊는다. 이 확인은 세션의 마지막 요청 시각을 새로 적지 않는다(BR-K8).\n\n# Errors\n\n증표가 머리글에 없으면(로그인 확인을 붙이지 않은 경우) [`ApiError::LoginRequired`] 또는\n[`ApiError::DeviceNotApproved`].",
+        "operationId": "stream_changes",
+        "responses": {
+          "200": {
+            "description": "SSE 흐름. 바뀔 때마다 `change` 이벤트의 data에 바뀐 종류를 JSON으로 보낸다",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeKind"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5787,6 +6257,141 @@
             "description": "허락하는 관리자의 PIN."
           }
         }
+      },
+      "BackupFailureResponse": {
+        "type": "object",
+        "description": "마지막으로 실패한 자동 백업.",
+        "required": [
+          "at",
+          "kind"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "호스트 PC의 지역 시각."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BackupKindCode"
+          }
+        }
+      },
+      "BackupKindCode": {
+        "type": "string",
+        "description": "백업을 만든 까닭.",
+        "enum": [
+          "daily",
+          "manual",
+          "exit",
+          "before_lottery",
+          "before_close",
+          "before_migration",
+          "before_restore",
+          "before_handover",
+          "before_take_over"
+        ]
+      },
+      "BackupListResponse": {
+        "type": "object",
+        "description": "`GET /api/backups`의 응답.",
+        "required": [
+          "items",
+          "secondLocation"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupResponse"
+            },
+            "description": "새것부터."
+          },
+          "lastFailure": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BackupFailureResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastRestore": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RestoreOutcomeResponse",
+                "description": "이번에 앱을 켤 때 복원한 결과. 복원하지 않았으면 `null`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "secondLocation": {
+            "$ref": "#/components/schemas/SecondLocationResponse"
+          }
+        }
+      },
+      "BackupResponse": {
+        "type": "object",
+        "description": "백업 하나.",
+        "required": [
+          "fileName",
+          "takenAt",
+          "kind",
+          "size"
+        ],
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "description": "백업 폴더 안의 파일 이름. 목록의 열쇠로 쓴다."
+          },
+          "takenAt": {
+            "type": "string",
+            "description": "호스트 PC의 지역 시각. 예: `2026-11-23T09:00:00`"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BackupKindCode"
+          },
+          "courseId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "추첨·마감 직전 백업의 강좌."
+          },
+          "courseName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "강좌 이름. 예: `요가 초급`. 그 강좌가 없으면 `null`."
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "description": "바이트.",
+            "minimum": 0
+          }
+        }
+      },
+      "ChangeKind": {
+        "type": "string",
+        "description": "바뀐 데이터의 종류. 이름은 용어집의 영어 이름을 소문자와 밑줄로 쓴다(ADR 0008 구현 메모).",
+        "enum": [
+          "member",
+          "room",
+          "priority_reason",
+          "subject",
+          "instructor",
+          "term",
+          "course",
+          "application",
+          "selection",
+          "staff",
+          "device",
+          "backup"
+        ]
       },
       "ClosedCourseListResponse": {
         "type": "object",
@@ -6547,6 +7152,19 @@
           "female"
         ]
       },
+      "HandoverRequest": {
+        "type": "object",
+        "description": "`POST /api/handover` 본문. PIN이 들어 있어 `Debug`를 만들지 않는다.",
+        "required": [
+          "pin"
+        ],
+        "properties": {
+          "pin": {
+            "type": "string",
+            "description": "로그인한 관리자의 PIN. 한 번 더 확인한다."
+          }
+        }
+      },
       "InstructorListResponse": {
         "type": "object",
         "description": "`GET /api/instructors` 응답. 강사는 적어서 쪽을 나누지 않는다.",
@@ -7030,6 +7648,88 @@
           }
         }
       },
+      "RestoreOutcomeResponse": {
+        "type": "object",
+        "description": "앱을 다시 켜며 복원한 결과.",
+        "required": [
+          "at",
+          "restored"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "호스트 PC의 지역 시각."
+          },
+          "restored": {
+            "type": "boolean",
+            "description": "`false`면 바꾸지 못해 그 전 데이터를 그대로 쓰고 있다."
+          }
+        }
+      },
+      "RestorePreviewResponse": {
+        "type": "object",
+        "description": "복원 미리보기. 회원 이름 같은 개인정보는 담지 않는다.",
+        "required": [
+          "termNames",
+          "memberCount",
+          "applicationCount"
+        ],
+        "properties": {
+          "takenAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "파일 이름에서 읽은 백업 시각. 이름을 바꾼 파일이면 `null`."
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BackupKindCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "termNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "시작일 순서."
+          },
+          "memberCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "applicationCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RestoreRequest": {
+        "type": "object",
+        "description": "복원 미리보기와 복원의 본문. 둘 중 하나만 채운다.",
+        "properties": {
+          "fileName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "백업 목록의 파일 이름."
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "다른 곳에서 고른 백업 파일의 경로(호스트 PC의 경로)."
+          }
+        },
+        "additionalProperties": false
+      },
       "ResultMemberResponse": {
         "type": "object",
         "description": "결과 목록의 회원 한 명. 화면은 `이름(회원번호)`로 보여 준다.",
@@ -7217,6 +7917,24 @@
           }
         }
       },
+      "RunModePermitRequest": {
+        "type": "object",
+        "description": "`POST /api/run-mode/permit` 본문. PIN이 들어 있어 `Debug`를 만들지 않는다.",
+        "required": [
+          "staffId",
+          "pin"
+        ],
+        "properties": {
+          "staffId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "로그인 화면의 직원 목록에서 고른 관리자."
+          },
+          "pin": {
+            "type": "string"
+          }
+        }
+      },
       "ScheduleRequest": {
         "type": "object",
         "description": "수업 시간 한 줄.",
@@ -7304,6 +8022,52 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "SecondLocationRequest": {
+        "type": "object",
+        "description": "`PUT /api/backups/second-location`의 본문.",
+        "properties": {
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "고른 폴더. `null`이면 끈다."
+          }
+        },
+        "additionalProperties": false
+      },
+      "SecondLocationResponse": {
+        "type": "object",
+        "description": "두 번째 위치.",
+        "required": [
+          "reachable",
+          "changeable"
+        ],
+        "properties": {
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "고른 폴더. 꺼져 있으면 `null`."
+          },
+          "reachable": {
+            "type": "boolean",
+            "description": "지금 그 폴더가 있는지(외장 디스크가 꽂혀 있는지)."
+          },
+          "lastCopiedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "그 폴더에 있는 가장 최근 하루 백업의 시각(호스트 PC의 지역 시각)."
+          },
+          "changeable": {
+            "type": "boolean",
+            "description": "요청한 PC가 호스트라 바꿀 수 있는지."
           }
         }
       },
@@ -8067,6 +8831,18 @@
     {
       "name": "access-logs",
       "description": "접속 기록 보기 (BR-K13)"
+    },
+    {
+      "name": "backups",
+      "description": "백업, 두 번째 위치, 복원 (ADR 0011)"
+    },
+    {
+      "name": "handover",
+      "description": "호스트 넘기기와 실행 모드 허락 (BR-H1~H4, BR-K17, ADR 0002, ADR 0021)"
+    },
+    {
+      "name": "changes",
+      "description": "변경 알림 (ADR 0008)"
     }
   ]
 }

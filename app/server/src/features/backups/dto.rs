@@ -4,11 +4,12 @@ use serde::{Deserialize, Serialize};
 use time::PrimitiveDateTime;
 use time::macros::format_description;
 use ts_rs::TS;
+use utoipa::ToSchema;
 
 use crate::infra::backup_file::name::BackupKind;
 
 /// 백업을 만든 까닭.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum BackupKindCode {
@@ -43,7 +44,7 @@ impl BackupKindCode {
 }
 
 /// 백업 하나.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct BackupResponse {
@@ -63,7 +64,7 @@ pub struct BackupResponse {
 }
 
 /// 마지막으로 실패한 자동 백업.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct BackupFailureResponse {
@@ -73,7 +74,7 @@ pub struct BackupFailureResponse {
 }
 
 /// 두 번째 위치.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SecondLocationResponse {
@@ -88,7 +89,7 @@ pub struct SecondLocationResponse {
 }
 
 /// `GET /api/backups`의 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct BackupListResponse {
@@ -101,7 +102,7 @@ pub struct BackupListResponse {
 }
 
 /// 앱을 다시 켜며 복원한 결과.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct RestoreOutcomeResponse {
@@ -112,7 +113,7 @@ pub struct RestoreOutcomeResponse {
 }
 
 /// 복원 미리보기와 복원의 본문. 둘 중 하나만 채운다.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct RestoreRequest {
@@ -123,7 +124,7 @@ pub struct RestoreRequest {
 }
 
 /// 복원 미리보기. 회원 이름 같은 개인정보는 담지 않는다.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct RestorePreviewResponse {
@@ -139,7 +140,7 @@ pub struct RestorePreviewResponse {
 }
 
 /// `PUT /api/backups/second-location`의 본문.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct SecondLocationRequest {
@@ -157,7 +158,7 @@ pub fn local_text(at: PrimitiveDateTime) -> String {
 }
 
 /// 켤 때 DB 상태.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum StartupStateCode {
@@ -172,7 +173,7 @@ pub enum StartupStateCode {
 }
 
 /// 복원 화면의 백업 한 줄.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct BrokenDbBackupResponse {
@@ -183,7 +184,7 @@ pub struct BrokenDbBackupResponse {
 }
 
 /// 권하는 백업과 그 미리보기.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct BrokenDbSuggestion {
@@ -192,7 +193,7 @@ pub struct BrokenDbSuggestion {
 }
 
 /// `startup_state` 명령의 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct StartupStateResponse {

@@ -337,6 +337,15 @@ const RECHECK_EVERY: Duration = Duration::from_secs(30);
 ///
 /// 증표가 머리글에 없으면(로그인 확인을 붙이지 않은 경우) [`ApiError::LoginRequired`] 또는
 /// [`ApiError::DeviceNotApproved`].
+#[utoipa::path(
+    get,
+    path = "/api/changes",
+    tag = "changes",
+    responses(
+        (status = 200, description = "SSE 흐름. 바뀔 때마다 `change` 이벤트의 data에 바뀐 종류를 JSON으로 보낸다", content_type = "text/event-stream", body = ChangeKind),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn stream_changes(
     State(notices): State<ChangeNotices>,
     State(db): State<SqlitePool>,
