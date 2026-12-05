@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::repository::SubjectRecord;
+use baeum_domain::SubjectError;
 
 /// `POST /api/subjects`, `PATCH /api/subjects/{id}` 본문. 확인 전이라 글자 그대로다.
 #[derive(Debug, Deserialize, TS)]
@@ -61,4 +62,12 @@ impl From<SubjectRecord> for SubjectResponse {
 #[ts(export)]
 pub struct SubjectListResponse {
     pub items: Vec<SubjectResponse>,
+}
+
+/// 오류가 난 칸의 요청 JSON 이름.
+pub(crate) fn field_name(error: &SubjectError) -> &'static str {
+    match error {
+        SubjectError::EmptyName | SubjectError::NameTooLong => "name",
+        SubjectError::CategoryTooLong => "category",
+    }
 }

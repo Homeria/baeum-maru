@@ -9,6 +9,7 @@ use ts_rs::TS;
 
 use super::repository::MemberRecord;
 use crate::infra::db::timestamp_text;
+use baeum_domain::MemberError;
 
 /// 성별. JSON으로는 `"male"`, `"female"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -173,4 +174,14 @@ pub struct MemberListResponse {
     pub total: i64,
     pub page: u32,
     pub page_size: u32,
+}
+
+/// 오류가 난 칸의 요청 JSON 이름.
+pub(crate) fn field_name(error: &MemberError) -> &'static str {
+    match error {
+        MemberError::InvalidMemberNo => "memberNo",
+        MemberError::EmptyName | MemberError::NameTooLong => "name",
+        MemberError::InvalidPhoneNumber => "phoneNumber",
+        MemberError::BirthDateInFuture => "birthDate",
+    }
 }

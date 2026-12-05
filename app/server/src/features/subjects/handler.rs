@@ -8,10 +8,11 @@ use axum::extract::{Path, State};
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::get;
-use baeum_domain::{Action, NewSubject, SubjectError};
+use baeum_domain::{Action, NewSubject};
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
+use super::dto::field_name;
 use super::dto::{CreateSubjectResponse, SubjectListResponse, SubjectRequest, SubjectResponse};
 use super::error::SaveSubjectError;
 use super::repository;
@@ -125,14 +126,6 @@ async fn delete_subject(
     }
     tracing::info!(staff_id = staff.id, subject_id = id, "과목 지움");
     Ok(StatusCode::NO_CONTENT)
-}
-
-/// 오류가 난 칸의 요청 JSON 이름.
-fn field_name(error: &SubjectError) -> &'static str {
-    match error {
-        SubjectError::EmptyName | SubjectError::NameTooLong => "name",
-        SubjectError::CategoryTooLong => "category",
-    }
 }
 
 impl From<SaveSubjectError> for ApiError {

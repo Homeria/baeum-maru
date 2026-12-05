@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::repository::PriorityReasonRecord;
+use baeum_domain::PriorityError;
 
 /// 배정 방식(BR-S11). 지금은 자리 보장뿐이다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -74,4 +75,11 @@ impl From<PriorityReasonRecord> for PriorityReasonResponse {
 #[ts(export)]
 pub struct PriorityReasonListResponse {
     pub items: Vec<PriorityReasonResponse>,
+}
+
+/// 오류가 난 칸의 요청 JSON 이름.
+pub(crate) fn field_name(error: &PriorityError) -> &'static str {
+    match error {
+        PriorityError::EmptyName | PriorityError::NameTooLong => "name",
+    }
 }

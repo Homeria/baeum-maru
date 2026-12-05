@@ -26,8 +26,8 @@ use super::repository;
 use super::service::priorities as application_priorities;
 use super::service::{self, CoursePriorities, IntakeApplications, NewApplications};
 use crate::features::auth::middleware::CurrentStaff;
-use crate::features::members::handler::field_name as member_field_name;
-use crate::features::terms::handler::require_term;
+use crate::features::members::dto::field_name as member_field_name;
+use crate::features::terms::repository as terms;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::{ApiError, RuleViolationResponse, field_error};
 use crate::infra::clock::local_date;
@@ -78,7 +78,10 @@ async fn list_applications(
 ) -> Result<Json<ApplicationListResponse>, ApiError> {
     let Path(term_id) = term_id?;
     let Query(params) = params?;
-    require_term(&db, term_id).await?;
+    terms::get(&db, term_id)
+        .await
+        .map_err(ApiError::internal)?
+        .ok_or(ApiError::TermNotFound)?;
     let records = repository::list_for_member(&db, term_id, params.member_id)
         .await
         .map_err(ApiError::internal)?;
@@ -93,7 +96,10 @@ async fn list_application_counts(
     term_id: Result<Path<i64>, PathRejection>,
 ) -> Result<Json<ApplicationCountListResponse>, ApiError> {
     let Path(term_id) = term_id?;
-    require_term(&db, term_id).await?;
+    terms::get(&db, term_id)
+        .await
+        .map_err(ApiError::internal)?
+        .ok_or(ApiError::TermNotFound)?;
     let counts = repository::count_by_course(&db, term_id)
         .await
         .map_err(ApiError::internal)?;
@@ -123,7 +129,10 @@ async fn submit_applications(
         request.override_reason.as_deref(),
         &request.priorities,
     )?;
-    require_term(&db, term_id).await?;
+    terms::get(&db, term_id)
+        .await
+        .map_err(ApiError::internal)?
+        .ok_or(ApiError::TermNotFound)?;
     let priorities = course_priorities(&request.priorities);
 
     let new = NewApplications {
@@ -188,7 +197,10 @@ async fn take_intake(
         // 신청 칸의 권한 오류는 회원 칸 입력 오류보다 먼저 알린다
         (_, Err(error)) | (Err(error), Ok(_)) => return Err(error),
     };
-    require_term(&db, term_id).await?;
+    terms::get(&db, term_id)
+        .await
+        .map_err(ApiError::internal)?
+        .ok_or(ApiError::TermNotFound)?;
     let priorities = course_priorities(&request.priorities);
 
     let applications = IntakeApplications {

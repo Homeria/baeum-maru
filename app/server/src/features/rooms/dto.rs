@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::repository::RoomRecord;
+use baeum_domain::RoomError;
 
 /// `POST /api/rooms`, `PATCH /api/rooms/{id}` 본문. 확인 전이라 글자 그대로다.
 #[derive(Debug, Deserialize, TS)]
@@ -65,4 +66,13 @@ impl From<RoomRecord> for RoomResponse {
 #[ts(export)]
 pub struct RoomListResponse {
     pub items: Vec<RoomResponse>,
+}
+
+/// 오류가 난 칸의 요청 JSON 이름.
+pub(crate) fn field_name(error: &RoomError) -> &'static str {
+    match error {
+        RoomError::EmptyName | RoomError::NameTooLong => "name",
+        RoomError::EmptyBuilding | RoomError::BuildingTooLong => "building",
+        RoomError::InvalidFloor => "floor",
+    }
 }

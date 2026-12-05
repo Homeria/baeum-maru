@@ -9,6 +9,7 @@ use ts_rs::TS;
 
 use super::repository::StaffRecord;
 use crate::features::auth::dto::RoleCode;
+use baeum_domain::StaffError;
 
 /// `POST /api/staff` 본문. 확인 전이라 글자 그대로다.
 #[derive(Deserialize, TS)]
@@ -128,4 +129,13 @@ impl StaffResponse {
 #[ts(export)]
 pub struct StaffListResponse {
     pub items: Vec<StaffResponse>,
+}
+
+/// 오류가 난 칸의 요청 JSON 이름. 처음 설정도 함께 쓴다.
+pub(crate) fn field_name(error: &StaffError) -> &'static str {
+    match error {
+        StaffError::EmptyName | StaffError::NameTooLong => "name",
+        StaffError::InvalidPin | StaffError::AdminPinTooShort => "pin",
+        StaffError::MissingValidUntil => "validUntil",
+    }
 }

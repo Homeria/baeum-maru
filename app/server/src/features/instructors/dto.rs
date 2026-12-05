@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::repository::InstructorRecord;
+use baeum_domain::InstructorError;
 
 /// `POST /api/instructors`, `PATCH /api/instructors/{id}` 본문. 확인 전이다.
 #[derive(Debug, Deserialize, TS)]
@@ -67,4 +68,13 @@ impl From<InstructorRecord> for InstructorResponse {
 #[ts(export)]
 pub struct InstructorListResponse {
     pub items: Vec<InstructorResponse>,
+}
+
+/// 오류가 난 칸의 요청 JSON 이름.
+pub(crate) fn field_name(error: &InstructorError) -> &'static str {
+    match error {
+        InstructorError::EmptyName | InstructorError::NameTooLong => "name",
+        InstructorError::InvalidPhoneNumber => "phone",
+        InstructorError::MemoTooLong => "memo",
+    }
 }

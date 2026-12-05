@@ -20,7 +20,7 @@ use super::repository;
 use super::service;
 use crate::features::auth::middleware::{Client, CurrentStaff};
 use crate::features::backups::service::Backups;
-use crate::features::terms::handler::require_term;
+use crate::features::terms::repository as terms;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::ApiError;
 use crate::infra::backup_file::name::BackupKind;
@@ -56,7 +56,10 @@ async fn list_selections(
     term_id: Result<Path<i64>, PathRejection>,
 ) -> Result<Json<SelectionListResponse>, ApiError> {
     let Path(term_id) = term_id?;
-    require_term(&db, term_id).await?;
+    terms::get(&db, term_id)
+        .await
+        .map_err(ApiError::internal)?
+        .ok_or(ApiError::TermNotFound)?;
     let stages = repository::stages_in_term(&db, term_id)
         .await
         .map_err(ApiError::internal)?;

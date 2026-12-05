@@ -10,10 +10,11 @@ use axum::extract::{Path, State};
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{get, patch};
-use baeum_domain::{Action, NewPriorityReason, PriorityError};
+use baeum_domain::{Action, NewPriorityReason};
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
+use super::dto::field_name;
 use super::dto::{
     CreatePriorityReasonResponse, PriorityReasonListResponse, PriorityReasonRequest,
     PriorityReasonResponse,
@@ -122,13 +123,6 @@ async fn delete_priority_reason(
 fn parse(request: &PriorityReasonRequest) -> Result<NewPriorityReason, ApiError> {
     NewPriorityReason::parse(&request.name, request.method.into())
         .map_err(|error| ApiError::invalid_input(vec![error], field_name))
-}
-
-/// 오류가 난 칸의 요청 JSON 이름.
-fn field_name(error: &PriorityError) -> &'static str {
-    match error {
-        PriorityError::EmptyName | PriorityError::NameTooLong => "name",
-    }
 }
 
 impl From<SavePriorityReasonError> for ApiError {

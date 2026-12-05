@@ -8,10 +8,11 @@ use axum::extract::{Path, State};
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::get;
-use baeum_domain::{Action, InstructorError, NewInstructor};
+use baeum_domain::{Action, NewInstructor};
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
+use super::dto::field_name;
 use super::dto::{
     CreateInstructorResponse, InstructorListResponse, InstructorRequest, InstructorResponse,
 };
@@ -138,13 +139,4 @@ async fn delete_instructor(
 fn parse(request: &InstructorRequest) -> Result<NewInstructor, ApiError> {
     NewInstructor::parse(request.as_input())
         .map_err(|errors| ApiError::invalid_input(errors, field_name))
-}
-
-/// 오류가 난 칸의 요청 JSON 이름.
-fn field_name(error: &InstructorError) -> &'static str {
-    match error {
-        InstructorError::EmptyName | InstructorError::NameTooLong => "name",
-        InstructorError::InvalidPhoneNumber => "phone",
-        InstructorError::MemoTooLong => "memo",
-    }
 }

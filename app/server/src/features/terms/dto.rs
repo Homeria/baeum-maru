@@ -1,6 +1,6 @@
 //! `/api/terms`의 요청·응답 JSON 모양과 DB·업무 규칙 타입 사이의 변환.
 
-use baeum_domain::{MaxApplications, TermError, TermInput};
+use baeum_domain::{MaxApplications, NewTerm, TermError, TermInput};
 use serde::{Deserialize, Deserializer, Serialize};
 use time::Date;
 use ts_rs::TS;
@@ -69,6 +69,19 @@ impl TermRequest {
     /// # Errors
     ///
     /// 최대 신청 개수가 1~50 밖이면 [`TermError::MaxApplicationsOutOfRange`].
+    /// 학기 칸과 설정을 함께 확인한다. 틀린 칸은 모두 모아 돌려준다. 새 학기 준비도 쓴다.
+    pub(crate) fn parse(&self) -> Result<(NewTerm, TermSettings), Vec<TermError>> {
+        match (NewTerm::parse(self.as_input()), self.settings()) {
+            (Ok(term), Ok(settings)) => Ok((term, settings)),
+            (term, settings) => Err(term
+                .err()
+                .into_iter()
+                .flatten()
+                .chain(settings.err())
+                .collect()),
+        }
+    }
+
     pub(crate) fn settings(&self) -> Result<TermSettings, TermError> {
         let max_applications = match self.max_applications {
             Patch::Value(value) => Some(Some(MaxApplications::new(value)?)),
@@ -137,4 +150,14 @@ impl From<TermRecord> for TermResponse {
 #[ts(export)]
 pub struct TermListResponse {
     pub items: Vec<TermResponse>,
+}
+
+/// 오류가 난 칸의 요청 JSON 이름.
+pub(crate) fn field_name(error: &TermError) -> &'static str {
+    match error {
+        TermError::EmptyName | TermError::NameTooLong => "name",
+        TermError::MissingStart => "startsOn",
+        TermError::MissingEnd | TermError::EndBeforeStart => "endsOn",
+        TermError::MaxApplicationsOutOfRange => "maxApplications",
+    }
 }
