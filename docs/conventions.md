@@ -277,7 +277,7 @@ tracing::info!(application_id = %id, "신청 저장");
 |---|---|
 | `app/domain` | 업무 규칙과 확인. DB와 HTTP를 모른다 |
 | `app/server` | DB, HTTP 서버, 백업, 실행 모드 파일, 호스트 넘기기. Tauri를 모른다 |
-| `app/launcher` | 창, 대화상자, 다시 켜기, 켤 때 갈라지기, 앱 명령 |
+| `app/launcher` | 창, 대화상자, 다시 켜기, 켤 때 갈라지기(`setup.rs`), 앱 명령(`commands/`), 접속 PC가 기억하는 것(`remote/`). 지도는 `app/launcher/README.md` |
 
 - domain 안은 개념마다 폴더 하나다(ADR 0025). 여러 개념이 쓰는 값은 그 규칙을 정하는 개념에 두고, 어느 개념의 규칙도 아닌 값만 `shared/`에 둔다. 다른 개념의 항목은 `crate::course::Capacity`처럼 개념 경로로 가져오고, 개념 사이 의존은 ADR 0025의 표에 있는 것만 쓴다.
 - server 안은 공통층과 기능 폴더로 나눈다. 부르는 방향은 `router → features → http, infra → domain`이다.
