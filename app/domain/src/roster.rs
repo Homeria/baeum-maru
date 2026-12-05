@@ -1,7 +1,8 @@
-//! 결과 명단(BR-P1~P11): 명단 종류, 넣을 칸, 가림.
+//! 결과 명단(BR-P1~P13): 명단 종류, 넣을 칸, 가림.
 //!
-//! 세 종류 모두 늘 넣는 칸과 넣을지 고르는 칸이 같다. 원본은 연락처와 생년월일도 가릴지
-//! 고르고, 게시용은 넣으면 늘 가린다(BR-P5, BR-P6). 이 규칙은 [`RosterSpec::new`]가 지킨다.
+//! 원본과 게시용 세 종류는 늘 넣는 칸과 넣을지 고르는 칸이 같다. 원본은 연락처와 생년월일도
+//! 가릴지 고르고, 게시용은 넣으면 늘 가린다(BR-P5, BR-P6). 출석부는 이름만 늘 넣고 회원 칸
+//! 넷을 고른다(BR-P12). 이 규칙은 [`RosterSpec::new`]가 지킨다.
 
 use std::fmt;
 
@@ -14,14 +15,17 @@ pub enum RosterKind {
     PostedByCourse,
     /// 게시용 회원별. 회원 한 명이 한 줄.
     PostedByMember,
+    /// 출석부. 강좌마다 시트 하나에 당첨자와 수업 날짜 칸(BR-P12, BR-P13).
+    Attendance,
 }
 
 impl RosterKind {
     /// 모든 종류. 화면 순서.
-    pub const ALL: [RosterKind; 3] = [
+    pub const ALL: [RosterKind; 4] = [
         RosterKind::Raw,
         RosterKind::PostedByCourse,
         RosterKind::PostedByMember,
+        RosterKind::Attendance,
     ];
 
     /// DB에 쓰는 이름. 예: `posted_by_course`
@@ -30,16 +34,18 @@ impl RosterKind {
             RosterKind::Raw => "raw",
             RosterKind::PostedByCourse => "posted_by_course",
             RosterKind::PostedByMember => "posted_by_member",
+            RosterKind::Attendance => "attendance",
         }
     }
 
-    /// 이 종류에 늘 들어가는 칸(BR-P2, BR-P3, BR-P4).
+    /// 이 종류에 늘 들어가는 칸(BR-P2, BR-P3, BR-P4, BR-P12).
     ///
     /// 원본은 강좌 이름과 정원을 시트 이름에, 결과를 당첨자·대기자 묶음으로 보여 준다.
+    /// 출석부는 강좌 이름과 정원을 시트 이름과 제목에 쓰고, 당첨자만 넣어 결과 칸이 없다.
     pub fn fixed_columns(self) -> &'static [RosterColumn] {
         use RosterColumn::*;
-        // 지금은 세 종류가 같다. 종류마다 달라질 수 있어 종류를 받는다
         match self {
+            RosterKind::Attendance => &[CourseName, Capacity, Name],
             RosterKind::Raw | RosterKind::PostedByCourse | RosterKind::PostedByMember => &[
                 CourseName,
                 Capacity,
@@ -52,10 +58,11 @@ impl RosterKind {
         }
     }
 
-    /// 이 종류에서 넣을지 고르는 칸(BR-P2, BR-P5).
+    /// 이 종류에서 넣을지 고르는 칸(BR-P2, BR-P5, BR-P12).
     pub fn optional_columns(self) -> &'static [RosterColumn] {
         use RosterColumn::*;
         match self {
+            RosterKind::Attendance => &[MemberNo, PhoneNumber, BirthDate, Gender],
             RosterKind::Raw | RosterKind::PostedByCourse | RosterKind::PostedByMember => {
                 &[PhoneNumber, BirthDate, Gender]
             }
@@ -66,7 +73,7 @@ impl RosterKind {
     pub fn maskable_columns(self) -> &'static [RosterColumn] {
         use RosterColumn::*;
         match self {
-            RosterKind::Raw => &[Name, MemberNo, PhoneNumber, BirthDate],
+            RosterKind::Raw | RosterKind::Attendance => &[Name, MemberNo, PhoneNumber, BirthDate],
             RosterKind::PostedByCourse | RosterKind::PostedByMember => &[Name, MemberNo],
         }
     }
@@ -75,7 +82,7 @@ impl RosterKind {
     pub fn always_masked_columns(self) -> &'static [RosterColumn] {
         use RosterColumn::*;
         match self {
-            RosterKind::Raw => &[],
+            RosterKind::Raw | RosterKind::Attendance => &[],
             RosterKind::PostedByCourse | RosterKind::PostedByMember => &[PhoneNumber, BirthDate],
         }
     }
@@ -418,6 +425,7 @@ impl fmt::Display for RosterKind {
             RosterKind::Raw => "원본",
             RosterKind::PostedByCourse => "게시용 강좌별",
             RosterKind::PostedByMember => "게시용 회원별",
+            RosterKind::Attendance => "출석부",
         })
     }
 }

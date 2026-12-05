@@ -115,3 +115,61 @@ async fn refuses_columns_the_kind_cannot_choose() {
     assert_eq!(unknown.status(), StatusCode::BAD_REQUEST);
     assert_eq!(export_count(&db).await, 0);
 }
+
+fn attendance(include: &[&str]) -> Value {
+    json!({ "kind": "attendance", "include": include, "mask": [], "maskChar": "circle" })
+}
+
+#[tokio::test]
+async fn br_p12_attendance_lists_selected_and_records_it() {
+    let (_dir, db, router) = app().await;
+    let drawn = insert_drawn_course(&db, 2, 5, true).await;
+
+    let response = export(router, drawn.term_id, attendance(&["member_no"])).await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+    let (sheet, rows) = read_sheet(&bytes(response).await, 0);
+    assert_eq!(sheet, "요가(2)");
+    assert_eq!(rows[0][0], "요가 출석부");
+    // 제목, 강사·수업 시간, 빈 줄, 머리글 + 당첨 2명. 대기 3명은 없다
+    assert_eq!(rows.len(), 6);
+    assert_eq!(rows[3], ["번호", "이름", "회원번호"]);
+    let recorded: (String, String) =
+        sqlx::query_as("SELECT kind, included_columns FROM roster_exports")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(
+        recorded,
+        (
+            "attendance".to_owned(),
+            "course_name,capacity,name,member_no".to_owned()
+        )
+    );
+}
+
+#[tokio::test]
+async fn br_p10_temp_staff_and_read_only_cannot_export_attendance() {
+    for role in ["temp_staff", "read_only"] {
+        let (_dir, db, router) = app_as(role).await;
+        let drawn = insert_drawn_course(&db, 2, 5, true).await;
+
+        let response = export(router, drawn.term_id, attendance(&[])).await;
+
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "{role}");
+        assert_eq!(export_count(&db).await, 0, "{role}");
+    }
+}
+
+#[tokio::test]
+async fn br_p12_attendance_refuses_result_columns() {
+    let (_dir, db, router) = app().await;
+    let drawn = insert_drawn_course(&db, 2, 5, true).await;
+
+    let response = export(router, drawn.term_id, attendance(&["waitlist_number"])).await;
+
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(json_body(response).await["fields"][0]["field"], "include");
+    assert_eq!(export_count(&db).await, 0);
+}

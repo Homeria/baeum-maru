@@ -1,6 +1,6 @@
 //! 결과 명단 내보내기: `POST /api/terms/{termId}/roster-exports`. 응답은 Excel 파일이다.
 //!
-//! 원본 명단은 관리자·직원만, 게시용은 모든 역할이 내보낸다(BR-P10). 내보낼 때마다 기록을
+//! 원본 명단과 출석부는 관리자·직원만, 게시용은 모든 역할이 내보낸다(BR-P10). 내보낼 때마다 기록을
 //! 남긴다(BR-P11). 개인정보가 담긴 파일이라 응답을 캐시하지 않게 한다.
 
 use axum::Json;
@@ -11,7 +11,9 @@ use axum::extract::{Path, State};
 use axum::http::header;
 use axum::response::IntoResponse;
 use axum::routing::post;
-use baeum_domain::{Action, RosterChoice, RosterColumn, RosterError, RosterKind, RosterSpec};
+use baeum_domain::{
+    Action, RosterChoice, RosterColumn, RosterError, RosterKind, RosterSpec, TermPeriod,
+};
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
@@ -48,8 +50,10 @@ async fn export_roster(
     let Path(term_id) = term_id?;
     let Json(request) = body?;
     let kind = RosterKind::from(request.kind);
-    if kind == RosterKind::Raw {
-        staff.require(Action::ExportRawRoster)?;
+    match kind {
+        RosterKind::Raw => staff.require(Action::ExportRawRoster)?,
+        RosterKind::Attendance => staff.require(Action::ExportAttendanceSheet)?,
+        RosterKind::PostedByCourse | RosterKind::PostedByMember => {}
     }
     let include: Vec<RosterColumn> = request.include.into_iter().map(Into::into).collect();
     let mask: Vec<RosterColumn> = request.mask.into_iter().map(Into::into).collect();
@@ -77,7 +81,13 @@ async fn export_roster(
     if roster.is_empty() {
         return Err(ApiError::NoClosedCourses);
     }
-    let file = xlsx::build(&spec, &roster, &term.name).map_err(ApiError::internal)?;
+    let period = TermPeriod::new(term.starts_on, term.ends_on).map_err(ApiError::internal)?;
+    let roster_term = xlsx::RosterTerm {
+        name: &term.name,
+        period,
+        confirmation_required: term.confirmation_required,
+    };
+    let file = xlsx::build(&spec, &roster, &roster_term).map_err(ApiError::internal)?;
     let export_id = repository::record_export(
         &db,
         term_id,

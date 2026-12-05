@@ -1,16 +1,17 @@
-//! 결과 명단(BR-P1~P11)을 Excel 파일로 만든다.
+//! 결과 명단(BR-P1~P13)을 Excel 파일로 만든다.
 //!
 //! 무엇을 넣고 가릴지는 [`RosterSpec`]이 정한다. 여기서는 그대로 칸을 채우고 모양만 정한다.
 //! 회원번호와 연락처는 앞자리 0이 사라지지 않게 늘 글자로 쓴다(실험 02).
 
+mod attendance;
 mod posted_by_course;
 mod posted_by_member;
 mod raw;
 mod side_by_side;
 
 use baeum_domain::{
-    Gender, MaskChar, RosterColumn, RosterKind, RosterSpec, format_phone_number, mask_member_no,
-    mask_name, mask_phone_number, masked_birth_date,
+    Gender, MaskChar, RosterColumn, RosterKind, RosterSpec, TermPeriod, format_phone_number,
+    mask_member_no, mask_name, mask_phone_number, masked_birth_date,
 };
 use rust_xlsxwriter::{Format, FormatAlign, FormatBorder, Worksheet, XlsxError};
 
@@ -19,8 +20,17 @@ use crate::features::rosters::repository::{RosterCourse, RosterEntry, RosterResu
 #[cfg(test)]
 pub mod test_support;
 
+/// 명단에 쓰는 학기 정보.
+pub struct RosterTerm<'a> {
+    /// 회원별 명단의 제목에 쓴다. 예: `2027년 1학기`
+    pub name: &'a str,
+    /// 출석부의 날짜 칸(BR-P13).
+    pub period: TermPeriod,
+    /// 켜면 출석부에 확정한 당첨자만 넣는다(BR-P12).
+    pub confirmation_required: bool,
+}
+
 /// 명단 Excel 파일의 내용을 만든다. 종류는 `spec`을 따른다(BR-P1).
-/// `term_name`은 회원별 명단의 제목에 쓴다. 예: `2027년 1학기`
 ///
 /// # Errors
 ///
@@ -28,12 +38,13 @@ pub mod test_support;
 pub fn build(
     spec: &RosterSpec,
     roster: &[RosterCourse],
-    term_name: &str,
+    term: &RosterTerm<'_>,
 ) -> Result<Vec<u8>, XlsxError> {
     match spec.kind() {
         RosterKind::Raw => raw::raw_roster(spec, roster),
         RosterKind::PostedByCourse => posted_by_course::posted_by_course(spec, roster),
-        RosterKind::PostedByMember => posted_by_member::posted_by_member(spec, roster, term_name),
+        RosterKind::PostedByMember => posted_by_member::posted_by_member(spec, roster, term.name),
+        RosterKind::Attendance => attendance::attendance_sheets(spec, roster, term),
     }
 }
 
@@ -297,6 +308,7 @@ fn print_on_a4(sheet: &mut Worksheet) {
 #[cfg(test)]
 mod tests {
     use baeum_domain::{Capacity, MaskChar, RosterChoice};
+    use time::macros::date;
 
     use super::*;
     use test_support::{read_sheet, sample_roster};
@@ -312,7 +324,12 @@ mod tests {
                 mask_char: MaskChar::Circle,
             })
             .unwrap();
-            read_sheet(&build(&spec, &sample_roster(), "2027년 1학기").unwrap(), 0).1
+            let term = RosterTerm {
+                name: "2027년 1학기",
+                period: TermPeriod::new(date!(2027 - 03 - 02), date!(2027 - 06 - 30)).unwrap(),
+                confirmation_required: false,
+            };
+            read_sheet(&build(&spec, &sample_roster(), &term).unwrap(), 0).1
         };
 
         let raw = first_rows(RosterKind::Raw);
@@ -326,6 +343,11 @@ mod tests {
         assert_eq!(
             first_rows(RosterKind::PostedByMember)[0][0],
             "2027년 1학기 회원별 선발 결과"
+        );
+        let attendance = first_rows(RosterKind::Attendance);
+        assert_eq!(
+            (attendance[0][0].as_str(), attendance[3][0].as_str()),
+            ("요가 초급 출석부", "번호")
         );
     }
 

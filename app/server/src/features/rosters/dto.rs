@@ -12,6 +12,7 @@ pub enum RosterKindCode {
     Raw,
     PostedByCourse,
     PostedByMember,
+    Attendance,
 }
 
 impl From<RosterKindCode> for RosterKind {
@@ -20,11 +21,12 @@ impl From<RosterKindCode> for RosterKind {
             RosterKindCode::Raw => RosterKind::Raw,
             RosterKindCode::PostedByCourse => RosterKind::PostedByCourse,
             RosterKindCode::PostedByMember => RosterKind::PostedByMember,
+            RosterKindCode::Attendance => RosterKind::Attendance,
         }
     }
 }
 
-/// 명단 칸(BR-P2~P5). 우선 배정 사유와 포기 사유는 없다(BR-P8).
+/// 명단 칸(BR-P2~P5, BR-P12). 우선 배정 사유와 포기 사유는 없다(BR-P8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -87,6 +89,7 @@ pub struct RosterExportRequest {
     /// 넣을 칸. 늘 넣는 칸은 적지 않아도 들어간다.
     pub include: Vec<RosterColumnCode>,
     /// 가릴 칸. 넣지 않은 칸은 무시한다. 게시용 연락처·생년월일은 적지 않아도 가린다.
+    /// 출석부는 이름, 회원번호, 연락처, 생년월일을 가릴 수 있다.
     pub mask: Vec<RosterColumnCode>,
     pub mask_char: MaskCharCode,
 }
