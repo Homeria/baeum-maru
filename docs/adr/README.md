@@ -30,8 +30,9 @@
 | [0020](0020-split-ci-jobs.md) | 앱 검사는 작업 셋(화면, 의존성, Rust)으로 나눠 함께 돌리고, 하나가 실패하면 나머지를 멈춘다 (0012의 일부 대체) | 일부 대체됨 (0022, 0024) |
 | [0021](0021-run-mode.md) | 실행 모드(호스트/접속)는 처음 한 번 고르고 기억, 관리자 PIN으로 바꾸고, 남은 DB는 두고, 호스트에 닿지 않아도 대신 호스트가 되지 않는다 | 채택 |
 | [0022](0022-apt-deb-cache.md) | CI의 Tauri 시스템 패키지는 받은 .deb를 공식 캐시에 보관, 키는 받을 파일 이름(판 포함)의 해시, main에서만 저장 (0020의 일부 대체) | 채택 |
-| [0023](0023-code-layout.md) | 코드 나누기: `app/`(launcher·server·domain·ui)와 `site/`, server 안은 기능별 폴더와 handler·service·repository, 의존은 한 방향 (0006의 일부 대체) | 일부 대체됨 (0025, 0026) |
+| [0023](0023-code-layout.md) | 코드 나누기: `app/`(launcher·server·domain·ui)와 `site/`, server 안은 기능별 폴더와 handler·service·repository, 의존은 한 방향 (0006의 일부 대체) | 일부 대체됨 (0025, 0026, 0028) |
 | [0024](0024-ci-changed-paths.md) | 앱 검사는 PR에서 바뀐 영역(화면, Rust)만 돌리고, Rust 의존성 검사는 main에서만, 작업 이름에 검사 대상을 적는다 (0020의 일부 대체) | 채택 |
 | [0025](0025-domain-concept-folders.md) | domain은 개념마다 폴더 하나에 코드와 테스트를 모으고, 폴더 밖 파일은 목차만 둔다 (0023의 일부 대체) | 채택 |
 | [0026](0026-server-feature-dependencies.md) | server 기능끼리 부르는 방향을 한 표로, handler는 부르지 않고 접속 기록 남기기는 공통층에 (0023의 일부 대체) | 채택 |
 | [0027](0027-api-docs.md) | 서버 API 명세는 utoipa로 코드에서 만들고 openapi.json을 커밋, /docs(Swagger UI)는 개발 빌드에서만, ts-rs는 그대로 | 채택 |
+| [0028](0028-ui-feature-boundaries.md) | ui의 층 방향, 기능별 `index.ts` 공개 표면, 기능끼리 부르는 방향 표, 통신·앱 명령 단일 창구를 정하고 ESLint로 막는다 (0023의 일부 대체) | 채택 |

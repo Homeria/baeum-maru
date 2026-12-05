@@ -355,31 +355,31 @@ app/server/src/
 | 폴더 | 소문자 | `components/`, `features/host/` |
 | CSS 클래스 | `camelCase` | `.rowSelected` → `styles.rowSelected` |
 
-- 화면 코드(`app/ui/src/`)의 폴더는 ADR 0023을 따라 이렇게 나눈다.
+- 화면 코드(`app/ui/src/`)의 폴더와 경계는 ADR 0023과 ADR 0028을 따른다. 지도는 `app/ui/README.md`에 둔다.
 
 | 폴더 | 하는 일 |
 |---|---|
-| `app/` | 첫 화면, 화면 흐름, 디자인 토큰과 전체 CSS |
+| `app/` | 첫 화면, 화면 흐름, 앱 전체 변경 알림·호스트 상태, 디자인 토큰과 전체 CSS |
 | `features/gate/` | 로그인 전 관문 기능(실행 모드, 접속, 처음 설정, 깨진 DB, 넘기기·넘겨받기, 로그인·잠금) |
-| `features/workspace/` | 로그인 뒤 업무 화면 기능. 기능 폴더마다 자기 `api.ts`와 부품·계산을 함께 둔다 |
-| `components/` | 여러 기능이 쓰는 공통 화면 부품과 그 CSS |
-| `api/` | 공통 요청 도구(client, session, 앱 명령 부르기)와 `api/generated/`(ts-rs 자동 생성) |
-| `lib/` | 화면도 서버도 모르는 순수 도구(날짜 등). 다른 폴더를 부르지 않는다 |
+| `features/workspace/` | 로그인 뒤 업무 화면 기능. 기능 폴더마다 자기 `api.ts`, `index.ts`(공개 표면)와 부품·훅·계산을 함께 둔다 |
+| `components/` | 업무 개념을 모르는 공통 화면 부품과 그 CSS (`api/`, `features/`, `app/`을 부르지 않는다) |
+| `api/` | 공통 요청 도구(client, session, 앱 명령 부르기, 폼 오류 변환)와 `api/generated/`(ts-rs 자동 생성) |
+| `lib/` | 화면도 서버도 모르는 순수 도구(날짜·시각, 전화번호 등). 다른 폴더를 부르지 않는다 |
 
-- `components/` 아래는 역할에 따라 네 층(`ui`, `surface`, `overlay`, `shell`)과 보조 폴더(`form`, `tabs`)로 나눈다. 네 층은 상위 층만 하위 층을 부른다(`shell` → `overlay`, `surface`, `ui`).
+- `components/` 아래는 역할에 따라 네 층(`ui`, `surface`, `overlay`, `shell`)과 보조 폴더(`tabs`)로 나눈다. 네 층은 상위 층만 하위 층을 부른다(`shell` → `overlay`, `surface`, `ui`).
 
 | 하위 폴더 | 하는 일 | 예 |
 |---|---|---|
 | `ui/` | 가장 작은 기본 부품(상태와 업무를 모른다) | 버튼, 입력 칸, 날짜 칸, 선택 칸, 검색 칸, 체크박스·라디오, 상태 꼬리표 |
 | `surface/` | 정보를 담는 틀과 목록 | 카드, 데이터 표, 빈 상태·오류 배너 |
 | `overlay/` | 화면 위에 뜨는 창과 서랍 | 모달 대화상자, 편집 서랍, 공통 대화상자 훅 |
-| `shell/` | 화면 전체 뼈대 | 앱 껍데기(왼쪽 메뉴·머리띠), 하단 알림 띠, 로그인 좌우 분할 틀 |
-| `form/` | 여러 폼이 함께 쓰는 오류 변환 도우미 | `formErrors.ts` |
-| `tabs/` | 한 화면 안의 하위 탭 전환 부품 | `Tabs.tsx` |
+| `shell/` | 화면 전체 뼈대 | 앱 껍데기(왼쪽 메뉴·머리띠), 하단 알림 띠, 로그인 좌우 분할 틀, 관문 폼 스타일 |
+| `tabs/` | 한 화면 안의 하위 탭 전환 부품과 레이아웃 | `Tabs.tsx` |
 
-- 기능 폴더는 파일이 적으면 평평하게 두고, 커지면 `components/`, `hooks/`, `data/`로 나눈다(ADR 0023).
-- 기능 폴더끼리 import가 돌지 않게 한다. 두 기능이 같은 것을 쓰면 둘 다 이미 부르는 쪽(예: 강좌별 인원·단계는 강좌 기능 폴더)이나 `lib/`, `components/`로 옮긴다.
-- 앱 명령은 `api/appCommands.ts`의 `invokeCommand()`로 부른다. 앱이 보낸 실패 문장을 그대로 `Error`로 던진다.
+- 기능 폴더는 파일이 적으면 평평하게 두고, 커지면 역할별로 파일이나 하위 폴더로 나눈다(보여 주기 부품 / 훅·상태 / 순수 계산·API).
+- 기능 폴더마다 `index.ts`로 밖에 내놓을 것만 공개한다. 다른 기능과 `app/`은 폴더 목차(`../terms` 등)로만 가져오고, 남의 기능 안쪽 파일과 CSS는 직접 가져오지 않는다(ADR 0028).
+- 기능 폴더끼리는 ADR 0028의 표에 있는 방향으로만 부르고 순환을 두지 않는다. 어느 개념의 규칙도 아닌 순수 도구는 `lib/`에, 공통 화면 부품·스타일은 `components/`에 둔다.
+- 호스트 요청(`fetch` 등)은 `api/client.ts` 한 곳에서, 앱 명령(`@tauri-apps/api/core`)은 `api/appCommands.ts` 한 곳에서 부른다. ESLint가 우회를 막는다.
 
 - 이름 붙은 export만 쓴다. `export default`는 쓰지 않는다. ESLint가 막는다.
   - 도구가 default를 요구하는 설정 파일(`vite.config.ts`, `eslint.config.js`)만 예외다.
