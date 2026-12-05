@@ -19,7 +19,7 @@ use super::dto::{
 use super::repository;
 use crate::features::auth::middleware::CurrentStaff;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
-use crate::http::error::ApiError;
+use crate::http::error::{ApiError, ErrorResponse};
 
 /// 강사 요청 주소. 로그인한 요청만 받는 묶음에 들어간다 (ADR 0023).
 pub(crate) fn routes<S>(notices: &ChangeNotices) -> Router<S>
@@ -54,6 +54,15 @@ where
 }
 
 /// 강사를 모두 보여 준다. 이름 순서.
+#[utoipa::path(
+    get,
+    path = "/api/instructors",
+    tag = "instructors",
+    responses(
+        (status = 200, body = InstructorListResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn list_instructors(
     State(db): State<SqlitePool>,
 ) -> Result<Json<InstructorListResponse>, ApiError> {
@@ -64,6 +73,18 @@ async fn list_instructors(
 }
 
 /// `id`인 강사 하나를 보여 준다.
+#[utoipa::path(
+    get,
+    path = "/api/instructors/{id}",
+    tag = "instructors",
+    params(("id" = i64, Path, description = "강사 id")),
+    responses(
+        (status = 200, body = InstructorResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 404, description = "강사이(가) 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn get_instructor(
     State(db): State<SqlitePool>,
     id: Result<Path<i64>, PathRejection>,
@@ -77,6 +98,19 @@ async fn get_instructor(
 }
 
 /// 새 강사를 저장한다. 성공하면 201과 새 id를 돌려준다.
+#[utoipa::path(
+    post,
+    path = "/api/instructors",
+    tag = "instructors",
+    request_body = InstructorRequest,
+    responses(
+        (status = 201, description = "저장함", body = CreateInstructorResponse, headers(("location" = String, description = "새 자원의 주소"))),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 422, description = "입력 칸이 틀림 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn create_instructor(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -99,6 +133,21 @@ async fn create_instructor(
 }
 
 /// `id`인 강사의 칸을 모두 본문 값으로 바꾼다. 확인 규칙은 등록과 같다.
+#[utoipa::path(
+    patch,
+    path = "/api/instructors/{id}",
+    tag = "instructors",
+    params(("id" = i64, Path, description = "강사 id")),
+    request_body = InstructorRequest,
+    responses(
+        (status = 200, body = InstructorResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "강사이(가) 없음", body = ErrorResponse),
+        (status = 422, description = "입력 칸이 틀림 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn update_instructor(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -118,6 +167,20 @@ async fn update_instructor(
 }
 
 /// `id`인 강사를 지운다. 성공하면 204(본문 없음). BR-I2: 강좌가 쓰면 409.
+#[utoipa::path(
+    delete,
+    path = "/api/instructors/{id}",
+    tag = "instructors",
+    params(("id" = i64, Path, description = "강사 id")),
+    responses(
+        (status = 204, description = "지움"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "강사이(가) 없음", body = ErrorResponse),
+        (status = 409, description = "강좌가 쓰는 강사 (BR-I2)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn delete_instructor(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,

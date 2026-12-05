@@ -18,7 +18,7 @@ use super::error::SaveSubjectError;
 use super::repository;
 use crate::features::auth::middleware::CurrentStaff;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
-use crate::http::error::ApiError;
+use crate::http::error::{ApiError, ErrorResponse};
 
 /// 과목 요청 주소. 로그인한 요청만 받는 묶음에 들어간다 (ADR 0023).
 pub(crate) fn routes<S>(notices: &ChangeNotices) -> Router<S>
@@ -48,6 +48,15 @@ where
 }
 
 /// 과목을 모두 보여 준다. 분류, 이름 순서.
+#[utoipa::path(
+    get,
+    path = "/api/subjects",
+    tag = "subjects",
+    responses(
+        (status = 200, body = SubjectListResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn list_subjects(
     State(db): State<SqlitePool>,
 ) -> Result<Json<SubjectListResponse>, ApiError> {
@@ -58,6 +67,18 @@ async fn list_subjects(
 }
 
 /// `id`인 과목 하나를 보여 준다.
+#[utoipa::path(
+    get,
+    path = "/api/subjects/{id}",
+    tag = "subjects",
+    params(("id" = i64, Path, description = "과목 id")),
+    responses(
+        (status = 200, body = SubjectResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 404, description = "과목이(가) 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn get_subject(
     State(db): State<SqlitePool>,
     id: Result<Path<i64>, PathRejection>,
@@ -71,6 +92,20 @@ async fn get_subject(
 }
 
 /// 새 과목을 저장한다. 성공하면 201과 새 id를 돌려준다.
+#[utoipa::path(
+    post,
+    path = "/api/subjects",
+    tag = "subjects",
+    request_body = SubjectRequest,
+    responses(
+        (status = 201, description = "저장함", body = CreateSubjectResponse, headers(("location" = String, description = "새 자원의 주소"))),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 409, description = "같은 이름의 과목이 있음 (BR-J1)", body = ErrorResponse),
+        (status = 422, description = "입력 칸이 틀림 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn create_subject(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -92,6 +127,22 @@ async fn create_subject(
 }
 
 /// `id`인 과목의 칸을 모두 본문 값으로 바꾼다. 확인 규칙은 등록과 같다.
+#[utoipa::path(
+    patch,
+    path = "/api/subjects/{id}",
+    tag = "subjects",
+    params(("id" = i64, Path, description = "과목 id")),
+    request_body = SubjectRequest,
+    responses(
+        (status = 200, body = SubjectResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "과목이(가) 없음", body = ErrorResponse),
+        (status = 409, description = "같은 이름의 과목이 있음 (BR-J1)", body = ErrorResponse),
+        (status = 422, description = "입력 칸이 틀림 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn update_subject(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -111,6 +162,20 @@ async fn update_subject(
 }
 
 /// `id`인 과목을 지운다. 성공하면 204(본문 없음). BR-J2: 강좌가 쓰면 409.
+#[utoipa::path(
+    delete,
+    path = "/api/subjects/{id}",
+    tag = "subjects",
+    params(("id" = i64, Path, description = "과목 id")),
+    responses(
+        (status = 204, description = "지움"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "과목이(가) 없음", body = ErrorResponse),
+        (status = 409, description = "강좌가 쓰는 과목 (BR-J2)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn delete_subject(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,

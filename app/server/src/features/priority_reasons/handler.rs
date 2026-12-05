@@ -23,7 +23,7 @@ use super::error::SavePriorityReasonError;
 use super::repository;
 use crate::features::auth::middleware::CurrentStaff;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
-use crate::http::error::ApiError;
+use crate::http::error::{ApiError, ErrorResponse};
 
 /// 우선 배정 사유 요청 주소. 로그인한 요청만 받는 묶음에 들어간다 (ADR 0023).
 pub(crate) fn routes<S>(notices: &ChangeNotices) -> Router<S>
@@ -51,6 +51,15 @@ where
 }
 
 /// 사유를 모두 보여 준다. 이름 순서.
+#[utoipa::path(
+    get,
+    path = "/api/priority-reasons",
+    tag = "priority-reasons",
+    responses(
+        (status = 200, body = PriorityReasonListResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn list_priority_reasons(
     State(db): State<SqlitePool>,
 ) -> Result<Json<PriorityReasonListResponse>, ApiError> {
@@ -64,6 +73,20 @@ async fn list_priority_reasons(
 }
 
 /// 새 사유를 저장한다. 성공하면 201과 새 id를 돌려준다.
+#[utoipa::path(
+    post,
+    path = "/api/priority-reasons",
+    tag = "priority-reasons",
+    request_body = PriorityReasonRequest,
+    responses(
+        (status = 201, description = "저장함", body = CreatePriorityReasonResponse, headers(("location" = String, description = "새 자원의 주소"))),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 409, description = "같은 이름의 사유가 있음 (BR-S10)", body = ErrorResponse),
+        (status = 422, description = "입력 칸이 틀림 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn create_priority_reason(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -85,6 +108,22 @@ async fn create_priority_reason(
 }
 
 /// `id`인 사유의 이름과 방식을 본문 값으로 바꾼다.
+#[utoipa::path(
+    patch,
+    path = "/api/priority-reasons/{id}",
+    tag = "priority-reasons",
+    params(("id" = i64, Path, description = "우선 배정 사유 id")),
+    request_body = PriorityReasonRequest,
+    responses(
+        (status = 200, body = PriorityReasonResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "우선 배정 사유이(가) 없음", body = ErrorResponse),
+        (status = 409, description = "같은 이름의 사유가 있음 (BR-S10)", body = ErrorResponse),
+        (status = 422, description = "입력 칸이 틀림 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn update_priority_reason(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -103,6 +142,20 @@ async fn update_priority_reason(
 }
 
 /// `id`인 사유를 지운다. 성공하면 204. BR-S10: 신청에 붙었던 사유면 409.
+#[utoipa::path(
+    delete,
+    path = "/api/priority-reasons/{id}",
+    tag = "priority-reasons",
+    params(("id" = i64, Path, description = "우선 배정 사유 id")),
+    responses(
+        (status = 204, description = "지움"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "우선 배정 사유이(가) 없음", body = ErrorResponse),
+        (status = 409, description = "신청에 붙었던 사유 (BR-S10)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn delete_priority_reason(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,

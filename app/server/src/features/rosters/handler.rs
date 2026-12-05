@@ -23,8 +23,8 @@ use super::xlsx;
 use crate::features::auth::middleware::CurrentStaff;
 use crate::features::terms::repository as terms;
 use crate::http::changes::ChangeNotices;
-use crate::http::error::ApiError;
 use crate::http::error::field_error;
+use crate::http::error::{ApiError, ErrorResponse};
 
 /// Excel 파일(.xlsx)의 MIME 형식.
 pub(super) const XLSX: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -41,6 +41,22 @@ where
 /// 학기에서 선발을 마감한 강좌들의 결과 명단을 Excel로 만든다.
 ///
 /// 학기가 없으면 404, 마감한 강좌가 없으면 409, 그 종류에서 고를 수 없는 칸이면 422.
+#[utoipa::path(
+    post,
+    path = "/api/terms/{term_id}/roster-exports",
+    tag = "rosters",
+    params(("term_id" = i64, Path, description = "학기 id")),
+    request_body = RosterExportRequest,
+    responses(
+        (status = 200, description = "Excel 파일 (.xlsx)", content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음 (원본 명단, 출석부)", body = ErrorResponse),
+        (status = 404, description = "학기가 없음", body = ErrorResponse),
+        (status = 409, description = "마감한 강좌가 없음", body = ErrorResponse),
+        (status = 422, description = "그 종류에서 고를 수 없는 칸 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn export_roster(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,

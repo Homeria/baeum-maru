@@ -2,12 +2,13 @@
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+use utoipa::ToSchema;
 
 use super::repository::{DeviceRecord, OpenRequest, RequestStatus};
 use crate::infra::db::timestamp_text;
 
 /// `POST /api/approval/request` 본문.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ApprovalRequest {
@@ -16,7 +17,7 @@ pub struct ApprovalRequest {
 }
 
 /// `POST /api/approval/request` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ApprovalRequestResponse {
@@ -27,7 +28,7 @@ pub struct ApprovalRequestResponse {
 }
 
 /// 승인 요청의 상태.
-#[derive(Debug, Clone, Copy, Serialize, TS)]
+#[derive(Debug, Clone, Copy, Serialize, TS, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum ApprovalStatusCode {
@@ -49,7 +50,7 @@ impl From<RequestStatus> for ApprovalStatusCode {
 }
 
 /// `GET /api/approval/status` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ApprovalStatusResponse {
@@ -57,7 +58,7 @@ pub struct ApprovalStatusResponse {
 }
 
 /// 호스트 화면의 기다리는 승인 요청 한 줄.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct DeviceRequestResponse {
@@ -81,7 +82,7 @@ impl From<OpenRequest> for DeviceRequestResponse {
 }
 
 /// `GET /api/device-requests` 응답. 먼저 온 것부터.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct DeviceRequestListResponse {
@@ -89,7 +90,7 @@ pub struct DeviceRequestListResponse {
 }
 
 /// `POST /api/device-requests/{id}/approve` 본문.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ApproveDeviceRequest {
@@ -98,7 +99,7 @@ pub struct ApproveDeviceRequest {
 }
 
 /// 승인한 기기 한 줄.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct DeviceResponse {
@@ -123,7 +124,7 @@ impl From<DeviceRecord> for DeviceResponse {
 }
 
 /// `GET /api/devices` 응답. 허락한 순서.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct DeviceListResponse {

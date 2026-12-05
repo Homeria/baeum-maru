@@ -13,9 +13,10 @@ use axum::routing::MethodRouter;
 use serde::Serialize;
 use tokio::sync::broadcast;
 use ts_rs::TS;
+use utoipa::ToSchema;
 
 /// 바뀐 데이터의 종류. 이름은 용어집의 영어 이름을 소문자와 밑줄로 쓴다(ADR 0008 구현 메모).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum ChangeKind {

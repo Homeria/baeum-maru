@@ -11,10 +11,10 @@ default:
 setup:
     npm ci --prefix app/ui
 
-# 개발 모드: Vite와 앱 창을 함께 띄운다
+# 개발 모드: Vite와 앱 창을 함께 띄운다. 서버 API 명세는 http://localhost:47800/docs (ADR 0027)
 [working-directory: 'app/launcher']
 dev:
-    ../ui/node_modules/.bin/tauri dev
+    ../ui/node_modules/.bin/tauri dev --features api-docs
 
 # 실제 앱 빌드 (설치 파일 없이)
 [working-directory: 'app/launcher']
@@ -77,7 +77,7 @@ break-db:
     echo "DB를 망가뜨렸습니다. just dev로 켜면 복원 화면이 뜹니다"
 
 # 전부 검사한다. CI는 같은 검사를 작업 셋(화면, 의존성, Rust)으로 나눠 돌린다 (ADR 0020)
-check: check-names check-rust check-bindings check-ui check-deps
+check: check-names check-rust check-bindings check-openapi check-ui check-deps
 
 # Windows는 대소문자를 가리지 않고, import는 확장자 없이 찾는다.
 # MemberForm.tsx와 memberForm.ts가 같은 폴더에 있으면 Windows 빌드만 깨진다.
@@ -104,6 +104,12 @@ check-bindings:
     cd app && cargo test --workspace --quiet export_bindings
     git diff --exit-code -- {{generated}}
     test -z "$(git ls-files --others --exclude-standard -- {{generated}})"
+
+# [ADR 0027]: API 명세 파일이 Rust와 다르면 실패
+check-openapi:
+    cd app && cargo test -p baeum-server --quiet export_openapi
+    git diff --exit-code -- app/server/openapi.json
+    test -z "$(git ls-files --others --exclude-standard -- app/server/openapi.json)"
 
 check-ui:
     npm --prefix app/ui run --silent format:check

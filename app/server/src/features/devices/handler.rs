@@ -24,7 +24,7 @@ use crate::features::auth::middleware::{Client, CurrentDevice, CurrentStaff, dev
 use crate::features::auth::repository as auth;
 use crate::features::auth::service::check_pin;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
-use crate::http::error::{ApiError, FieldError};
+use crate::http::error::{ApiError, ErrorResponse, FieldError};
 use crate::infra::access_log::AccessEvent;
 use crate::infra::secret::{self, DeviceToken};
 
@@ -65,6 +65,20 @@ where
 /// BR-K15: 이 PC의 승인을 요청한다. 기기 증표와 승인 번호를 돌려준다.
 ///
 /// 증표는 관리자가 허락한 뒤에만 쓸 수 있다. 요청이 쏟아지지 않게 기다리는 요청 수를 제한한다.
+#[utoipa::path(
+    post,
+    path = "/api/approval/request",
+    tag = "devices",
+    request_body = ApprovalRequest,
+    security(()),
+    responses(
+        (status = 201, description = "기기 증표와 승인 번호를 줌", body = ApprovalRequestResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 422, description = "기기 이름이 틀림 (fields)", body = ErrorResponse),
+        (status = 429, description = "기다리는 승인 요청이 너무 많음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn request_approval(
     State(db): State<SqlitePool>,
     body: Result<Json<ApprovalRequest>, JsonRejection>,
@@ -100,6 +114,17 @@ async fn request_approval(
 /// # Errors
 ///
 /// 증표가 없거나 그런 요청이 없으면 [`ApiError::ApprovalRequestNotOpen`].
+#[utoipa::path(
+    get,
+    path = "/api/approval/status",
+    tag = "devices",
+    security(("device" = [])),
+    responses(
+        (status = 200, body = ApprovalStatusResponse),
+        (status = 409, description = "증표가 없거나 그런 요청이 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn approval_status(
     State(db): State<SqlitePool>,
     headers: HeaderMap,
@@ -115,6 +140,16 @@ async fn approval_status(
 }
 
 /// 호스트 화면에 보여 줄 기다리는 승인 요청. 관리자가 호스트 PC에서만 본다.
+#[utoipa::path(
+    get,
+    path = "/api/device-requests",
+    tag = "devices",
+    responses(
+        (status = 200, body = DeviceRequestListResponse),
+        (status = 403, description = "권한 없음, 호스트 PC가 아님", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn list_device_requests(
     State(db): State<SqlitePool>,
     current: CurrentStaff,
@@ -134,6 +169,21 @@ async fn list_device_requests(
 }
 
 /// BR-K15: 관리자가 호스트 PC에서 PIN을 넣어 승인 요청을 허락한다. 성공하면 204(본문 없음).
+#[utoipa::path(
+    post,
+    path = "/api/device-requests/{id}/approve",
+    tag = "devices",
+    params(("id" = i64, Path, description = "승인 요청 id")),
+    request_body = ApproveDeviceRequest,
+    responses(
+        (status = 204, description = "승인함"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 401, description = "PIN이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음, 호스트 PC가 아님, 잠긴 계정", body = ErrorResponse),
+        (status = 409, description = "이미 처리한 요청", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn approve_device(
     State(db): State<SqlitePool>,
     current: CurrentStaff,
@@ -170,6 +220,19 @@ async fn approve_device(
 }
 
 /// BR-K15: 관리자가 호스트 PC에서 승인 요청을 거절한다. 성공하면 204(본문 없음).
+#[utoipa::path(
+    post,
+    path = "/api/device-requests/{id}/reject",
+    tag = "devices",
+    params(("id" = i64, Path, description = "승인 요청 id")),
+    responses(
+        (status = 204, description = "거절함"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음, 호스트 PC가 아님", body = ErrorResponse),
+        (status = 409, description = "이미 처리한 요청", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn reject_device(
     State(db): State<SqlitePool>,
     current: CurrentStaff,
@@ -187,6 +250,16 @@ async fn reject_device(
 }
 
 /// BR-K16: 승인한 기기 목록. 관리자는 어느 PC에서나 본다.
+#[utoipa::path(
+    get,
+    path = "/api/devices",
+    tag = "devices",
+    responses(
+        (status = 200, body = DeviceListResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn list_devices(
     State(db): State<SqlitePool>,
     current: CurrentStaff,
@@ -199,6 +272,19 @@ async fn list_devices(
 }
 
 /// BR-K16: 기기 승인을 취소한다. 그 기기는 다음 요청부터 막힌다. 성공하면 204(본문 없음).
+#[utoipa::path(
+    delete,
+    path = "/api/devices/{id}",
+    tag = "devices",
+    params(("id" = i64, Path, description = "기기 id")),
+    responses(
+        (status = 204, description = "승인을 취소함"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "기기가 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn revoke_device(
     State(db): State<SqlitePool>,
     current: CurrentStaff,

@@ -10,6 +10,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 use ts_rs::TS;
+use utoipa::ToSchema;
 
 use crate::infra::db::DeleteError;
 use baeum_domain::{ApplicationRule, PinRefusal, RuleViolation};
@@ -166,7 +167,7 @@ impl ApiError {
 }
 
 /// 오류 종류. 한 번 정하면 바꾸지 않는다.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS, ToSchema)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 #[ts(export)]
 pub enum ErrorCode {
@@ -230,7 +231,7 @@ pub enum ErrorCode {
 }
 
 /// 형식에 맞지 않는 칸 하나.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct FieldError {
     /// 요청 JSON의 칸 이름. 예: `memberNo`
@@ -240,7 +241,7 @@ pub struct FieldError {
 }
 
 /// 오류 응답 본문.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct ErrorResponse {
     pub code: ErrorCode,
@@ -701,7 +702,7 @@ pub fn field_error(field: &str, message: String) -> ApiError {
 }
 
 /// 신청 규칙. DB와 같은 이름.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum ApplicationRuleCode {
@@ -727,7 +728,7 @@ impl From<ApplicationRule> for ApplicationRuleCode {
 }
 
 /// 신청하려는 강좌가 어긴 규칙 하나. 오류 응답의 `violations`에 담긴다.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct RuleViolationResponse {

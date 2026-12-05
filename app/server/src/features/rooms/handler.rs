@@ -18,7 +18,7 @@ use super::error::SaveRoomError;
 use super::repository;
 use crate::features::auth::middleware::CurrentStaff;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
-use crate::http::error::ApiError;
+use crate::http::error::{ApiError, ErrorResponse};
 
 /// 강의실 요청 주소. 로그인한 요청만 받는 묶음에 들어가고, 바꾸면 변경 알림을 보낸다 (ADR 0008).
 ///
@@ -45,6 +45,15 @@ where
 }
 
 /// 강의실을 모두 보여 준다. 건물, 층, 이름 순서.
+#[utoipa::path(
+    get,
+    path = "/api/rooms",
+    tag = "rooms",
+    responses(
+        (status = 200, body = RoomListResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn list_rooms(State(db): State<SqlitePool>) -> Result<Json<RoomListResponse>, ApiError> {
     let records = repository::list(&db).await.map_err(ApiError::internal)?;
     Ok(Json(RoomListResponse {
@@ -53,6 +62,18 @@ async fn list_rooms(State(db): State<SqlitePool>) -> Result<Json<RoomListRespons
 }
 
 /// `id`인 강의실 하나를 보여 준다.
+#[utoipa::path(
+    get,
+    path = "/api/rooms/{id}",
+    tag = "rooms",
+    params(("id" = i64, Path, description = "강의실 id")),
+    responses(
+        (status = 200, body = RoomResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 404, description = "강의실이(가) 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn get_room(
     State(db): State<SqlitePool>,
     id: Result<Path<i64>, PathRejection>,
@@ -66,6 +87,20 @@ async fn get_room(
 }
 
 /// 새 강의실을 저장한다. 성공하면 201과 새 id를 돌려준다.
+#[utoipa::path(
+    post,
+    path = "/api/rooms",
+    tag = "rooms",
+    request_body = RoomRequest,
+    responses(
+        (status = 201, description = "저장함", body = CreateRoomResponse, headers(("location" = String, description = "새 자원의 주소"))),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 409, description = "같은 건물에 같은 이름의 강의실이 있음 (BR-R1)", body = ErrorResponse),
+        (status = 422, description = "입력 칸이 틀림 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn create_room(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -87,6 +122,22 @@ async fn create_room(
 }
 
 /// `id`인 강의실의 칸을 모두 본문 값으로 바꾼다. 확인 규칙은 등록과 같다.
+#[utoipa::path(
+    patch,
+    path = "/api/rooms/{id}",
+    tag = "rooms",
+    params(("id" = i64, Path, description = "강의실 id")),
+    request_body = RoomRequest,
+    responses(
+        (status = 200, body = RoomResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "강의실이(가) 없음", body = ErrorResponse),
+        (status = 409, description = "같은 건물에 같은 이름의 강의실이 있음 (BR-R1)", body = ErrorResponse),
+        (status = 422, description = "입력 칸이 틀림 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn update_room(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -106,6 +157,20 @@ async fn update_room(
 }
 
 /// `id`인 강의실을 지운다. 성공하면 204(본문 없음). BR-R2: 수업 시간이 쓰면 409.
+#[utoipa::path(
+    delete,
+    path = "/api/rooms/{id}",
+    tag = "rooms",
+    params(("id" = i64, Path, description = "강의실 id")),
+    responses(
+        (status = 204, description = "지움"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "강의실이(가) 없음", body = ErrorResponse),
+        (status = 409, description = "수업 시간이 쓰는 강의실 (BR-R2)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn delete_room(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,

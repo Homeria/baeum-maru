@@ -13,7 +13,7 @@ use super::dto::{AccessLogListResponse, AccessLogParams, AccessLogResponse};
 use super::repository;
 use crate::features::auth::middleware::CurrentStaff;
 use crate::http::changes::ChangeNotices;
-use crate::http::error::ApiError;
+use crate::http::error::{ApiError, ErrorResponse};
 use crate::http::paging::Paging;
 
 /// 한 쪽에 보여 주는 기본 줄 수.
@@ -29,6 +29,19 @@ where
 }
 
 /// 접속 기록을 최근 것부터 한 쪽씩 보여 준다.
+#[utoipa::path(
+    get,
+    path = "/api/access-logs",
+    tag = "access-logs",
+    params(AccessLogParams),
+    responses(
+        (status = 200, body = AccessLogListResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 422, description = "쪽 번호나 한 쪽 개수가 범위 밖 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn list_access_logs(
     State(db): State<SqlitePool>,
     current: CurrentStaff,

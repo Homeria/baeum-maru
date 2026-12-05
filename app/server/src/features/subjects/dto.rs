@@ -3,12 +3,13 @@
 use baeum_domain::SubjectInput;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+use utoipa::ToSchema;
 
 use super::repository::SubjectRecord;
 use baeum_domain::SubjectError;
 
 /// `POST /api/subjects`, `PATCH /api/subjects/{id}` 본문. 확인 전이라 글자 그대로다.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SubjectRequest {
@@ -27,7 +28,7 @@ impl SubjectRequest {
 }
 
 /// `POST /api/subjects` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct CreateSubjectResponse {
     /// 새 과목의 DB id.
@@ -36,7 +37,7 @@ pub struct CreateSubjectResponse {
 }
 
 /// 과목 하나. 목록의 한 줄이자 `GET`·`PATCH /api/subjects/{id}` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SubjectResponse {
@@ -58,7 +59,7 @@ impl From<SubjectRecord> for SubjectResponse {
 }
 
 /// `GET /api/subjects` 응답. 과목은 적어서 쪽을 나누지 않는다.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct SubjectListResponse {
     pub items: Vec<SubjectResponse>,

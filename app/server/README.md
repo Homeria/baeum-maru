@@ -8,6 +8,7 @@ Tauri를 모른다. launcher는 `lib.rs`가 다시 내보낸 것(`serve`, `backu
 - 기능끼리 부르는 방향: [ADR 0026](../../docs/adr/0026-server-feature-dependencies.md)
 - 파일 안 모양(handler, repository, service…)과 테스트 자리: [conventions.md](../../docs/conventions.md) "모듈 파일 배치", "테스트"
 - 요청은 HTTP + JSON, 변경 알림은 SSE: [ADR 0008](../../docs/adr/0008-http-json-sse.md)
+- API 명세: [ADR 0027](../../docs/adr/0027-api-docs.md). 아래 "API 명세"
 
 ## 층
 
@@ -28,7 +29,8 @@ flowchart TB
 |---|---|
 | `lib.rs` | launcher가 쓰는 것만 다시 내보낸다 |
 | `serve.rs` | 포트 47800을 열고, 요청 보낸 PC의 주소를 붙여 라우터로 넘긴다 |
-| `router.rs` | 기능마다 `routes()`를 모으고 확인 층을 씌운다. CORS, 캐시 끄기 |
+| `router.rs` | 기능마다 `routes()`를 모으고 확인 층을 씌운다. CORS, 캐시 끄기. 개발 빌드의 `/docs` |
+| `api_docs.rs` | API 명세 묶음. 모든 주소와 공통 오류 응답, 증표 방식(테스트와 `api-docs` 기능일 때만) |
 | `features/` | 기능 하나의 요청 처리, SQL, 요청·응답 모양, 테스트 |
 | `http/` | 오류 응답(`ApiError`, `ErrorCode`), 쪽 나누기, 변경 알림 보내기, 버전 확인 |
 | `infra/` | DB 열기와 마이그레이션, 시계, 비밀·난수, 데이터 묶음, 백업 파일, 켤 때 DB 상태, 버전, 접속 기록 남기기 |
@@ -77,8 +79,8 @@ flowchart LR
 ```text
 features/members.rs        목차
 features/members/
-├── handler.rs             요청 주소(routes())와 요청 처리. 권한을 본다
-├── dto.rs                 요청·응답 JSON 모양(ts-rs로 화면에 내보냄), 칸 이름
+├── handler.rs             요청 주소(routes())와 요청 처리. 권한을 본다. #[utoipa::path]
+├── dto.rs                 요청·응답 JSON 모양(ts-rs로 화면에, utoipa로 명세에), 칸 이름
 ├── repository.rs          SQL
 ├── service.rs             여러 표를 한 트랜잭션으로 다룰 때만
 ├── error.rs               기능 오류 enum
@@ -120,16 +122,23 @@ flowchart LR
 1. 이슈의 서버 스케치(주소, 요청·응답 모양, 오류, 규칙)를 정한다.
 2. 규칙 계산은 `baeum-domain`에 먼저 만든다.
 3. 마이그레이션(`migrations/`)으로 표를 만든다.
-4. `features/<기능>.rs`와 `features/<기능>/`을 만든다. `dto.rs`에 요청·응답 모양을 `#[ts(export)]`로, `repository.rs`에 SQL, `handler.rs`에 `routes()`와 요청 처리를 둔다.
+4. `features/<기능>.rs`와 `features/<기능>/`을 만든다. `dto.rs`에 요청·응답 모양을 `TS`, `ToSchema`와 함께, `repository.rs`에 SQL, `handler.rs`에 `routes()`와 요청 처리를 둔다.
 5. `router.rs`의 맞는 층(로그인 필요, 로그인 없이, 기기 승인 전)에 `routes()`를 `merge`한다.
-6. 새 오류 코드는 `http/error.rs`의 `ApiError`와 `ErrorCode`에 더한다.
-7. 테스트는 `features/<기능>/tests/`(작으면 `tests.rs`)에 둔다.
+6. 요청 처리 함수에 `#[utoipa::path]`를 달고 `api_docs.rs`의 `paths(...)`와 `tags(...)`에 더한다.
+7. 새 오류 코드는 `http/error.rs`의 `ApiError`와 `ErrorCode`에 더한다.
+8. 테스트는 `features/<기능>/tests/`(작으면 `tests.rs`)에 둔다.
+9. `cargo test`가 다시 쓴 `openapi.json`과 `app/ui/src/api/generated/`를 함께 스테이징한다.
+
+## API 명세
+
+요청 처리 함수의 `#[utoipa::path]`와 dto의 `ToSchema`에서 OpenAPI 명세를 만든다(ADR 0027).
+
+- 파일: [`openapi.json`](openapi.json). 앱을 켜지 않고 읽거나 다른 도구에 넣을 때 쓴다. `just check`가 코드와 같은지 본다.
+- 화면: `just dev`로 켜고 호스트를 고른 뒤 `http://localhost:47800/docs`. 배포 빌드에는 없다.
+- 표시 다는 규칙: [conventions.md](../../docs/conventions.md) "모듈 파일 배치"
 
 ## 나중에 붙일 것
 
-지금 구조는 이 둘을 붙이기 쉽게 두었다.
-
-- **API 명세**(Swagger 같은 것): 요청 처리는 모두 `handler.rs`, 요청·응답 모양은 모두 `dto.rs`에 있다. 주소는 `routes()`에 전체 경로로 적혀 있다. 명세 표시는 이 두 파일에만 달면 된다.
 - **TLS(HTTPS)**: 포트를 여는 곳은 `serve.rs` 하나다. TCP 대신 TLS로 받게 바꾸고, 요청 보낸 PC의 주소(호스트 자신인지 확인, BR-L6)는 그대로 붙여 준다(ADR 0003의 7단계).
 
 ## 검사

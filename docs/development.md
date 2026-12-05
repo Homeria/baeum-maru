@@ -27,7 +27,7 @@ sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev
 
 ```sh
 just setup    # 처음 한 번: 화면 패키지 설치
-just dev      # 개발 모드: Vite와 앱 창을 함께 띄움
+just dev      # 개발 모드: Vite와 앱 창을 함께 띄움. 호스트로 켜면 http://localhost:47800/docs 에 API 명세
 just check    # 전부 검사. PR 전에 돌린다
 just build    # 실제 앱 빌드 (설치 파일 없이)
 just seed     # 화면 확인용 더미 데이터 넣기 (아래 참고)
@@ -43,8 +43,9 @@ just reset       # 처음 설치한 상태로: 더미 데이터와 앱 데이터
 1. 파일 이름: 대소문자와 확장자(`.ts`, `.tsx`)만 다른 파일이 같은 폴더에 있으면 실패 (Windows에서 같은 파일로 보임)
 2. Rust: 형식(rustfmt), clippy(경고도 실패), 테스트
 3. ts-rs 생성 파일(`app/ui/src/api/generated/`)을 지우고 다시 만들어 레포에 올린 것과 비교
-4. 화면: 형식(Prettier), ESLint, 타입 검사, 테스트(Vitest)
-5. 의존성: cargo-deny (보안 취약점, 라이선스, 출처)
+4. API 명세 파일(`app/server/openapi.json`)을 다시 만들어 레포에 올린 것과 비교 (ADR 0027)
+5. 화면: 형식(Prettier), ESLint, 타입 검사, 테스트(Vitest)
+6. 의존성: cargo-deny (보안 취약점, 라이선스, 출처)
 
 ## 더미 데이터
 
@@ -74,4 +75,7 @@ just reset       # 처음 설치한 상태로: 더미 데이터와 앱 데이터
 ## 자주 걸리는 것
 
 - **ts-rs 비교 실패**: 응답 구조체를 고치고 생성 파일을 커밋하지 않았다. `just check-bindings`가 다시 만든 파일을 확인하고 함께 스테이징한다.
+- **API 명세 비교 실패**: 요청·응답 구조체나 `#[utoipa::path]`를 고치고 `app/server/openapi.json`을 커밋하지 않았다. `just check-openapi`가 다시 만든 파일을 함께 스테이징한다.
+- **API 명세 주소 비교 실패**(`spec_lists_every_route`): 새 주소에 `#[utoipa::path]`를 달지 않았거나 `api_docs.rs`의 `paths(...)`에 더하지 않았다.
+- **`/docs`가 열리지 않음**: 서버는 호스트로 켰을 때만 뜬다. 처음 실행이면 앱 창에서 호스트를 고르거나 `just seed`로 더미 데이터를 먼저 만든다. `/docs`는 `just dev`에만 있고 `just build`에는 없다.
 - **cargo-deny 라이선스 실패**: 새 의존성의 라이선스가 `deny.toml`의 허용 목록에 없다. 넣어도 되는 라이선스인지 먼저 확인한다.

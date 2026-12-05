@@ -6,13 +6,14 @@ use baeum_domain::{Gender, MemberInput, Personal};
 use serde::{Deserialize, Serialize};
 use time::Date;
 use ts_rs::TS;
+use utoipa::{IntoParams, ToSchema};
 
 use super::repository::MemberRecord;
 use crate::infra::db::timestamp_text;
 use baeum_domain::MemberError;
 
 /// 성별. JSON으로는 `"male"`, `"female"`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename = "Gender")]
 pub enum GenderJson {
@@ -43,7 +44,7 @@ impl From<Gender> for GenderJson {
 /// 고칠 때도 다섯 칸을 모두 보낸다. 비운 선택 칸은 `null`이다.
 ///
 /// 회원 정보가 그대로 들어 있어 `Debug`를 붙이지 않는다 (로그에 찍히지 않게).
-#[derive(Deserialize, TS)]
+#[derive(Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct MemberRequest {
@@ -70,7 +71,7 @@ impl MemberRequest {
 }
 
 /// `POST /api/members` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct CreateMemberResponse {
     /// 새 회원의 DB id.
@@ -82,7 +83,7 @@ pub struct CreateMemberResponse {
 /// 회원 한 명. `GET`·`PATCH /api/members/{id}` 응답.
 ///
 /// 회원 정보가 그대로 들어 있어 `Debug`를 붙이지 않는다.
-#[derive(Serialize, TS)]
+#[derive(Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct MemberResponse {
@@ -119,8 +120,9 @@ impl From<MemberRecord> for MemberResponse {
 }
 
 /// `GET /api/members`의 `?` 뒤 값.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, IntoParams)]
 #[serde(rename_all = "camelCase")]
+#[into_params(parameter_in = Query)]
 pub struct SearchMembersParams {
     /// 이름, 회원번호, 연락처의 일부. 없으면 모두.
     pub query: Option<String>,
@@ -133,7 +135,7 @@ pub struct SearchMembersParams {
 /// 목록의 회원 한 명.
 ///
 /// 회원 정보가 그대로 들어 있어 `Debug`를 붙이지 않는다.
-#[derive(Serialize, TS)]
+#[derive(Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct MemberListItem {
@@ -164,7 +166,7 @@ impl From<MemberRecord> for MemberListItem {
 }
 
 /// `GET /api/members` 응답.
-#[derive(Serialize, TS)]
+#[derive(Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct MemberListResponse {

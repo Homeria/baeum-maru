@@ -3,12 +3,13 @@
 use baeum_domain::PriorityMethod;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+use utoipa::ToSchema;
 
 use super::repository::PriorityReasonRecord;
 use baeum_domain::PriorityError;
 
 /// 배정 방식(BR-S11). 지금은 자리 보장뿐이다.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum PriorityMethodCode {
@@ -32,7 +33,7 @@ impl From<PriorityMethod> for PriorityMethodCode {
 }
 
 /// `POST /api/priority-reasons`, `PATCH /api/priority-reasons/{id}` 본문.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct PriorityReasonRequest {
@@ -41,7 +42,7 @@ pub struct PriorityReasonRequest {
 }
 
 /// `POST /api/priority-reasons` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct CreatePriorityReasonResponse {
     /// 새 사유의 DB id.
@@ -50,7 +51,7 @@ pub struct CreatePriorityReasonResponse {
 }
 
 /// 사유 하나. 목록의 한 줄이자 `PATCH` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct PriorityReasonResponse {
@@ -71,7 +72,7 @@ impl From<PriorityReasonRecord> for PriorityReasonResponse {
 }
 
 /// `GET /api/priority-reasons` 응답. 사유는 적어서 쪽을 나누지 않는다.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct PriorityReasonListResponse {
     pub items: Vec<PriorityReasonResponse>,

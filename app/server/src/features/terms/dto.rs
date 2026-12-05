@@ -4,11 +4,12 @@ use baeum_domain::{MaxApplications, NewTerm, TermError, TermInput};
 use serde::{Deserialize, Deserializer, Serialize};
 use time::Date;
 use ts_rs::TS;
+use utoipa::ToSchema;
 
 use super::repository::{TermRecord, TermSettings};
 
 /// `POST /api/terms`, `PATCH /api/terms/{id}` 본문. 확인 전이다.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct TermRequest {
@@ -31,6 +32,7 @@ pub struct TermRequest {
     /// BR-A3: 최대 신청 개수(1~50). `null`이면 제한 없음. 빼면 만들 때는 제한 없음, 고칠 때는 그대로.
     #[serde(default)]
     #[ts(optional, type = "number | null")]
+    #[schema(value_type = Option<i64>, required = false)]
     pub max_applications: Patch<i64>,
 }
 
@@ -98,7 +100,7 @@ impl TermRequest {
 }
 
 /// `POST /api/terms` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct CreateTermResponse {
     /// 새 학기의 DB id.
@@ -107,7 +109,7 @@ pub struct CreateTermResponse {
 }
 
 /// 학기 하나. 목록의 한 줄이자 `GET`·`PATCH /api/terms/{id}` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct TermResponse {
@@ -146,7 +148,7 @@ impl From<TermRecord> for TermResponse {
 }
 
 /// `GET /api/terms` 응답. 시작일이 늦은 학기부터. 학기는 적어서 쪽을 나누지 않는다.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct TermListResponse {
     pub items: Vec<TermResponse>,

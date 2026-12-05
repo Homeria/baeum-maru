@@ -30,7 +30,7 @@ use crate::features::backups::service::source::RestoreSource;
 use crate::features::backups::service::{Backups, SecondLocationStatus};
 use crate::features::courses::repository as courses;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
-use crate::http::error::{ApiError, FieldError, field_error};
+use crate::http::error::{ApiError, ErrorResponse, FieldError, field_error};
 
 /// 백업 요청 주소. 로그인한 요청만 받는 묶음에 들어간다.
 pub(crate) fn routes<S>(notices: &ChangeNotices) -> Router<S>
@@ -57,6 +57,16 @@ where
 }
 
 /// 백업 목록, 마지막 자동 백업 실패, 두 번째 위치.
+#[utoipa::path(
+    get,
+    path = "/api/backups",
+    tag = "backups",
+    responses(
+        (status = 200, body = BackupListResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn list_backups(
     State(db): State<SqlitePool>,
     State(backups): State<Backups>,
@@ -104,6 +114,16 @@ async fn list_backups(
 }
 
 /// 지금 백업. 성공하면 201과 만든 백업.
+#[utoipa::path(
+    post,
+    path = "/api/backups",
+    tag = "backups",
+    responses(
+        (status = 201, description = "백업을 만듦", body = BackupResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 500, description = "백업을 만들지 못함 (BACKUP_FAILED), 서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn create_backup(
     State(backups): State<Backups>,
     staff: CurrentStaff,
@@ -138,6 +158,19 @@ async fn create_backup(
 }
 
 /// 두 번째 위치를 바꾸거나 끈다. 호스트 PC에서만. 바뀐 두 번째 위치를 돌려준다.
+#[utoipa::path(
+    put,
+    path = "/api/backups/second-location",
+    tag = "backups",
+    request_body = SecondLocationRequest,
+    responses(
+        (status = 200, body = SecondLocationResponse),
+        (status = 400, description = "본문의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음, 호스트 PC가 아님", body = ErrorResponse),
+        (status = 422, description = "쓸 수 없는 폴더 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn set_second_location(
     State(backups): State<Backups>,
     staff: CurrentStaff,
@@ -170,6 +203,19 @@ async fn set_second_location(
 }
 
 /// 복원할 백업을 살펴보고 미리보기를 돌려준다. 호스트 PC에서만.
+#[utoipa::path(
+    post,
+    path = "/api/backups/restore-preview",
+    tag = "backups",
+    request_body = RestoreRequest,
+    responses(
+        (status = 200, body = RestorePreviewResponse),
+        (status = 400, description = "본문의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음, 호스트 PC가 아님", body = ErrorResponse),
+        (status = 422, description = "고른 파일이 없거나 복원할 수 없는 백업 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn preview_restore(
     State(backups): State<Backups>,
     staff: CurrentStaff,
@@ -195,6 +241,19 @@ async fn preview_restore(
 }
 
 /// 복원을 준비한다. 성공하면 204이고, 화면이 앱을 다시 켜면 바뀐다. 호스트 PC에서만.
+#[utoipa::path(
+    post,
+    path = "/api/backups/restore",
+    tag = "backups",
+    request_body = RestoreRequest,
+    responses(
+        (status = 204, description = "복원을 준비함. 앱을 다시 켜면 바뀜"),
+        (status = 400, description = "본문의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음, 호스트 PC가 아님", body = ErrorResponse),
+        (status = 422, description = "고른 파일이 없거나 복원할 수 없는 백업 (fields)", body = ErrorResponse),
+        (status = 500, description = "복원 직전 백업을 만들지 못함 (BACKUP_FAILED), 서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn restore(
     State(backups): State<Backups>,
     staff: CurrentStaff,

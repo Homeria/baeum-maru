@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+use utoipa::{IntoParams, ToSchema};
 
 use super::repository::{ApplicationRecord, CourseCount};
 use super::service::Submitted;
@@ -11,14 +12,16 @@ use crate::http::error::ApplicationRuleCode;
 use crate::infra::db::timestamp_text;
 
 /// `GET /api/terms/{termId}/applications`의 `?` 뒤.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, IntoParams)]
 #[serde(rename_all = "camelCase")]
+#[into_params(parameter_in = Query)]
 pub struct ListApplicationsParams {
+    /// 신청을 볼 회원.
     pub member_id: i64,
 }
 
 /// `POST /api/terms/{termId}/applications` 본문. 확인 전이다.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SubmitApplicationsRequest {
@@ -39,7 +42,7 @@ pub struct SubmitApplicationsRequest {
 /// 같고 한 층에 둔다. 입력 오류의 칸 이름도 두 요청과 같다.
 ///
 /// 회원 정보가 그대로 들어 있어 `Debug`를 붙이지 않는다 (로그에 찍히지 않게).
-#[derive(Deserialize, TS)]
+#[derive(Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct IntakeRequest {
@@ -55,7 +58,7 @@ pub struct IntakeRequest {
 }
 
 /// 고른 강좌 하나에 붙일 우선 배정 사유들.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct CoursePrioritiesRequest {
@@ -66,7 +69,7 @@ pub struct CoursePrioritiesRequest {
 }
 
 /// `PUT /api/applications/{id}/priority-reasons` 본문. 이 목록으로 바꾼다. 빈 목록이면 모두 뗀다.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SetPriorityReasonsRequest {
@@ -75,7 +78,7 @@ pub struct SetPriorityReasonsRequest {
 }
 
 /// `PUT /api/applications/{id}/priority-reasons` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SetPriorityReasonsResponse {
@@ -84,7 +87,7 @@ pub struct SetPriorityReasonsResponse {
 }
 
 /// `DELETE /api/applications/{id}` 본문.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[ts(export)]
 pub struct DeleteApplicationRequest {
     /// 지우는 사유(BR-D3). 선택.
@@ -92,14 +95,14 @@ pub struct DeleteApplicationRequest {
 }
 
 /// `POST /api/terms/{termId}/applications` 응답. 새 신청, 고른 순서.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct SubmitApplicationsResponse {
     pub items: Vec<SubmittedResponse>,
 }
 
 /// `POST /api/terms/{termId}/intakes` 응답. 새 회원 id와 새 신청(고른 순서).
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct IntakeResponse {
@@ -109,7 +112,7 @@ pub struct IntakeResponse {
 }
 
 /// 저장한 신청 하나.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SubmittedResponse {
@@ -132,14 +135,14 @@ impl From<Submitted> for SubmittedResponse {
 }
 
 /// `GET /api/terms/{termId}/applications` 응답. 접수한 순서.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct ApplicationListResponse {
     pub items: Vec<ApplicationResponse>,
 }
 
 /// 회원의 신청 하나.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ApplicationResponse {
@@ -173,14 +176,14 @@ impl From<ApplicationRecord> for ApplicationResponse {
 }
 
 /// `GET /api/terms/{termId}/application-counts` 응답. 신청이 없는 강좌는 빠진다.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct ApplicationCountListResponse {
     pub items: Vec<ApplicationCountResponse>,
 }
 
 /// 강좌 하나의 유효한 신청 인원.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ApplicationCountResponse {

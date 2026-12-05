@@ -3,18 +3,19 @@
 use baeum_domain::{AdditionalOutcome, ContactResult, WithdrawnFrom};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+use utoipa::ToSchema;
 
 use super::repository::{ClosedCourse, ResultMember};
 
 /// `GET /api/terms/{termId}/selection-results` 응답. 선발을 마감한 강좌만, 강좌 id 순.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct ClosedCourseListResponse {
     pub items: Vec<ClosedCourseResponse>,
 }
 
 /// 마감한 강좌 하나의 인원.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ClosedCourseResponse {
@@ -46,7 +47,7 @@ impl From<ClosedCourse> for ClosedCourseResponse {
 }
 
 /// 대기자에게 연락한 결과(BR-W2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum ContactResultCode {
@@ -76,7 +77,7 @@ impl From<ContactResult> for ContactResultCode {
 }
 
 /// 포기하기 전 상태(BR-W8).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum WithdrawnFromCode {
@@ -95,7 +96,7 @@ impl From<WithdrawnFrom> for WithdrawnFromCode {
 
 /// `GET /api/courses/{id}/selection-result` 응답.
 // 회원 정보가 담겨 Debug를 만들지 않는다 (로그에 찍히지 않게)
-#[derive(Serialize, TS)]
+#[derive(Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct CourseResultResponse {
@@ -115,7 +116,7 @@ pub struct CourseResultResponse {
 }
 
 /// 결과 목록의 회원 한 명. 화면은 `이름(회원번호)`로 보여 준다.
-#[derive(Serialize, TS)]
+#[derive(Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ResultMemberResponse {
@@ -136,7 +137,7 @@ impl From<ResultMember> for ResultMemberResponse {
 }
 
 /// 당첨자 한 명.
-#[derive(Serialize, TS)]
+#[derive(Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SelectedResponse {
@@ -151,7 +152,7 @@ pub struct SelectedResponse {
 }
 
 /// 대기자 한 명.
-#[derive(Serialize, TS)]
+#[derive(Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct WaitingResponse {
@@ -167,7 +168,7 @@ pub struct WaitingResponse {
 }
 
 /// 포기한 사람 한 명.
-#[derive(Serialize, TS)]
+#[derive(Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct WithdrawnResponse {
@@ -179,7 +180,7 @@ pub struct WithdrawnResponse {
 }
 
 /// `POST /api/applications/{id}/withdrawal` 본문.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[ts(export)]
 pub struct WithdrawRequest {
     /// 포기 사유(BR-C3). 선택.
@@ -187,14 +188,14 @@ pub struct WithdrawRequest {
 }
 
 /// `POST /api/applications/{id}/contacts` 본문.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[ts(export)]
 pub struct ContactRequest {
     pub result: ContactResultCode,
 }
 
 /// `POST /api/applications/{id}/withdrawal-correction` 본문.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[ts(export)]
 pub struct CorrectWithdrawalRequest {
     /// 바로잡는 사유(BR-W8). 필수.
@@ -202,7 +203,7 @@ pub struct CorrectWithdrawalRequest {
 }
 
 /// `POST /api/applications/{id}/confirmation-correction` 본문.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[ts(export)]
 pub struct CorrectConfirmationRequest {
     /// 바로잡는 사유(BR-C4). 필수.
@@ -210,7 +211,7 @@ pub struct CorrectConfirmationRequest {
 }
 
 /// 추가 신청의 결과(BR-X2). 예: `{ "kind": "waitlisted", "waitlistNumber": 3 }`
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS, ToSchema)]
 #[serde(
     tag = "kind",
     rename_all = "snake_case",

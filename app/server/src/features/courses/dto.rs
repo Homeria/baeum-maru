@@ -3,6 +3,7 @@
 use baeum_domain::{CourseInput, ScheduleInput, weekday_from_number};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+use utoipa::ToSchema;
 
 use super::error::{CourseChoiceError, MissingReference};
 use super::repository::{CourseRecord, ScheduleRecord, ScheduleRoom};
@@ -10,7 +11,7 @@ use crate::features::terms::dto::TermRequest;
 use baeum_domain::CourseError;
 
 /// `POST /api/terms/{termId}/courses`, `PATCH /api/courses/{id}` 본문. 확인 전이다.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct CourseRequest {
@@ -32,7 +33,7 @@ pub struct CourseRequest {
 }
 
 /// 수업 시간 한 줄.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ScheduleRequest {
@@ -74,7 +75,7 @@ impl CourseRequest {
 }
 
 /// `POST /api/terms/{termId}/courses` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct CreateCourseResponse {
     /// 새 강좌의 DB id.
@@ -83,7 +84,7 @@ pub struct CreateCourseResponse {
 }
 
 /// 강좌 하나. 목록의 한 줄이자 `GET`·`PATCH /api/courses/{id}` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct CourseResponse {
@@ -107,7 +108,7 @@ pub struct CourseResponse {
 }
 
 /// 저장된 수업 시간 한 줄.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct ScheduleResponse {
     /// 1=월 … 7=일
@@ -121,7 +122,7 @@ pub struct ScheduleResponse {
 }
 
 /// 수업 시간에 붙은 강의실.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct ScheduleRoomResponse {
     #[ts(type = "number")]
@@ -177,7 +178,7 @@ impl From<ScheduleRoom> for ScheduleRoomResponse {
 }
 
 /// `GET /api/terms/{termId}/courses` 응답. 과목 이름, 등록 순서.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct CourseListResponse {
     pub items: Vec<CourseResponse>,
@@ -185,7 +186,7 @@ pub struct CourseListResponse {
 
 /// `POST /api/term-setups` 본문(새 학기 준비, BR-T7). 학기 칸과 가져올 강좌를 한 층에 두어,
 /// 입력 오류의 칸 이름이 학기 요청과 같다. 확인 전이다.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct TermSetupRequest {
@@ -200,7 +201,7 @@ pub struct TermSetupRequest {
 }
 
 /// `POST /api/term-setups` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct TermSetupResponse {

@@ -297,15 +297,20 @@ tracing::info!(application_id = %id, "신청 저장");
 
 | 파일 | 하는 일 |
 |---|---|
-| `handler.rs` | 요청 처리 함수와 요청 주소(`routes()`). 권한을 보고 service나 repository를 부른다. service가 없는 기능은 여기서 확인 → 저장 순서를 엮는다 |
+| `handler.rs` | 요청 처리 함수와 요청 주소(`routes()`). 권한을 보고 service나 repository를 부른다. service가 없는 기능은 여기서 확인 → 저장 순서를 엮는다. 요청 처리 함수마다 API 명세 표시 `#[utoipa::path]`를 단다 |
 | `repository.rs` | SQL. 한 기능 안의 작은 하위 일(우선 배정 사유 붙이기, 포기·연락 기록)은 `repository/` 아래 파일로 둔다. DB에 적는 상태 글자는 되도록 여기 안에 둔다 |
-| `dto.rs` | 요청·응답 JSON 타입과 변환 |
+| `dto.rs` | 요청·응답 JSON 타입과 변환. 화면 타입(`TS`)과 명세(`ToSchema`, `?` 뒤 값은 `IntoParams`)를 함께 단다 |
 | `error.rs` | 그 기능의 오류 enum과 DB 오류를 기능 오류로 바꾸는 `From<sqlx::Error>`. 같은 기능의 모든 층이 쓴다. 오류 enum이 없는 기능은 두지 않는다 |
 | `service.rs` | 한 요청이 여러 테이블을 한 트랜잭션으로 다룰 때만 둔다. 트랜잭션을 열고 규칙 확인과 repository를 엮는다. 하위 일은 `service/` 아래 파일로 둔다. 단순한 기능은 두지 않는다 |
 | `tests.rs` 또는 `tests/` | 아래 "테스트" 참고 |
 
 - `routes()`는 상태 타입을 `S`로 받고 `SqlitePool: FromRef<S>`만 요구한다. 기능 폴더는 `router.rs`의 `AppState`를 모른다. 변경 알림처럼 다른 상태도 꺼내야 하면 그 조건을 더한다. 인증 단계가 다른 주소는 함수를 나눈다(예: `devices::handler::approval_routes()`, `auth::handler::login_routes()`).
 - 요청 처리 함수는 `routes()`만 부르므로 공개하지 않는다. 요청 주소 표의 순서(찾기, 보기, 만들기, 고치기, 지우기)로 둔다.
+- API 명세(ADR 0027): 새 주소를 만들면 그 함수에 `#[utoipa::path(방식, path, tag, params, request_body, responses)]`를 달고, `api_docs.rs`의 `paths(...)`에 더한다. 빠뜨리면 `api_docs`의 주소 비교 테스트가 실패한다.
+  - `path`는 `routes()`에 적은 주소 그대로 쓰고, `tag`는 기능 이름(낱말 사이는 `-`)이다.
+  - `responses`에는 그 함수가 돌려줄 수 있는 상태를 모두 적는다. 오류는 `body = ErrorResponse`와 짧은 까닭(`description`)을 단다. 모든 주소에 공통인 응답(버전 409, 기기·로그인 401)은 적지 않는다.
+  - 로그인 확인 바깥의 주소는 `security(("device" = []))`, 기기 확인도 바깥이면 `security(())`를 적는다. 적지 않으면 기기와 로그인 증표가 모두 필요하다고 나온다.
+  - 문서 주석(`///`)이 명세의 요약과 설명이 된다. 명세 파일 `app/server/openapi.json`은 `cargo test`가 다시 쓰므로 함께 스테이징한다.
 - 다른 기능의 SQL을 부를 때는 `use crate::features::terms::repository as terms;`처럼 기능 이름으로 들여온다. 기능끼리 부르는 방향은 ADR 0026의 표에 있는 것만 쓴다. 다른 기능의 `repository`, `service`, `dto`, `error`와 auth의 `middleware`는 부를 수 있고, `handler`는 부르지 않는다. 여러 기능이 쓰는 입력 확인과 칸 이름(`field_name`)은 `dto.rs`에 둔다.
 - service가 있는 기능은 service만 트랜잭션을 연다(`pool.begin_with("BEGIN IMMEDIATE")`). 트랜잭션 안에서 쓰는 repository 함수는 `conn: &mut SqliteConnection`을 받고, 읽기만 하는 함수는 `&SqlitePool`을 받는다. service 함수는 `pool: &SqlitePool`을 받는다.
 - repository의 SQL 도우미는 같은 기능의 service만 쓰도록 `pub(super)`(하위 파일이면 `pub(in crate::features::<기능>)`)로 연다. 다른 기능이 부르는 것(진행 중인 추첨 취소, 선발 결과 읽기, 학기 읽기)만 `pub(crate)`로 둔다.

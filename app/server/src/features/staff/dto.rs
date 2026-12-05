@@ -6,13 +6,14 @@ use baeum_domain::{StaffInput, is_account_locked};
 use serde::{Deserialize, Serialize};
 use time::{Date, OffsetDateTime};
 use ts_rs::TS;
+use utoipa::ToSchema;
 
 use super::repository::StaffRecord;
 use crate::features::auth::dto::RoleCode;
 use baeum_domain::StaffError;
 
 /// `POST /api/staff` 본문. 확인 전이라 글자 그대로다.
-#[derive(Deserialize, TS)]
+#[derive(Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct CreateStaffRequest {
@@ -47,7 +48,7 @@ impl std::fmt::Debug for CreateStaffRequest {
 }
 
 /// `PATCH /api/staff/{id}` 본문. 칸을 모두 보낸다. PIN은 따로 바꾼다.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct UpdateStaffRequest {
@@ -70,7 +71,7 @@ impl UpdateStaffRequest {
 }
 
 /// `POST /api/staff/{id}/pin` 본문: 새 PIN (BR-K10).
-#[derive(Deserialize, TS)]
+#[derive(Deserialize, TS, ToSchema)]
 #[ts(export)]
 pub struct ResetPinRequest {
     pub pin: String,
@@ -85,7 +86,7 @@ impl std::fmt::Debug for ResetPinRequest {
 }
 
 /// `POST /api/staff` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct CreateStaffResponse {
     /// 새 직원의 DB id.
@@ -94,7 +95,7 @@ pub struct CreateStaffResponse {
 }
 
 /// 직원 하나. 목록의 한 줄이자 `GET`·`PATCH /api/staff/{id}` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct StaffResponse {
@@ -125,7 +126,7 @@ impl StaffResponse {
 }
 
 /// `GET /api/staff` 응답. 직원은 적어서 쪽을 나누지 않는다.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct StaffListResponse {
     pub items: Vec<StaffResponse>,

@@ -5,11 +5,12 @@
 use baeum_domain::Role;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+use utoipa::ToSchema;
 
 use super::repository::LoginChoice;
 
 /// 역할. BR-K3
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum RoleCode {
@@ -42,7 +43,7 @@ impl From<RoleCode> for Role {
 }
 
 /// 로그인 화면에서 고를 직원 하나. 화면은 역할별로 묶어 보여 준다.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct LoginStaffResponse {
     #[ts(type = "number")]
@@ -62,14 +63,14 @@ impl From<LoginChoice> for LoginStaffResponse {
 }
 
 /// `GET /api/login/staff` 응답. 이름 순서.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct LoginStaffListResponse {
     pub items: Vec<LoginStaffResponse>,
 }
 
 /// `POST /api/login` 본문.
-#[derive(Deserialize, TS)]
+#[derive(Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct LoginRequest {
@@ -89,7 +90,7 @@ impl std::fmt::Debug for LoginRequest {
 }
 
 /// `POST /api/unlock` 본문. 세션 증표는 머리글에 싣는다.
-#[derive(Deserialize, TS)]
+#[derive(Deserialize, TS, ToSchema)]
 #[ts(export)]
 pub struct UnlockRequest {
     pub pin: String,
@@ -104,7 +105,7 @@ impl std::fmt::Debug for UnlockRequest {
 }
 
 /// 로그인한 직원.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct SignedInStaffResponse {
     #[ts(type = "number")]
@@ -114,7 +115,7 @@ pub struct SignedInStaffResponse {
 }
 
 /// `POST /api/login` 응답.
-#[derive(Serialize, TS)]
+#[derive(Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct LoginResponse {
     /// 세션 증표. 메모리에만 두고 요청마다 `Authorization: Bearer <증표>`로 싣는다.
@@ -132,7 +133,7 @@ impl std::fmt::Debug for LoginResponse {
 }
 
 /// `POST /api/recovery` 본문.
-#[derive(Deserialize, TS)]
+#[derive(Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct RecoveryRequest {
@@ -156,7 +157,7 @@ impl std::fmt::Debug for RecoveryRequest {
 }
 
 /// `POST /api/recovery` 응답. 새 복구 코드는 이때 한 번만 보여 준다 (BR-K12).
-#[derive(Serialize, TS)]
+#[derive(Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct RecoveryResponse {
