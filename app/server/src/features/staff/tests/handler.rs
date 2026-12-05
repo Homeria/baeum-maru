@@ -4,7 +4,7 @@ use axum::Router;
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use crate::server::test_support::{app, app_as, create, get, json_body, patch, post};
+use crate::test_support::http::{app, app_as, create, get, json_body, patch, post};
 
 fn new_staff(name: &str, role: &str, valid_until: Option<&str>, pin: &str) -> String {
     json!({ "name": name, "role": role, "validUntil": valid_until, "pin": pin }).to_string()

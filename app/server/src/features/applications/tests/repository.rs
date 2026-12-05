@@ -5,14 +5,14 @@ use sqlx::SqlitePool;
 use time::OffsetDateTime;
 use time::macros::datetime;
 
-use crate::db::test_support::{
-    insert_application, insert_course, insert_lottery_run, insert_member, insert_schedule,
-    insert_staff, insert_subject, insert_term,
-};
 use crate::features::applications::error::*;
 use crate::features::applications::repository::*;
 use crate::features::applications::service::*;
 use crate::infra::db::open_temp;
+use crate::test_support::data::{
+    insert_application, insert_course, insert_lottery_run, insert_member, insert_schedule,
+    insert_staff, insert_subject, insert_term,
+};
 
 fn now() -> OffsetDateTime {
     datetime!(2026-11-22 01:02:03 UTC)
@@ -374,9 +374,9 @@ async fn deleting_missing_application_is_not_found() {
 /// 추가 신청(BR-X1~X3). 정원과 신청자 수를 정해 추첨하고 마감한 강좌 하나에 받는다.
 mod additional {
     use super::*;
-    use crate::db::test_support::{DrawnCourse, insert_drawn_course, insert_priority_reason};
     use crate::features::selection_results::repository::course_result;
     use crate::features::selection_results::service::changes as selection_changes;
+    use crate::test_support::data::{DrawnCourse, insert_drawn_course, insert_priority_reason};
 
     async fn closed_course(
         capacity: i64,

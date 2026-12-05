@@ -5,11 +5,11 @@ use sqlx::SqlitePool;
 use time::OffsetDateTime;
 use time::macros::datetime;
 
-use crate::db::test_support::insert_drawn_course;
 use crate::features::selection_results::error::*;
 use crate::features::selection_results::repository::{CourseResult, course_result};
 use crate::features::selection_results::service::changes::*;
 use crate::infra::db::open_temp;
+use crate::test_support::data::insert_drawn_course;
 
 fn now() -> OffsetDateTime {
     datetime!(2026-11-23 01:02:03 UTC)

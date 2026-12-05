@@ -9,13 +9,13 @@ use sqlx::SqlitePool;
 use time::OffsetDateTime;
 use tower::ServiceExt;
 
-use crate::db::test_support::insert_staff;
-use crate::features::access_logs::repository::list_for_test;
 use crate::features::auth::handler::Watch;
 use crate::features::auth::service as sessions;
 use crate::http::version::VERSION_HEADER;
+use crate::infra::access_log::list_for_test;
 use crate::infra::secret::SessionToken;
-use crate::server::test_support::{app, app_without_staff, get, json_body, post};
+use crate::test_support::data::insert_staff;
+use crate::test_support::http::{app, app_without_staff, get, json_body, post};
 
 /// 처음 설정으로 관리자(PIN 123456)를 만들고 id를 돌려준다.
 async fn setup_admin(router: Router) -> i64 {
@@ -426,7 +426,7 @@ async fn needs_login() {
 
 /// 관리자 세션 하나와 승인한 기기 하나를 DB에 바로 넣고, 둘을 지켜보는 [`Watch`]를 만든다.
 async fn watch_on_approved_pc(db: &SqlitePool) -> Watch {
-    let staff_id = crate::db::test_support::insert_staff(db, "지켜볼직원", "admin", None)
+    let staff_id = crate::test_support::data::insert_staff(db, "지켜볼직원", "admin", None)
         .await
         .unwrap();
     let session = crate::infra::secret::SessionToken::new().unwrap();

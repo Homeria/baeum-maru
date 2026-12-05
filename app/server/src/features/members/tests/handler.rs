@@ -5,8 +5,8 @@ use axum::http::{StatusCode, header};
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 
-use crate::db::test_support::{insert_course, insert_deletion, insert_subject, insert_term};
-use crate::server::test_support::{app, create, delete, get, json_body, patch, post};
+use crate::test_support::data::{insert_course, insert_deletion, insert_subject, insert_term};
+use crate::test_support::http::{app, create, delete, get, json_body, patch, post};
 
 fn valid(member_no: &str) -> String {
     json!({

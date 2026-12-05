@@ -5,8 +5,8 @@ mod handover {
     use axum::Router;
     use serde_json::json;
 
-    use crate::features::access_logs::repository::list_for_test;
-    use crate::server::test_support::{app, app_as, from_approved_pc, json_body, post};
+    use crate::infra::access_log::list_for_test;
+    use crate::test_support::http::{app, app_as, from_approved_pc, json_body, post};
     use axum::http::StatusCode;
     use sqlx::SqlitePool;
 
@@ -84,9 +84,9 @@ mod run_mode {
 
     use axum::http::StatusCode;
 
-    use crate::db::test_support::insert_staff;
-    use crate::features::access_logs::repository::list_for_test;
-    use crate::server::test_support::{app_without_staff, get, json_body, post};
+    use crate::infra::access_log::list_for_test;
+    use crate::test_support::data::insert_staff;
+    use crate::test_support::http::{app_without_staff, get, json_body, post};
 
     /// 처음 설정으로 관리자(PIN 123456)를 만들고 id를 돌려준다.
     async fn setup_admin(router: Router) -> i64 {
@@ -143,7 +143,7 @@ mod run_mode {
     async fn unapproved_pc_cannot_ask() {
         let (_dir, _db, router) = app_without_staff().await;
         let admin = setup_admin(router.clone()).await;
-        let other = crate::server::test_support::from_other_pc(router);
+        let other = crate::test_support::http::from_other_pc(router);
 
         let response = post(other, "/api/run-mode/permit", &body(admin, "123456")).await;
 

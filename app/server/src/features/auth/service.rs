@@ -9,7 +9,7 @@ use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
 use super::repository::{self, LoginAccount};
-use crate::features::access_logs::repository::{self as access_logs, AccessEvent};
+use crate::infra::access_log::{self, AccessEvent};
 use crate::infra::db::timestamp_text;
 use crate::infra::secret;
 
@@ -37,7 +37,7 @@ pub async fn check_pin(
         None
     };
     if let Some(refusal) = refusal {
-        access_logs::record_on_device(db, Some(account.id), device_id, failed_event, now)
+        access_log::record_on_device(db, Some(account.id), device_id, failed_event, now)
             .await
             .map_err(internal)?;
         return Err(refusal);
@@ -81,7 +81,7 @@ pub async fn add_failed_pin(
     let failed = record_failed_pin(failed_count, now);
 
     repository::set_failed_pin(&mut tx, staff_id, &failed).await?;
-    access_logs::insert_on_device(
+    access_log::insert_on_device(
         &mut tx,
         Some(staff_id),
         device_id,
@@ -128,7 +128,7 @@ pub async fn start(
     repository::clear_failed_pin(&mut tx, staff_id).await?;
     repository::delete_locked_sessions(&mut tx, staff_id, &locked_before).await?;
     repository::insert_session(&mut tx, staff_id, token_hash, &now).await?;
-    access_logs::insert_on_device(&mut tx, Some(staff_id), device_id, AccessEvent::Login, &now)
+    access_log::insert_on_device(&mut tx, Some(staff_id), device_id, AccessEvent::Login, &now)
         .await?;
 
     tx.commit().await
@@ -148,7 +148,7 @@ pub async fn end(
     let Some(staff_id) = repository::delete_session(&mut tx, token_hash).await? else {
         return Ok(None);
     };
-    access_logs::insert(
+    access_log::insert(
         &mut tx,
         Some(staff_id),
         AccessEvent::Logout,
@@ -182,7 +182,7 @@ pub async fn use_code(
         return Ok(false);
     }
     repository::set_admin_pin(&mut tx, staff_id, new_pin_hash, &now).await?;
-    access_logs::insert(&mut tx, Some(staff_id), AccessEvent::RecoveryUsed, &now).await?;
+    access_log::insert(&mut tx, Some(staff_id), AccessEvent::RecoveryUsed, &now).await?;
 
     tx.commit().await?;
     Ok(true)

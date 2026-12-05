@@ -8,10 +8,11 @@ use axum::extract::{Path, Query, State};
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::get;
-use baeum_domain::{Action, MemberError, NewMember};
+use baeum_domain::{Action, NewMember};
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
+use super::dto::field_name;
 use super::dto::{
     CreateMemberResponse, MemberListItem, MemberListResponse, MemberRequest, MemberResponse,
     SearchMembersParams,
@@ -153,16 +154,6 @@ async fn delete_member(
     }
     tracing::info!(staff_id = staff.id, member_id = id, "회원 지움");
     Ok(StatusCode::NO_CONTENT)
-}
-
-/// 오류가 난 칸의 요청 JSON 이름.
-pub(crate) fn field_name(error: &MemberError) -> &'static str {
-    match error {
-        MemberError::InvalidMemberNo => "memberNo",
-        MemberError::EmptyName | MemberError::NameTooLong => "name",
-        MemberError::InvalidPhoneNumber => "phoneNumber",
-        MemberError::BirthDateInFuture => "birthDate",
-    }
 }
 
 impl From<SaveMemberError> for ApiError {

@@ -10,10 +10,11 @@ use axum::extract::{Path, State};
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
-use baeum_domain::{Action, NewStaff, Pin, StaffError, StaffProfile};
+use baeum_domain::{Action, NewStaff, Pin, StaffProfile};
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
+use super::dto::field_name;
 use super::dto::{
     CreateStaffRequest, CreateStaffResponse, ResetPinRequest, StaffListResponse, StaffResponse,
     UpdateStaffRequest,
@@ -177,15 +178,6 @@ async fn reset_staff_pin(
         "직원 PIN 새로 정함"
     );
     Ok(StatusCode::NO_CONTENT)
-}
-
-/// 오류가 난 칸의 요청 JSON 이름. 처음 설정도 함께 쓴다.
-pub(crate) fn field_name(error: &StaffError) -> &'static str {
-    match error {
-        StaffError::EmptyName | StaffError::NameTooLong => "name",
-        StaffError::InvalidPin | StaffError::AdminPinTooShort => "pin",
-        StaffError::MissingValidUntil => "validUntil",
-    }
 }
 
 impl From<SaveStaffError> for ApiError {

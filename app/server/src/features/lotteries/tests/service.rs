@@ -6,14 +6,14 @@ use sqlx::SqlitePool;
 use time::OffsetDateTime;
 use time::macros::datetime;
 
-use crate::db::test_support::{
-    insert_application, insert_course, insert_member, insert_priority_reason, insert_staff,
-    insert_subject, insert_term,
-};
 use crate::features::lotteries::error::*;
 use crate::features::lotteries::repository::*;
 use crate::features::lotteries::service::*;
 use crate::infra::db::open_temp;
+use crate::test_support::data::{
+    insert_application, insert_course, insert_member, insert_priority_reason, insert_staff,
+    insert_subject, insert_term,
+};
 
 fn now() -> OffsetDateTime {
     datetime!(2026-11-22 01:02:03 UTC)

@@ -4,8 +4,10 @@ use baeum_domain::{CourseInput, ScheduleInput, weekday_from_number};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::error::{CourseChoiceError, MissingReference};
 use super::repository::{CourseRecord, ScheduleRecord, ScheduleRoom};
 use crate::features::terms::dto::TermRequest;
+use baeum_domain::CourseError;
 
 /// `POST /api/terms/{termId}/courses`, `PATCH /api/courses/{id}` 본문. 확인 전이다.
 #[derive(Debug, Deserialize, TS)]
@@ -208,4 +210,32 @@ pub struct TermSetupResponse {
     /// 가져온 강좌 수.
     #[ts(type = "number")]
     pub course_count: usize,
+}
+
+/// 가져올 강좌의 잘못은 모두 `courseIds` 칸이다.
+pub(crate) fn course_choice_field_name(_: &CourseChoiceError) -> &'static str {
+    "courseIds"
+}
+
+/// 오류가 난 칸의 요청 JSON 이름. 수업 시간 줄의 오류는 모두 `schedules`이고 문장에 줄 번호가 있다.
+pub(crate) fn field_name(error: &CourseError) -> &'static str {
+    match error {
+        CourseError::MissingSubject => "subjectId",
+        CourseError::LevelTooLong => "level",
+        CourseError::SectionTooLong => "section",
+        CourseError::MissingCapacity | CourseError::CapacityOutOfRange => "capacity",
+        CourseError::NoSchedule
+        | CourseError::InvalidTime { .. }
+        | CourseError::EndNotAfterStart { .. }
+        | CourseError::SchedulesOverlap { .. } => "schedules",
+    }
+}
+
+/// 없는 과목·강사·강의실이 어느 칸의 것인지. [`field_name`]과 같은 이름을 쓴다.
+pub(crate) fn reference_field_name(missing: &MissingReference) -> &'static str {
+    match missing {
+        MissingReference::Subject => "subjectId",
+        MissingReference::Instructor => "instructorId",
+        MissingReference::Room { .. } => "schedules",
+    }
 }

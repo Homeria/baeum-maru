@@ -14,10 +14,10 @@ use crate::infra::db::{self};
 
 use time::macros::datetime;
 
-use crate::db::test_support::{insert_member, insert_staff};
 use crate::features::backups::error::{BrokenRestoreError, PrepareError};
 use crate::features::backups::service::restore::*;
 use crate::infra::db::open_temp;
+use crate::test_support::data::{insert_member, insert_staff};
 
 const NOW: OffsetDateTime = datetime!(2026-11-23 01:00 UTC);
 

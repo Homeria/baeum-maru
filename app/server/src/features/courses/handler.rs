@@ -11,7 +11,7 @@ use axum::extract::{Path, State};
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
-use baeum_domain::{Action, CourseError, NewCourse};
+use baeum_domain::{Action, NewCourse};
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
@@ -19,10 +19,11 @@ use super::dto::{
     CourseListResponse, CourseRequest, CourseResponse, CreateCourseResponse, TermSetupRequest,
     TermSetupResponse,
 };
-use super::error::{CourseChoiceError, MissingReference, SaveCourseError, TermSetupError};
+use super::dto::{course_choice_field_name, field_name, reference_field_name};
+use super::error::{CourseChoiceError, SaveCourseError, TermSetupError};
 use super::repository::{self, CourseCopy};
 use crate::features::auth::middleware::CurrentStaff;
-use crate::features::terms::handler::parse as parse_term;
+use crate::features::terms::dto::field_name as term_field_name;
 use crate::features::terms::repository as terms;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::ApiError;
@@ -164,7 +165,10 @@ async fn setup_term(
         Some(from_term_id) => Some(source_course_ids(&db, from_term_id).await?),
         None => None,
     };
-    let term = parse_term(&request.term);
+    let term = request
+        .term
+        .parse()
+        .map_err(|errors| ApiError::invalid_input(errors, term_field_name));
     let choice = check_course_choice(&request.course_ids, source.as_deref())
         .map_err(|errors| ApiError::invalid_input(errors, course_choice_field_name));
     let (term, settings) = match (term, choice) {
@@ -240,38 +244,10 @@ fn check_course_choice(
     }
 }
 
-/// 가져올 강좌의 잘못은 모두 `courseIds` 칸이다.
-fn course_choice_field_name(_: &CourseChoiceError) -> &'static str {
-    "courseIds"
-}
-
 /// 본문을 업무 규칙으로 확인한다. 요일 번호가 틀리면 400, 칸이 틀리면 422.
 fn parse(request: &CourseRequest) -> Result<NewCourse, ApiError> {
     let input = request.as_input().ok_or(ApiError::MalformedRequest)?;
     NewCourse::parse(input).map_err(|errors| ApiError::invalid_input(errors, field_name))
-}
-
-/// 오류가 난 칸의 요청 JSON 이름. 수업 시간 줄의 오류는 모두 `schedules`이고 문장에 줄 번호가 있다.
-fn field_name(error: &CourseError) -> &'static str {
-    match error {
-        CourseError::MissingSubject => "subjectId",
-        CourseError::LevelTooLong => "level",
-        CourseError::SectionTooLong => "section",
-        CourseError::MissingCapacity | CourseError::CapacityOutOfRange => "capacity",
-        CourseError::NoSchedule
-        | CourseError::InvalidTime { .. }
-        | CourseError::EndNotAfterStart { .. }
-        | CourseError::SchedulesOverlap { .. } => "schedules",
-    }
-}
-
-/// 없는 과목·강사·강의실이 어느 칸의 것인지. [`field_name`]과 같은 이름을 쓴다.
-fn reference_field_name(missing: &MissingReference) -> &'static str {
-    match missing {
-        MissingReference::Subject => "subjectId",
-        MissingReference::Instructor => "instructorId",
-        MissingReference::Room { .. } => "schedules",
-    }
 }
 
 impl From<SaveCourseError> for ApiError {

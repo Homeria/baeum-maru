@@ -4,10 +4,10 @@ mod handler {
     use axum::http::StatusCode;
     use serde_json::json;
 
-    use crate::db::test_support::{
+    use crate::test_support::data::{
         insert_application, insert_course, insert_member, insert_staff, insert_subject, insert_term,
     };
-    use crate::server::test_support::{app, app_as, create, delete, get, json_body, patch, post};
+    use crate::test_support::http::{app, app_as, create, delete, get, json_body, patch, post};
 
     fn reason(name: &str) -> String {
         json!({ "name": name, "method": "guaranteed" }).to_string()
@@ -132,13 +132,13 @@ mod repository {
     use time::OffsetDateTime;
     use time::macros::datetime;
 
-    use crate::db::test_support::{
-        NOW, insert_application, insert_course, insert_member, insert_staff, insert_subject,
-        insert_term,
-    };
     use crate::features::priority_reasons::error::*;
     use crate::features::priority_reasons::repository::*;
     use crate::infra::db::{DeleteError, open_temp};
+    use crate::test_support::data::{
+        NOW, insert_application, insert_course, insert_member, insert_staff, insert_subject,
+        insert_term,
+    };
 
     fn now() -> OffsetDateTime {
         datetime!(2026-11-22 01:02:03 UTC)

@@ -7,11 +7,11 @@ use serde_json::{Value, json};
 use sqlx::SqlitePool;
 use time::macros::{date, datetime};
 
-use crate::db::test_support::insert_drawn_course;
 use crate::features::courses::error::{CourseChoiceError, TermSetupError};
 use crate::features::courses::repository::{CourseCopy, setup_term};
 use crate::features::terms::repository::TermSettings;
-use crate::server::test_support::{
+use crate::test_support::data::insert_drawn_course;
+use crate::test_support::http::{
     app, app_as, create, create_room, create_subject, create_term, get, json_body, next_change,
     open_changes, post,
 };

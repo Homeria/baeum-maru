@@ -20,8 +20,8 @@ use sqlx::SqlitePool;
 use time::{OffsetDateTime, PrimitiveDateTime};
 
 use super::inspect::{BackupPreview, inspect};
-use crate::features::access_logs::repository::{self as access_logs, AccessEvent};
 use crate::features::backups::error::{BrokenRestoreError, PrepareError};
+use crate::infra::access_log::{self, AccessEvent};
 use crate::infra::backup_file::name::{BackupKind, BackupName};
 use crate::infra::backup_file::store::{self, StoredBackup};
 use crate::infra::clock;
@@ -205,7 +205,7 @@ pub async fn record(pool: &SqlitePool, outcome: RestoreOutcome, now: OffsetDateT
             }
             None => None,
         };
-        access_logs::record(pool, known, AccessEvent::Restore, now).await
+        access_log::record(pool, known, AccessEvent::Restore, now).await
     }
     .await;
     if let Err(error) = result {

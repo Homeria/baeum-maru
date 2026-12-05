@@ -7,11 +7,12 @@ use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::{Json, Router};
-use baeum_domain::{Action, NewRoom, RoomError};
+use baeum_domain::{Action, NewRoom};
 
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
+use super::dto::field_name;
 use super::dto::{CreateRoomResponse, RoomListResponse, RoomRequest, RoomResponse};
 use super::error::SaveRoomError;
 use super::repository;
@@ -120,15 +121,6 @@ async fn delete_room(
     }
     tracing::info!(staff_id = staff.id, room_id = id, "강의실 지움");
     Ok(StatusCode::NO_CONTENT)
-}
-
-/// 오류가 난 칸의 요청 JSON 이름.
-fn field_name(error: &RoomError) -> &'static str {
-    match error {
-        RoomError::EmptyName | RoomError::NameTooLong => "name",
-        RoomError::EmptyBuilding | RoomError::BuildingTooLong => "building",
-        RoomError::InvalidFloor => "floor",
-    }
 }
 
 impl From<SaveRoomError> for ApiError {

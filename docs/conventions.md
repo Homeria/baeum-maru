@@ -142,27 +142,29 @@ let count = members.len(); // 회원 수
 - 데이터는 지어낸 것만 쓴다. 가짜인 게 바로 보이는 값을 쓴다. 예: `회원1`, `010-0000-0001`
 - 기능 폴더의 테스트는 그 기능 폴더의 `tests`에 둔다. 요청 처리와 SQL 테스트를 합쳐 300줄을 넘으면 `tests/handler.rs`, `tests/repository.rs`(service가 있으면 `tests/service.rs`)로 나누고, 그보다 작으면 `tests.rs` 하나에 `mod handler { … }`, `mod repository { … }`로 둔다. `repository/`·`service/` 아래 하위 파일의 테스트는 같은 이름으로 둔다(`service/changes.rs`·`repository/changes.rs` → `tests/changes.rs`). 테스트가 같은 준비 도우미를 쓰면 service와 repository 테스트를 한 파일에 둬도 된다.
   - 테스트 파일은 시험할 파일 밖에 있으므로 필요한 `use`를 직접 적는다. 비공개 함수를 시험해야 하면 그 함수만 `pub(super)`로 연다.
-- 기능 폴더가 아닌 곳(`infra/`, `http/`)의 테스트는 같은 파일의 `#[cfg(test)] mod tests`에 둔다. 명단의 Excel 만들기(`features/rosters/xlsx/`)도 시트 종류마다 파일이 나뉘고 전용 도우미가 있어 파일 안에 둔다.
+- 기능 폴더가 아닌 곳(`infra/`, `http/`, `router.rs`, `serve.rs`, `seed.rs`)과 명단의 Excel 만들기(`features/rosters/xlsx/`)의 테스트는 파일마다 `<파일>/tests.rs`에 둔다(예: `infra/db.rs` → `infra/db/tests.rs`). 그 파일의 자식 모듈이라 `use super::*;`로 비공개 항목도 시험한다. Excel 테스트가 함께 쓰는 도우미는 `xlsx/test_support.rs`에 있다.
 - 테스트를 기능 폴더의 `tests/`로 꺼내면 시험할 파일의 자식이 아니게 된다. 비공개 항목을 시험해야 하면 그 항목만 `pub(in crate::features::<기능>)`로 연다(`pub(super)`는 `tests`까지 닿지 않는다).
 - domain의 테스트는 개념 폴더 안쪽 파일마다 `<파일>/tests.rs`에 둔다(예: `course/schedule.rs`의 `#[cfg(test)] mod tests;` → `course/schedule/tests.rs`). 그 파일의 자식 모듈이라 `use super::*;`로 비공개 항목도 시험한다. 폴더 구조는 ADR 0025.
 - launcher의 테스트도 파일마다 `<파일>/tests.rs`에 둔다(예: `commands/save_file.rs` → `commands/save_file/tests.rs`).
 - 요청 주소부터 DB까지 거치는 테스트는 그 기능의 `tests/handler.rs`(또는 `tests.rs`의 `mod handler`)에 둔다. 라우터에 요청을 직접 보내므로(`oneshot`) 요청 처리 함수를 공개하지 않아도 된다.
-- 여러 기능의 테스트가 함께 쓰는 도우미는 `#[cfg(test)]`로 묶어 한곳에 둔다. 요청 보내기와 임시 DB 라우터는 `server/test_support.rs`, 더미 데이터 넣기는 `db/test_support.rs`, 임시 DB 열기는 `infra::db::open_temp`. 두 기능에서 같은 도우미가 생기면 옮긴다.
+- 여러 기능의 테스트가 함께 쓰는 도우미는 `#[cfg(test)]`로 묶어 한곳에 둔다. 요청 보내기와 임시 DB 라우터는 `test_support/http.rs`, 더미 데이터 넣기는 `test_support/data.rs`, 임시 DB 열기는 `infra::db::open_temp`. 두 기능에서 같은 도우미가 생기면 옮긴다.
 - crate의 `tests/` 폴더는 공개 API만으로 시험할 수 있을 때 쓴다.
 - 화면 테스트는 Vitest로, 테스트할 파일 옆에 `이름.test.ts` 또는 `이름.test.tsx`로 둔다. 설명은 한국어 문장으로 쓴다: `test("빈 검색어는 싣지 않는다", …)`
 - 화면은 순수 함수(계산, 변환)를 `*.test.ts`로, 공통 부품(`components/`)과 주요 화면 흐름은 DOM 동작 테스트(`*.test.tsx`)로 검증한다. 구현 세부가 아니라 사용자가 보는 역할(`role`), 라벨, 상태 문구와 실제 클릭·키보드 입력 기준으로 검증한다.
 
 ```rust
+// course/schedule.rs
 #[cfg(test)]
-mod tests {
-    use super::*;
+mod tests;
 
-    #[test]
-    fn br_a1_rejects_overlapping_schedule() { /* … */ }
+// course/schedule/tests.rs
+use super::*;
 
-    #[test]
-    fn br_a1_allows_back_to_back_schedule() { /* … */ }
-}
+#[test]
+fn br_a1_rejects_overlapping_schedule() { /* … */ }
+
+#[test]
+fn br_a1_allows_back_to_back_schedule() { /* … */ }
 ```
 
 ## unwrap과 expect
@@ -276,7 +278,7 @@ tracing::info!(application_id = %id, "신청 저장");
 | crate | 하는 일 |
 |---|---|
 | `app/domain` | 업무 규칙과 확인. DB와 HTTP를 모른다 |
-| `app/server` | DB, HTTP 서버, 백업, 실행 모드 파일, 호스트 넘기기. Tauri를 모른다 |
+| `app/server` | DB, HTTP 서버, 백업, 실행 모드 파일, 호스트 넘기기. Tauri를 모른다. 지도는 `app/server/README.md` |
 | `app/launcher` | 창, 대화상자, 다시 켜기, 켤 때 갈라지기(`setup.rs`), 앱 명령(`commands/`), 접속 PC가 기억하는 것(`remote/`). 지도는 `app/launcher/README.md` |
 
 - domain 안은 개념마다 폴더 하나다(ADR 0025). 여러 개념이 쓰는 값은 그 규칙을 정하는 개념에 두고, 어느 개념의 규칙도 아닌 값만 `shared/`에 둔다. 다른 개념의 항목은 `crate::course::Capacity`처럼 개념 경로로 가져오고, 개념 사이 의존은 ADR 0025의 표에 있는 것만 쓴다.
@@ -284,7 +286,7 @@ tracing::info!(application_id = %id, "신청 저장");
 
 | 곳 | 하는 일 |
 |---|---|
-| `infra/` | DB 열기와 구조 변경, 공통 DB 도구, 시계, 암호화, 데이터 묶음, 백업 파일, 버전. HTTP와 기능을 모른다 |
+| `infra/` | DB 열기와 구조 변경, 공통 DB 도구, 시계, 암호화, 데이터 묶음, 백업 파일, 버전, 접속 기록 남기기. HTTP와 기능을 모른다 |
 | `http/` | 오류 응답, 쪽 나누기, 변경 알림 보내기, 버전 확인. 기능을 모른다 |
 | `features/<기능>/` | 기능 하나의 요청 처리, SQL, 요청·응답 모양, 테스트 |
 | `router.rs` | 기능마다 `routes()`를 모으고 인증을 씌운다. 서버를 띄운다 |
@@ -304,13 +306,12 @@ tracing::info!(application_id = %id, "신청 저장");
 
 - `routes()`는 상태 타입을 `S`로 받고 `SqlitePool: FromRef<S>`만 요구한다. 기능 폴더는 `router.rs`의 `AppState`를 모른다. 변경 알림처럼 다른 상태도 꺼내야 하면 그 조건을 더한다. 인증 단계가 다른 주소는 함수를 나눈다(예: `devices::handler::approval_routes()`, `auth::handler::login_routes()`).
 - 요청 처리 함수는 `routes()`만 부르므로 공개하지 않는다. 요청 주소 표의 순서(찾기, 보기, 만들기, 고치기, 지우기)로 둔다.
-- 다른 기능의 SQL을 부를 때는 `use crate::features::terms::repository as terms;`처럼 기능 이름으로 들여온다. 기능끼리 부르는 방향은 ADR 0023의 의존 방향 표에 있는 것만 쓴다.
-- 기능은 모두 `features/`에 있다. 옛 자리 `server/`와 `db/`에는 여러 기능이 함께 쓰는 테스트 도우미만 남았다. 어디로 옮길지는 흐름 테스트 PR에서 정한다.
+- 다른 기능의 SQL을 부를 때는 `use crate::features::terms::repository as terms;`처럼 기능 이름으로 들여온다. 기능끼리 부르는 방향은 ADR 0026의 표에 있는 것만 쓴다. 다른 기능의 `repository`, `service`, `dto`, `error`와 auth의 `middleware`는 부를 수 있고, `handler`는 부르지 않는다. 여러 기능이 쓰는 입력 확인과 칸 이름(`field_name`)은 `dto.rs`에 둔다.
 - service가 있는 기능은 service만 트랜잭션을 연다(`pool.begin_with("BEGIN IMMEDIATE")`). 트랜잭션 안에서 쓰는 repository 함수는 `conn: &mut SqliteConnection`을 받고, 읽기만 하는 함수는 `&SqlitePool`을 받는다. service 함수는 `pool: &SqlitePool`을 받는다.
-- repository의 SQL 도우미는 같은 기능의 service만 쓰도록 `pub(super)`(하위 파일이면 `pub(in crate::features::<기능>)`)로 연다. 다른 기능이 트랜잭션 안에서 부르는 것(진행 중인 추첨 취소, 선발 결과 읽기)만 `pub(crate)`로 둔다. 기능끼리 service를 부르지 않는다.
+- repository의 SQL 도우미는 같은 기능의 service만 쓰도록 `pub(super)`(하위 파일이면 `pub(in crate::features::<기능>)`)로 연다. 다른 기능이 부르는 것(진행 중인 추첨 취소, 선발 결과 읽기, 학기 읽기)만 `pub(crate)`로 둔다.
 - 지금 service가 있는 기능은 신청, 추첨, 선발 결과, auth, 직원, 처음 설정, 백업, 넘기기다. 강좌, 기기 승인, 명단은 단순한 기능이라 repository가 연다(ADR 0023 구현 메모).
 - 백업과 넘기기의 service(`backups/service.rs`·`service/`, `handover/service/`)는 파일과 데이터 폴더를 많이 다뤄 repository로 나누지 않았다. 앱 명령이 화면에 주는 모양도 그 기능의 `dto.rs`에 두고, launcher가 찾는 이름으로 service 모듈에서 다시 내보낸다.
-- auth의 service(PIN 확인 `check_pin`)는 다른 기능(기기 승인, 넘기기)도 부른다. 기능끼리 service를 부르지 않는다는 규칙의 예외다(ADR 0023).
+- 접속 기록 남기기는 기능이 아니라 공통층 `infra/access_log.rs`에 있다. 로그인, 직원, 기기, 백업, 넘기기가 모두 부른다. `features/access_logs/`는 기록 보기 화면만 맡는다(ADR 0026).
 - 앱 명령(Tauri 명령)은 `app/launcher/src/commands/`에 둔다. 창, 대화상자, 다시 켜기, 켤 때 맡긴 상태 꺼내기만 하고 나머지는 server의 본체(`handover`, `take_over`, `broken_db`, `run_mode` 등)를 부른다. 이 이름들은 `features/backups/service/`, `features/handover/service/` 안에 있고 `lib.rs`가 같은 이름으로 내보낸다.
 - server는 `lib.rs`에서 앱이 부르는 것만 공개한다. DB 함수와 HTTP 요청 처리는 공개하지 않는다. 앱이 새로 필요한 것이 생기면 안쪽 모듈을 열지 말고 함수 하나를 `pub use`로 내보낸다.
 

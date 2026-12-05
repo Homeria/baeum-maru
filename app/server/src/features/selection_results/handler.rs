@@ -27,7 +27,7 @@ use super::repository;
 use super::service;
 use super::service::changes as selection_changes;
 use crate::features::auth::middleware::CurrentStaff;
-use crate::features::terms::handler::require_term;
+use crate::features::terms::repository as terms;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::ApiError;
 use crate::http::error::field_error;
@@ -72,7 +72,10 @@ async fn list_closed_courses(
     term_id: Result<Path<i64>, PathRejection>,
 ) -> Result<Json<ClosedCourseListResponse>, ApiError> {
     let Path(term_id) = term_id?;
-    require_term(&db, term_id).await?;
+    terms::get(&db, term_id)
+        .await
+        .map_err(ApiError::internal)?
+        .ok_or(ApiError::TermNotFound)?;
     let courses = service::closed_courses(&db, term_id)
         .await
         .map_err(ApiError::internal)?;

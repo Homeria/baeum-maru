@@ -5,10 +5,10 @@ use serde_json::{Value, json};
 
 use time::macros::datetime;
 
-use crate::db::test_support::{insert_course, insert_subject, insert_term};
 use crate::features::backups::service::Backups;
 use crate::infra::backup_file::name::BackupKind;
-use crate::server::test_support::{app, app_as, from_approved_pc, get, json_body, post, put};
+use crate::test_support::data::{insert_course, insert_subject, insert_term};
+use crate::test_support::http::{app, app_as, from_approved_pc, get, json_body, post, put};
 
 #[tokio::test]
 async fn only_admin_manages_backups() {

@@ -8,13 +8,14 @@ use axum::extract::{Path, State};
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::get;
-use baeum_domain::{Action, NewTerm, TermError};
+use baeum_domain::Action;
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
+use super::dto::field_name;
 use super::dto::{CreateTermResponse, TermListResponse, TermRequest, TermResponse};
 use super::error::SaveTermError;
-use super::repository::{self, TermSettings};
+use super::repository;
 use crate::features::auth::middleware::CurrentStaff;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::ApiError;
@@ -69,7 +70,9 @@ async fn create_term(
 ) -> Result<impl IntoResponse, ApiError> {
     staff.require(Action::EditCourses)?;
     let Json(request) = body?;
-    let (term, settings) = parse(&request)?;
+    let (term, settings) = request
+        .parse()
+        .map_err(|errors| ApiError::invalid_input(errors, field_name))?;
     let id = repository::insert(&db, &term, settings, OffsetDateTime::now_utc()).await?;
     tracing::info!(staff_id = staff.id, term_id = id, "학기 저장");
 
@@ -91,7 +94,9 @@ async fn update_term(
     staff.require(Action::EditCourses)?;
     let Path(id) = id?;
     let Json(request) = body?;
-    let (term, settings) = parse(&request)?;
+    let (term, settings) = request
+        .parse()
+        .map_err(|errors| ApiError::invalid_input(errors, field_name))?;
     let record = repository::update(&db, id, &term, settings, OffsetDateTime::now_utc())
         .await?
         .ok_or(ApiError::TermNotFound)?;
@@ -117,32 +122,6 @@ async fn delete_term(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// 학기 칸과 설정을 함께 확인한다. 틀린 칸은 모두 모아 한 422로 알린다. 새 학기 준비도 쓴다.
-pub(crate) fn parse(request: &TermRequest) -> Result<(NewTerm, TermSettings), ApiError> {
-    match (NewTerm::parse(request.as_input()), request.settings()) {
-        (Ok(term), Ok(settings)) => Ok((term, settings)),
-        (term, settings) => {
-            let errors = term
-                .err()
-                .into_iter()
-                .flatten()
-                .chain(settings.err())
-                .collect();
-            Err(ApiError::invalid_input(errors, field_name))
-        }
-    }
-}
-
-/// 오류가 난 칸의 요청 JSON 이름.
-fn field_name(error: &TermError) -> &'static str {
-    match error {
-        TermError::EmptyName | TermError::NameTooLong => "name",
-        TermError::MissingStart => "startsOn",
-        TermError::MissingEnd | TermError::EndBeforeStart => "endsOn",
-        TermError::MaxApplicationsOutOfRange => "maxApplications",
-    }
-}
-
 impl From<SaveTermError> for ApiError {
     fn from(error: SaveTermError) -> Self {
         match error {
@@ -150,13 +129,4 @@ impl From<SaveTermError> for ApiError {
             SaveTermError::Db(error) => ApiError::internal(error),
         }
     }
-}
-
-/// 학기가 있어야 한다. 학기 아래 주소(신청, 추첨, 선발 결과, 명단)가 먼저 확인한다.
-pub(crate) async fn require_term(db: &SqlitePool, term_id: i64) -> Result<(), ApiError> {
-    repository::get(db, term_id)
-        .await
-        .map_err(ApiError::internal)?
-        .ok_or(ApiError::TermNotFound)
-        .map(|_| ())
 }

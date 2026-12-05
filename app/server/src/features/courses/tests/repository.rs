@@ -6,10 +6,10 @@ use sqlx::SqlitePool;
 use time::macros::datetime;
 use time::{OffsetDateTime, Weekday};
 
-use crate::db::test_support::{insert_room, insert_subject, insert_term};
 use crate::features::courses::error::*;
 use crate::features::courses::repository::*;
 use crate::infra::db::open_temp;
+use crate::test_support::data::{insert_room, insert_subject, insert_term};
 
 fn now() -> OffsetDateTime {
     datetime!(2026-11-15 01:02:03 UTC)

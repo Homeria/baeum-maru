@@ -4,8 +4,8 @@ use axum::Router;
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use crate::db::test_support::{insert_application, insert_member};
-use crate::server::test_support::{
+use crate::test_support::data::{insert_application, insert_member};
+use crate::test_support::http::{
     app, create, create_room, create_subject, create_term, delete, get, json_body, patch, post,
 };
 

@@ -23,9 +23,9 @@ use super::dto::{
 use super::middleware::{CurrentDevice, bearer_token, device_token};
 use super::repository;
 use super::service::{self, check_pin};
-use crate::features::access_logs::repository::{self as access_logs, AccessEvent};
 use crate::http::changes::{BACKLOG, ChangeKind, ChangeNotices};
 use crate::http::error::{ApiError, FieldError};
+use crate::infra::access_log::{self, AccessEvent};
 use crate::infra::clock::local_today;
 use crate::infra::secret::{self, AdminSecrets, SessionToken};
 
@@ -97,7 +97,7 @@ async fn login(
         .await
         .map_err(ApiError::internal)?
     else {
-        access_logs::record_on_device(&db, None, device.id, AccessEvent::LoginFailed, now)
+        access_log::record_on_device(&db, None, device.id, AccessEvent::LoginFailed, now)
             .await
             .map_err(ApiError::internal)?;
         return Err(ApiError::StaffNotFound);

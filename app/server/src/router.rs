@@ -1,8 +1,6 @@
-//! 이 PC와 다른 PC의 화면이 붙는 HTTP 서버: 요청 주소를 묶고 서버를 띄운다.
+//! 이 PC와 다른 PC의 화면이 붙는 HTTP 서버의 요청 주소 묶기. 서버 띄우기는 [`crate::serve`].
 //!
 //! ADR 0008: 요청은 HTTP + JSON, 변경 알림은 SSE.
-
-use std::net::{Ipv4Addr, SocketAddr};
 
 use axum::extract::FromRef;
 use axum::http::{HeaderName, HeaderValue, Method, header};
@@ -20,15 +18,6 @@ use crate::features::{
 use crate::http::changes::ChangeNotices;
 use crate::http::version;
 use crate::infra::version::Version;
-
-/// ADR 0004: 포트 47800 고정.
-pub const PORT: u16 = 47800;
-
-/// 요청을 받는 주소. 같은 네트워크의 다른 PC도 붙도록 모든 주소에서 받는다(ADR 0001).
-///
-/// 같은 Wi-Fi의 누구든 요청할 수 있으므로, 승인한 기기가 아니면 승인 요청과 버전 확인 말고는
-/// 받지 않는다(BR-K14, [`auth::middleware::require_device`]).
-const LISTEN_ADDR: Ipv4Addr = Ipv4Addr::UNSPECIFIED;
 
 /// 응답을 읽어도 되는 Tauri 창의 주소.
 const APP_ORIGINS: [&str; 2] = [
@@ -189,154 +178,5 @@ fn cors() -> CorsLayer {
         ])
 }
 
-/// 서버를 띄워 끝날 때까지 돈다. 포트를 열지 못하면 로그만 남긴다.
-pub async fn serve(host: Version, db: SqlitePool, backups: Backups) {
-    if let Err(error) = listen(host, db, backups).await {
-        tracing::error!(%error, "서버를 시작하지 못했습니다 (포트 {PORT})");
-    }
-}
-
-async fn listen(host: Version, db: SqlitePool, backups: Backups) -> Result<(), std::io::Error> {
-    let addr = SocketAddr::from((LISTEN_ADDR, PORT));
-    let listener = tokio::net::TcpListener::bind(addr).await?;
-    tracing::info!(%addr, version = crate::infra::version::CURRENT, "서버 시작");
-    // 처리 함수가 요청을 보낸 PC의 주소를 알게 한다 (BR-L6, auth::middleware::Client)
-    let app = router(AppState::new(host, db, backups))
-        .into_make_service_with_connect_info::<SocketAddr>();
-    axum::serve(listener, app).await?;
-    Ok(())
-}
-
 #[cfg(test)]
-mod tests {
-    use axum::body::Body;
-    use axum::extract::connect_info::MockConnectInfo;
-    use axum::http::{Request, Response, StatusCode};
-    use tower::ServiceExt;
-
-    use super::*;
-
-    #[test]
-    fn listens_for_other_pcs() {
-        assert!(LISTEN_ADDR.is_unspecified());
-    }
-
-    async fn send(request: Request<Body>) -> Response<Body> {
-        let dir = tempfile::tempdir().unwrap();
-        let db = crate::infra::db::open(dir.path()).await.unwrap();
-        let backups = Backups::new(db.clone(), dir.path());
-        // 호스트 PC 자신의 창에서 보낸 것으로 본다
-        router(AppState::new("0.1.0".parse().unwrap(), db, backups))
-            .layer(MockConnectInfo(SocketAddr::from((
-                Ipv4Addr::LOCALHOST,
-                50000,
-            ))))
-            .oneshot(request)
-            .await
-            .unwrap()
-    }
-
-    async fn allowed_origin(origin: &str) -> Option<HeaderValue> {
-        let request = Request::get("/api/version")
-            .header(header::ORIGIN, origin)
-            .body(Body::empty())
-            .unwrap();
-        let response = send(request).await;
-        response
-            .headers()
-            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
-            .cloned()
-    }
-
-    #[tokio::test]
-    async fn cors_allows_app_window() {
-        for origin in APP_ORIGINS {
-            assert_eq!(allowed_origin(origin).await.unwrap(), origin);
-        }
-    }
-
-    #[tokio::test]
-    async fn cors_rejects_other_pages() {
-        assert_eq!(allowed_origin("http://example.com").await, None);
-    }
-
-    #[tokio::test]
-    async fn cors_allows_json_writes_from_app_window() {
-        // 화면이 쓰는 쓰기 메서드 전부 (ui/src/api/client.ts의 Method)
-        for method in ["POST", "PUT", "PATCH", "DELETE"] {
-            let request = Request::options("/api/members/1")
-                .header(header::ORIGIN, APP_ORIGINS[0])
-                .header(header::ACCESS_CONTROL_REQUEST_METHOD, method)
-                .header(
-                    header::ACCESS_CONTROL_REQUEST_HEADERS,
-                    "content-type, authorization",
-                )
-                .body(Body::empty())
-                .unwrap();
-
-            let response = send(request).await;
-
-            let headers = response.headers();
-            let methods = headers[header::ACCESS_CONTROL_ALLOW_METHODS]
-                .to_str()
-                .unwrap();
-            assert!(methods.contains(method), "{methods}");
-            let allowed = headers[header::ACCESS_CONTROL_ALLOW_HEADERS]
-                .to_str()
-                .unwrap();
-            assert!(allowed.contains("content-type"), "{allowed}");
-            assert!(allowed.contains("authorization"), "{allowed}");
-        }
-    }
-
-    async fn post_member(version: Option<&str>) -> Response<Body> {
-        let mut request =
-            Request::post("/api/members").header(header::CONTENT_TYPE, "application/json");
-        if let Some(version) = version {
-            request = request.header(version::VERSION_HEADER, version);
-        }
-        let body = r#"{"memberNo":"00001","name":"회원1","phoneNumber":"01000000001"}"#;
-        send(request.body(Body::from(body)).unwrap()).await
-    }
-
-    #[tokio::test]
-    async fn rejects_request_without_version() {
-        let response = post_member(None).await;
-
-        assert_eq!(response.status(), StatusCode::CONFLICT);
-    }
-
-    #[tokio::test]
-    async fn rejects_request_from_other_minor_version() {
-        let response = post_member(Some("0.2.0")).await;
-
-        assert_eq!(response.status(), StatusCode::CONFLICT);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
-            .await
-            .unwrap();
-        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(body["code"], "VERSION_MISMATCH");
-    }
-
-    #[tokio::test]
-    async fn accepts_request_when_only_patch_differs() {
-        let response = post_member(Some("0.1.9")).await;
-
-        // 버전 확인을 지나 로그인 확인에서 멈춘다 (로그인하지 않은 요청)
-        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
-            .await
-            .unwrap();
-        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(body["code"], "LOGIN_REQUIRED");
-    }
-
-    #[tokio::test]
-    async fn responses_are_not_cached() {
-        let request = Request::get("/api/version").body(Body::empty()).unwrap();
-
-        let response = send(request).await;
-
-        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
-    }
-}
+mod tests;

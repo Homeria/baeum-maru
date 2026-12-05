@@ -5,8 +5,8 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 
-use crate::db::test_support::{DrawnCourse, insert_drawn_course};
-use crate::server::test_support::{app, app_as, get, json_body, post};
+use crate::test_support::data::{DrawnCourse, insert_drawn_course};
+use crate::test_support::http::{app, app_as, get, json_body, post};
 
 /// 정원 2명 강좌에 신청 5건을 추첨했다. `close`면 마감까지. 당첨 2명, 대기 3명.
 async fn drawn(db: &SqlitePool, close: bool) -> DrawnCourse {

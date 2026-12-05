@@ -5,7 +5,7 @@ use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
 use super::error::{DecideError, RequestError};
-use crate::features::access_logs::repository::{self as access_logs, AccessEvent};
+use crate::infra::access_log::{self, AccessEvent};
 use crate::infra::db::timestamp_text;
 
 /// 한 번에 기다릴 수 있는 승인 요청 수. 같은 Wi-Fi의 누군가가 요청을 쏟아내도 호스트 화면이
@@ -153,7 +153,7 @@ pub async fn approve(
         .bind(request_id)
         .execute(&mut *tx)
         .await?;
-    access_logs::insert_on_device(
+    access_log::insert_on_device(
         &mut tx,
         Some(staff_id),
         Some(device_id),
@@ -183,7 +183,7 @@ pub async fn reject(
     if changed == 0 {
         return Err(DecideError::NotOpen);
     }
-    access_logs::insert(
+    access_log::insert(
         &mut tx,
         Some(staff_id),
         AccessEvent::DeviceRejected,
@@ -235,7 +235,7 @@ pub async fn revoke(
     if changed == 0 {
         return Ok(false);
     }
-    access_logs::insert_on_device(
+    access_log::insert_on_device(
         &mut tx,
         Some(staff_id),
         Some(device_id),

@@ -5,12 +5,12 @@ use baeum_domain::{RosterColumn, RosterSpec};
 use time::Weekday;
 use time::macros::datetime;
 
-use crate::db::test_support::{
-    insert_course, insert_drawn_course, insert_room, insert_schedule, insert_subject,
-};
 use crate::features::rosters::repository::*;
 use crate::features::selection_results::service::changes as selection_changes;
 use crate::infra::db::open_temp;
+use crate::test_support::data::{
+    insert_course, insert_drawn_course, insert_room, insert_schedule, insert_subject,
+};
 
 #[tokio::test]
 async fn br_p1_reads_only_closed_courses_with_member_details() {

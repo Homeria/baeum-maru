@@ -3,6 +3,7 @@
 - 상태: 채택 (2026-11-25)
 - 근거: [0002](0002-data-owner.md), [0006](0006-crate-layout.md), [0008](0008-http-json-sse.md), [0019](0019-website.md), [0021](0021-run-mode.md), `docs/conventions.md` "모듈 파일 배치"
 - 대체: 0006의 "앱 crate 하나에 나머지 전부"
+- 일부 대체됨: 의존 방향 표와 구현 메모의 표 고침은 [0026](0026-server-feature-dependencies.md), "domain 안"은 [0025](0025-domain-concept-folders.md)
 
 ## 상황
 
@@ -158,6 +159,8 @@ ui/src/
 - `infra`는 domain 말고 아무것도 부르지 않는다.
 - 백업 파일 만들기, 이름, 보관 개수 규칙(지금 `backup::name`, `backup::store`, `backup::retention`)은 `infra`에 둔다. 셋 다 DB 구조를 모르고 파일만 다룬다. DB 열기의 구조 변경 직전 백업이 이것만 쓰므로 `db` ↔ `backup` 순환이 풀린다. 복원, 백업 검사, 두 번째 위치는 `features/backups`가 `infra`를 불러 한다.
 - 기능 폴더끼리 부를 때는 한 방향만 허용하고 아래 표에 적는다. 표에 없는 방향은 새로 만들 때 이 표를 고친다.
+
+> 아래 표와 구현 메모의 표 고침은 [0026](0026-server-feature-dependencies.md)으로 대체했다. 지금의 표는 0026에 있다.
 
 | 부르는 쪽 | 부를 수 있는 쪽 |
 |---|---|

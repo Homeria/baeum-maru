@@ -5,8 +5,8 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 
-use crate::db::test_support::insert_drawn_course;
-use crate::server::test_support::{
+use crate::test_support::data::insert_drawn_course;
+use crate::test_support::http::{
     app, create, create_subject, create_term, delete, get, json_body, next_change, open_changes,
     patch, post,
 };
