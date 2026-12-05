@@ -142,7 +142,7 @@ let count = members.len(); // 회원 수
 - 데이터는 지어낸 것만 쓴다. 가짜인 게 바로 보이는 값을 쓴다. 예: `회원1`, `010-0000-0001`
 - 기능 폴더의 테스트는 그 기능 폴더의 `tests`에 둔다. 요청 처리와 SQL 테스트를 합쳐 300줄을 넘으면 `tests/handler.rs`, `tests/repository.rs`(service가 있으면 `tests/service.rs`)로 나누고, 그보다 작으면 `tests.rs` 하나에 `mod handler { … }`, `mod repository { … }`로 둔다. `repository/`·`service/` 아래 하위 파일의 테스트는 같은 이름으로 둔다(`service/changes.rs`·`repository/changes.rs` → `tests/changes.rs`). 테스트가 같은 준비 도우미를 쓰면 service와 repository 테스트를 한 파일에 둬도 된다.
   - 테스트 파일은 시험할 파일 밖에 있으므로 필요한 `use`를 직접 적는다. 비공개 함수를 시험해야 하면 그 함수만 `pub(super)`로 연다.
-- 기능 폴더가 아닌 곳(`infra/`, `http/`)의 테스트는 같은 파일의 `#[cfg(test)] mod tests`에 둔다. 명단의 Excel 만들기(`features/rosters/xlsx/`)도 시트 종류마다 파일이 나뉘고 전용 도우미가 있어 파일 안에 둔다.
+- 기능 폴더가 아닌 곳(`infra/`, `http/`, `router.rs`, `serve.rs`, `seed.rs`)과 명단의 Excel 만들기(`features/rosters/xlsx/`)의 테스트는 파일마다 `<파일>/tests.rs`에 둔다(예: `infra/db.rs` → `infra/db/tests.rs`). 그 파일의 자식 모듈이라 `use super::*;`로 비공개 항목도 시험한다. Excel 테스트가 함께 쓰는 도우미는 `xlsx/test_support.rs`에 있다.
 - 테스트를 기능 폴더의 `tests/`로 꺼내면 시험할 파일의 자식이 아니게 된다. 비공개 항목을 시험해야 하면 그 항목만 `pub(in crate::features::<기능>)`로 연다(`pub(super)`는 `tests`까지 닿지 않는다).
 - domain의 테스트는 개념 폴더 안쪽 파일마다 `<파일>/tests.rs`에 둔다(예: `course/schedule.rs`의 `#[cfg(test)] mod tests;` → `course/schedule/tests.rs`). 그 파일의 자식 모듈이라 `use super::*;`로 비공개 항목도 시험한다. 폴더 구조는 ADR 0025.
 - launcher의 테스트도 파일마다 `<파일>/tests.rs`에 둔다(예: `commands/save_file.rs` → `commands/save_file/tests.rs`).
