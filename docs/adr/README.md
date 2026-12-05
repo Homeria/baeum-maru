@@ -34,3 +34,4 @@
 | [0024](0024-ci-changed-paths.md) | 앱 검사는 PR에서 바뀐 영역(화면, Rust)만 돌리고, Rust 의존성 검사는 main에서만, 작업 이름에 검사 대상을 적는다 (0020의 일부 대체) | 채택 |
 | [0025](0025-domain-concept-folders.md) | domain은 개념마다 폴더 하나에 코드와 테스트를 모으고, 폴더 밖 파일은 목차만 둔다 (0023의 일부 대체) | 채택 |
 | [0026](0026-server-feature-dependencies.md) | server 기능끼리 부르는 방향을 한 표로, handler는 부르지 않고 접속 기록 남기기는 공통층에 (0023의 일부 대체) | 채택 |
+| [0027](0027-api-docs.md) | 서버 API 명세는 utoipa로 코드에서 만들고 openapi.json을 커밋, /docs(Swagger UI)는 개발 빌드에서만, ts-rs는 그대로 | 채택 |
