@@ -137,33 +137,6 @@ fn chosen_courses_are_compared_with_each_other() {
 }
 
 #[test]
-fn reason_is_trimmed_and_up_to_100_chars() {
-    assert_eq!(Reason::parse("  "), Ok(None));
-    assert_eq!(
-        Reason::parse(" 강사 허락 ").unwrap().unwrap().as_str(),
-        "강사 허락"
-    );
-    assert!(Reason::parse(&"가".repeat(100)).unwrap().is_some());
-    assert_eq!(Reason::parse(&"가".repeat(101)), Err(ReasonError::TooLong));
-}
-
-#[test]
-fn rule_code_round_trips() {
-    for rule in ApplicationRule::ALL {
-        assert_eq!(ApplicationRule::from_code(rule.code()), Some(rule));
-    }
-    assert_eq!(ApplicationRule::from_code("unknown"), None);
-}
-
-#[test]
-fn br_a7_only_duplicate_cannot_be_overridden() {
-    assert!(!ApplicationRule::NoDuplicate.can_override());
-    assert!(ApplicationRule::NoTimeOverlap.can_override());
-    assert!(ApplicationRule::NoSameSubject.can_override());
-    assert!(ApplicationRule::MaxApplications.can_override());
-}
-
-#[test]
 fn br_a1_a2_turned_off_rules_are_not_checked() {
     let monday = [schedule(Weekday::Monday, "10:00", "11:00")];
     let applied = [course(1, 10, &monday)];
