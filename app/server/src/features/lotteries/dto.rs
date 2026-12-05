@@ -2,11 +2,12 @@
 
 use serde::Serialize;
 use ts_rs::TS;
+use utoipa::ToSchema;
 
 use super::repository::{CourseStage, Entrant, SelectionStage};
 
 /// 강좌의 선발 단계. DB 기록에서 계산한다.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum SelectionStageCode {
@@ -29,14 +30,14 @@ impl From<SelectionStage> for SelectionStageCode {
 }
 
 /// `GET /api/terms/{termId}/selections` 응답. 학기의 모든 강좌, 강좌 id 순.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct SelectionListResponse {
     pub items: Vec<CourseStageResponse>,
 }
 
 /// 강좌 하나의 선발 단계.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct CourseStageResponse {
@@ -56,7 +57,7 @@ impl From<CourseStage> for CourseStageResponse {
 
 /// `GET·POST /api/courses/{id}/lottery` 응답. 추첨 화면에 보여 줄 것.
 // 회원 이름이 담겨 Debug를 만들지 않는다 (로그에 찍히지 않게)
-#[derive(Serialize, TS)]
+#[derive(Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct CourseLotteryResponse {
@@ -74,7 +75,7 @@ pub struct CourseLotteryResponse {
 
 /// 추첨 화면의 신청자 한 명. 화면은 `이름(회원번호)`로 보여 준다.
 // 회원 이름이 담겨 Debug를 만들지 않는다
-#[derive(Serialize, TS)]
+#[derive(Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct EntrantResponse {

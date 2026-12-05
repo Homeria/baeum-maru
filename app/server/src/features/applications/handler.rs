@@ -29,7 +29,7 @@ use crate::features::auth::middleware::CurrentStaff;
 use crate::features::members::dto::field_name as member_field_name;
 use crate::features::terms::repository as terms;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
-use crate::http::error::{ApiError, RuleViolationResponse, field_error};
+use crate::http::error::{ApiError, ErrorResponse, RuleViolationResponse, field_error};
 use crate::infra::clock::local_date;
 
 /// 신청 요청 주소. 로그인한 요청만 받는 묶음에 들어간다 (ADR 0023).
@@ -71,6 +71,18 @@ where
 }
 
 /// 회원이 이 학기에 낸 유효한 신청. 학기가 없으면 404.
+#[utoipa::path(
+    get,
+    path = "/api/terms/{term_id}/applications",
+    tag = "applications",
+    params(("term_id" = i64, Path, description = "학기 id"), ListApplicationsParams),
+    responses(
+        (status = 200, body = ApplicationListResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 404, description = "학기가 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn list_applications(
     State(db): State<SqlitePool>,
     term_id: Result<Path<i64>, PathRejection>,
@@ -91,6 +103,18 @@ async fn list_applications(
 }
 
 /// 이 학기 강좌별 유효한 신청 인원. 학기가 없으면 404.
+#[utoipa::path(
+    get,
+    path = "/api/terms/{term_id}/application-counts",
+    tag = "applications",
+    params(("term_id" = i64, Path, description = "학기 id")),
+    responses(
+        (status = 200, body = ApplicationCountListResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 404, description = "학기가 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn list_application_counts(
     State(db): State<SqlitePool>,
     term_id: Result<Path<i64>, PathRejection>,
@@ -114,6 +138,22 @@ async fn list_application_counts(
 /// 회원 한 명의 신청 여러 건을 한 번에 저장한다(접수). 성공하면 201과 새 id들.
 ///
 /// 규칙을 어기면 409 `RULES_BROKEN`과 어긴 규칙들(BR-A5). 사유를 적으면 받는다(BR-A6).
+#[utoipa::path(
+    post,
+    path = "/api/terms/{term_id}/applications",
+    tag = "applications",
+    params(("term_id" = i64, Path, description = "학기 id")),
+    request_body = SubmitApplicationsRequest,
+    responses(
+        (status = 201, description = "저장함", body = SubmitApplicationsResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음 (규칙 예외 사유, 우선 배정 사유를 적을 때는 그 권한도)", body = ErrorResponse),
+        (status = 404, description = "학기, 회원, 강좌가 없음", body = ErrorResponse),
+        (status = 409, description = "추첨한 강좌, 끝난 학기, 신청 규칙 위반 (RULES_BROKEN과 violations, BR-A5)", body = ErrorResponse),
+        (status = 422, description = "입력 칸이 틀림 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn submit_applications(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -168,6 +208,22 @@ async fn submit_applications(
 ///
 /// 회원 칸과 신청 칸의 입력 오류는 한 422에 함께 담는다. 그 밖의 오류는 회원 등록, 신청과 같고,
 /// 하나라도 막히면 회원도 신청도 저장하지 않는다.
+#[utoipa::path(
+    post,
+    path = "/api/terms/{term_id}/intakes",
+    tag = "applications",
+    params(("term_id" = i64, Path, description = "학기 id")),
+    request_body = IntakeRequest,
+    responses(
+        (status = 201, description = "회원과 신청을 저장함", body = IntakeResponse, headers(("location" = String, description = "새 회원의 주소"))),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "학기나 강좌가 없음", body = ErrorResponse),
+        (status = 409, description = "회원번호가 겹침, 추첨한 강좌, 끝난 학기, 신청 규칙 위반 (RULES_BROKEN)", body = ErrorResponse),
+        (status = 422, description = "회원 칸이나 신청 칸이 틀림 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn take_intake(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -242,6 +298,22 @@ async fn take_intake(
 /// 접수됨 신청을 지우고 삭제 기록을 남긴다(BR-D1~D3). 성공하면 204(본문 없음).
 ///
 /// 본문의 사유는 선택이다. 선발 뒤의 신청이면 409.
+#[utoipa::path(
+    delete,
+    path = "/api/applications/{id}",
+    tag = "applications",
+    params(("id" = i64, Path, description = "신청 id")),
+    request_body = DeleteApplicationRequest,
+    responses(
+        (status = 204, description = "지우고 삭제 기록을 남김"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "신청이 없음", body = ErrorResponse),
+        (status = 409, description = "접수됨이 아닌 신청 (BR-D1)", body = ErrorResponse),
+        (status = 422, description = "사유가 너무 김 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn delete_application(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -272,6 +344,22 @@ async fn delete_application(
 /// 신청의 우선 배정 사유를 본문 목록으로 바꾼다(BR-S12, BR-S13). 바뀐 것은 기록한다(BR-S14).
 ///
 /// 추첨한 강좌면 그 추첨이 취소되고 응답의 `lotteryCancelled`가 `true`다. 마감한 강좌면 409.
+#[utoipa::path(
+    put,
+    path = "/api/applications/{id}/priority-reasons",
+    tag = "applications",
+    params(("id" = i64, Path, description = "신청 id")),
+    request_body = SetPriorityReasonsRequest,
+    responses(
+        (status = 200, body = SetPriorityReasonsResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "신청이 없음", body = ErrorResponse),
+        (status = 409, description = "바꿀 수 없는 신청이거나 선발을 마감한 강좌", body = ErrorResponse),
+        (status = 422, description = "없는 사유 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn set_priority_reasons(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,

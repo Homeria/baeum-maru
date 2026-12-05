@@ -22,7 +22,7 @@ use crate::features::auth::middleware::{Client, CurrentStaff};
 use crate::features::backups::service::Backups;
 use crate::features::terms::repository as terms;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
-use crate::http::error::ApiError;
+use crate::http::error::{ApiError, ErrorResponse};
 use crate::infra::backup_file::name::BackupKind;
 use crate::infra::secret;
 
@@ -50,6 +50,18 @@ where
 }
 
 /// 학기 강좌마다 선발 단계. 학기가 없으면 404.
+#[utoipa::path(
+    get,
+    path = "/api/terms/{term_id}/selections",
+    tag = "lotteries",
+    params(("term_id" = i64, Path, description = "학기 id")),
+    responses(
+        (status = 200, body = SelectionListResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 404, description = "학기가 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn list_selections(
     State(db): State<SqlitePool>,
     _staff: CurrentStaff,
@@ -69,6 +81,18 @@ async fn list_selections(
 }
 
 /// 강좌 하나의 추첨 화면. 강좌가 없으면 404.
+#[utoipa::path(
+    get,
+    path = "/api/courses/{id}/lottery",
+    tag = "lotteries",
+    params(("id" = i64, Path, description = "강좌 id")),
+    responses(
+        (status = 200, body = CourseLotteryResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 404, description = "강좌가 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn get_lottery(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -82,6 +106,20 @@ async fn get_lottery(
 /// 강좌를 추첨한다. 이미 추첨했으면 다시 추첨한다(BR-L4). 성공하면 추첨 화면을 돌려준다.
 ///
 /// 시드는 지금(멈춤을 누른 순간) 운영체제 난수로 만든다(ADR 0016).
+#[utoipa::path(
+    post,
+    path = "/api/courses/{id}/lottery",
+    tag = "lotteries",
+    params(("id" = i64, Path, description = "강좌 id")),
+    responses(
+        (status = 200, description = "추첨함", body = CourseLotteryResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음, 호스트 PC가 아님 (BR-L6)", body = ErrorResponse),
+        (status = 404, description = "강좌가 없음", body = ErrorResponse),
+        (status = 409, description = "선발을 마감함, 신청자가 없음, 우선 배정이 정원을 넘음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn run_lottery(
     State(db): State<SqlitePool>,
     State(backups): State<Backups>,
@@ -114,6 +152,20 @@ async fn run_lottery(
 }
 
 /// 강좌의 선발을 마감한다(BR-L5). 성공하면 204(본문 없음).
+#[utoipa::path(
+    post,
+    path = "/api/courses/{id}/selection-closure",
+    tag = "lotteries",
+    params(("id" = i64, Path, description = "강좌 id")),
+    responses(
+        (status = 204, description = "마감함"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음, 호스트 PC가 아님 (BR-L6)", body = ErrorResponse),
+        (status = 404, description = "강좌가 없음", body = ErrorResponse),
+        (status = 409, description = "추첨 전이거나 이미 마감함", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn close_selection(
     State(db): State<SqlitePool>,
     State(backups): State<Backups>,

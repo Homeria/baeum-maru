@@ -29,8 +29,8 @@ use super::service::changes as selection_changes;
 use crate::features::auth::middleware::CurrentStaff;
 use crate::features::terms::repository as terms;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
-use crate::http::error::ApiError;
 use crate::http::error::field_error;
+use crate::http::error::{ApiError, ErrorResponse};
 
 /// 선발 결과 요청 주소. 로그인한 요청만 받는 묶음에 들어간다 (ADR 0023).
 pub(crate) fn routes<S>(notices: &ChangeNotices) -> Router<S>
@@ -67,6 +67,18 @@ where
 }
 
 /// 학기에서 선발을 마감한 강좌들의 인원. 학기가 없으면 404.
+#[utoipa::path(
+    get,
+    path = "/api/terms/{term_id}/selection-results",
+    tag = "selection-results",
+    params(("term_id" = i64, Path, description = "학기 id")),
+    responses(
+        (status = 200, body = ClosedCourseListResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 404, description = "학기가 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn list_closed_courses(
     State(db): State<SqlitePool>,
     term_id: Result<Path<i64>, PathRejection>,
@@ -88,6 +100,19 @@ async fn list_closed_courses(
 }
 
 /// 마감한 강좌 하나의 선발 결과. 마감 전이면 409.
+#[utoipa::path(
+    get,
+    path = "/api/courses/{id}/selection-result",
+    tag = "selection-results",
+    params(("id" = i64, Path, description = "강좌 id")),
+    responses(
+        (status = 200, body = CourseResultResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 404, description = "강좌가 없음", body = ErrorResponse),
+        (status = 409, description = "선발 마감 전", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn get_course_result(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -142,6 +167,22 @@ async fn get_course_result(
 }
 
 /// 당첨이나 대기인 신청을 포기로 바꾼다(BR-C3). 성공하면 204.
+#[utoipa::path(
+    post,
+    path = "/api/applications/{id}/withdrawal",
+    tag = "selection-results",
+    params(("id" = i64, Path, description = "신청 id")),
+    request_body = WithdrawRequest,
+    responses(
+        (status = 204, description = "포기로 바꿈"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "신청이 없음", body = ErrorResponse),
+        (status = 409, description = "선발 마감 전, 바꿀 수 없는 상태", body = ErrorResponse),
+        (status = 422, description = "사유가 너무 김 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn withdraw(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -165,6 +206,21 @@ async fn withdraw(
 }
 
 /// 대기자에게 연락한 결과를 남긴다(BR-W2~W5). 성공하면 204. 빈자리 없이 수락하면 409.
+#[utoipa::path(
+    post,
+    path = "/api/applications/{id}/contacts",
+    tag = "selection-results",
+    params(("id" = i64, Path, description = "신청 id")),
+    request_body = ContactRequest,
+    responses(
+        (status = 204, description = "연락 결과를 남김"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "신청이 없음", body = ErrorResponse),
+        (status = 409, description = "선발 마감 전, 바꿀 수 없는 상태, 빈자리 없이 수락", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn record_contact(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -186,6 +242,22 @@ async fn record_contact(
 }
 
 /// 잘못 처리한 포기를 바로잡는다(BR-W8). 관리자만, 사유 필수. 성공하면 204.
+#[utoipa::path(
+    post,
+    path = "/api/applications/{id}/withdrawal-correction",
+    tag = "selection-results",
+    params(("id" = i64, Path, description = "신청 id")),
+    request_body = CorrectWithdrawalRequest,
+    responses(
+        (status = 204, description = "바로잡음"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "관리자가 아님", body = ErrorResponse),
+        (status = 404, description = "신청이 없음", body = ErrorResponse),
+        (status = 409, description = "선발 마감 전, 바꿀 수 없는 상태, 빈자리 없음", body = ErrorResponse),
+        (status = 422, description = "사유가 없거나 너무 김 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn correct_withdrawal(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -210,6 +282,20 @@ async fn correct_withdrawal(
 }
 
 /// 당첨자를 확정한다(BR-C2). 성공하면 204. 확정 받기를 끈 학기면 409.
+#[utoipa::path(
+    post,
+    path = "/api/applications/{id}/confirmation",
+    tag = "selection-results",
+    params(("id" = i64, Path, description = "신청 id")),
+    responses(
+        (status = 204, description = "확정함"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "신청이 없음", body = ErrorResponse),
+        (status = 409, description = "선발 마감 전, 바꿀 수 없는 상태, 확정 받기를 끈 학기", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn confirm(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -223,6 +309,22 @@ async fn confirm(
 }
 
 /// 잘못 누른 확정을 당첨으로 되돌린다(BR-C4). 관리자만, 사유 필수. 성공하면 204.
+#[utoipa::path(
+    post,
+    path = "/api/applications/{id}/confirmation-correction",
+    tag = "selection-results",
+    params(("id" = i64, Path, description = "신청 id")),
+    request_body = CorrectConfirmationRequest,
+    responses(
+        (status = 204, description = "당첨으로 되돌림"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "관리자가 아님", body = ErrorResponse),
+        (status = 404, description = "신청이 없음", body = ErrorResponse),
+        (status = 409, description = "선발 마감 전, 바꿀 수 없는 상태, 확정 받기를 끈 학기", body = ErrorResponse),
+        (status = 422, description = "사유가 없거나 너무 김 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn correct_confirmation(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,

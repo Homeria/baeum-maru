@@ -2656,10 +2656,1652 @@
           }
         }
       }
+    },
+    "/api/terms/{term_id}/applications": {
+      "get": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "회원이 이 학기에 낸 유효한 신청. 학기가 없으면 404.",
+        "operationId": "list_applications",
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "description": "학기 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "memberId",
+            "in": "query",
+            "description": "신청을 볼 회원.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "학기가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "회원 한 명의 신청 여러 건을 한 번에 저장한다(접수). 성공하면 201과 새 id들.",
+        "description": "규칙을 어기면 409 `RULES_BROKEN`과 어긴 규칙들(BR-A5). 사유를 적으면 받는다(BR-A6).",
+        "operationId": "submit_applications",
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "description": "학기 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitApplicationsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "저장함",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitApplicationsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음 (규칙 예외 사유, 우선 배정 사유를 적을 때는 그 권한도)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "학기, 회원, 강좌가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "추첨한 강좌, 끝난 학기, 신청 규칙 위반 (RULES_BROKEN과 violations, BR-A5)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terms/{term_id}/application-counts": {
+      "get": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "이 학기 강좌별 유효한 신청 인원. 학기가 없으면 404.",
+        "operationId": "list_application_counts",
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "description": "학기 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationCountListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "학기가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terms/{term_id}/intakes": {
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "새 회원과 그 회원의 신청을 한 번에 저장한다(신규 접수). 성공하면 201과 새 회원 id, 새 신청 id들.",
+        "description": "회원 칸과 신청 칸의 입력 오류는 한 422에 함께 담는다. 그 밖의 오류는 회원 등록, 신청과 같고,\n하나라도 막히면 회원도 신청도 저장하지 않는다.",
+        "operationId": "take_intake",
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "description": "학기 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntakeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "회원과 신청을 저장함",
+            "headers": {
+              "location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "새 회원의 주소"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "학기나 강좌가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "회원번호가 겹침, 추첨한 강좌, 끝난 학기, 신청 규칙 위반 (RULES_BROKEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "회원 칸이나 신청 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/applications/{id}": {
+      "delete": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "접수됨 신청을 지우고 삭제 기록을 남긴다(BR-D1~D3). 성공하면 204(본문 없음).",
+        "description": "본문의 사유는 선택이다. 선발 뒤의 신청이면 409.",
+        "operationId": "delete_application",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "신청 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteApplicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "지우고 삭제 기록을 남김"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "신청이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "접수됨이 아닌 신청 (BR-D1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "사유가 너무 김 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/applications/{id}/priority-reasons": {
+      "put": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "신청의 우선 배정 사유를 본문 목록으로 바꾼다(BR-S12, BR-S13). 바뀐 것은 기록한다(BR-S14).",
+        "description": "추첨한 강좌면 그 추첨이 취소되고 응답의 `lotteryCancelled`가 `true`다. 마감한 강좌면 409.",
+        "operationId": "set_priority_reasons",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "신청 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPriorityReasonsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetPriorityReasonsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "신청이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "바꿀 수 없는 신청이거나 선발을 마감한 강좌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "없는 사유 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terms/{term_id}/selections": {
+      "get": {
+        "tags": [
+          "lotteries"
+        ],
+        "summary": "학기 강좌마다 선발 단계. 학기가 없으면 404.",
+        "operationId": "list_selections",
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "description": "학기 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectionListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "학기가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/courses/{id}/lottery": {
+      "get": {
+        "tags": [
+          "lotteries"
+        ],
+        "summary": "강좌 하나의 추첨 화면. 강좌가 없으면 404.",
+        "operationId": "get_lottery",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "강좌 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseLotteryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "강좌가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "lotteries"
+        ],
+        "summary": "강좌를 추첨한다. 이미 추첨했으면 다시 추첨한다(BR-L4). 성공하면 추첨 화면을 돌려준다.",
+        "description": "시드는 지금(멈춤을 누른 순간) 운영체제 난수로 만든다(ADR 0016).",
+        "operationId": "run_lottery",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "강좌 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "추첨함",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseLotteryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음, 호스트 PC가 아님 (BR-L6)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "강좌가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "선발을 마감함, 신청자가 없음, 우선 배정이 정원을 넘음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/courses/{id}/selection-closure": {
+      "post": {
+        "tags": [
+          "lotteries"
+        ],
+        "summary": "강좌의 선발을 마감한다(BR-L5). 성공하면 204(본문 없음).",
+        "operationId": "close_selection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "강좌 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "마감함"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음, 호스트 PC가 아님 (BR-L6)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "강좌가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "추첨 전이거나 이미 마감함",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terms/{term_id}/selection-results": {
+      "get": {
+        "tags": [
+          "selection-results"
+        ],
+        "summary": "학기에서 선발을 마감한 강좌들의 인원. 학기가 없으면 404.",
+        "operationId": "list_closed_courses",
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "description": "학기 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosedCourseListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "학기가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/courses/{id}/selection-result": {
+      "get": {
+        "tags": [
+          "selection-results"
+        ],
+        "summary": "마감한 강좌 하나의 선발 결과. 마감 전이면 409.",
+        "operationId": "get_course_result",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "강좌 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseResultResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "강좌가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "선발 마감 전",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/applications/{id}/withdrawal": {
+      "post": {
+        "tags": [
+          "selection-results"
+        ],
+        "summary": "당첨이나 대기인 신청을 포기로 바꾼다(BR-C3). 성공하면 204.",
+        "operationId": "withdraw",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "신청 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "포기로 바꿈"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "신청이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "선발 마감 전, 바꿀 수 없는 상태",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "사유가 너무 김 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/applications/{id}/contacts": {
+      "post": {
+        "tags": [
+          "selection-results"
+        ],
+        "summary": "대기자에게 연락한 결과를 남긴다(BR-W2~W5). 성공하면 204. 빈자리 없이 수락하면 409.",
+        "operationId": "record_contact",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "신청 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "연락 결과를 남김"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "신청이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "선발 마감 전, 바꿀 수 없는 상태, 빈자리 없이 수락",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/applications/{id}/withdrawal-correction": {
+      "post": {
+        "tags": [
+          "selection-results"
+        ],
+        "summary": "잘못 처리한 포기를 바로잡는다(BR-W8). 관리자만, 사유 필수. 성공하면 204.",
+        "operationId": "correct_withdrawal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "신청 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectWithdrawalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "바로잡음"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "관리자가 아님",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "신청이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "선발 마감 전, 바꿀 수 없는 상태, 빈자리 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "사유가 없거나 너무 김 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/applications/{id}/confirmation": {
+      "post": {
+        "tags": [
+          "selection-results"
+        ],
+        "summary": "당첨자를 확정한다(BR-C2). 성공하면 204. 확정 받기를 끈 학기면 409.",
+        "operationId": "confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "신청 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "확정함"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "신청이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "선발 마감 전, 바꿀 수 없는 상태, 확정 받기를 끈 학기",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/applications/{id}/confirmation-correction": {
+      "post": {
+        "tags": [
+          "selection-results"
+        ],
+        "summary": "잘못 누른 확정을 당첨으로 되돌린다(BR-C4). 관리자만, 사유 필수. 성공하면 204.",
+        "operationId": "correct_confirmation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "신청 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectConfirmationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "당첨으로 되돌림"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "관리자가 아님",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "신청이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "선발 마감 전, 바꿀 수 없는 상태, 확정 받기를 끈 학기",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "사유가 없거나 너무 김 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terms/{term_id}/roster-exports": {
+      "post": {
+        "tags": [
+          "rosters"
+        ],
+        "summary": "학기에서 선발을 마감한 강좌들의 결과 명단을 Excel로 만든다.",
+        "description": "학기가 없으면 404, 마감한 강좌가 없으면 409, 그 종류에서 고를 수 없는 칸이면 422.",
+        "operationId": "export_roster",
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "description": "학기 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RosterExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Excel 파일 (.xlsx)",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음 (원본 명단, 출석부)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "학기가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "마감한 강좌가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "그 종류에서 고를 수 없는 칸 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AdditionalOutcomeResponse": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "바로 당첨.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "selected"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "이 대기 순번으로 대기.",
+            "required": [
+              "waitlist_number",
+              "kind"
+            ],
+            "properties": {
+              "waitlist_number": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "waitlisted"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "추가 신청의 결과(BR-X2). 예: `{ \"kind\": \"waitlisted\", \"waitlistNumber\": 3 }`"
+      },
+      "ApplicationCountListResponse": {
+        "type": "object",
+        "description": "`GET /api/terms/{termId}/application-counts` 응답. 신청이 없는 강좌는 빠진다.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApplicationCountResponse"
+            }
+          }
+        }
+      },
+      "ApplicationCountResponse": {
+        "type": "object",
+        "description": "강좌 하나의 유효한 신청 인원.",
+        "required": [
+          "courseId",
+          "count"
+        ],
+        "properties": {
+          "courseId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ApplicationListResponse": {
+        "type": "object",
+        "description": "`GET /api/terms/{termId}/applications` 응답. 접수한 순서.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApplicationResponse"
+            }
+          }
+        }
+      },
+      "ApplicationResponse": {
+        "type": "object",
+        "description": "회원의 신청 하나.",
+        "required": [
+          "id",
+          "courseId",
+          "submittedAt",
+          "overriddenRules",
+          "priorityReasonIds"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "courseId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "submittedAt": {
+            "type": "string",
+            "description": "UTC, ISO 8601"
+          },
+          "overriddenRules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApplicationRuleCode"
+            },
+            "description": "예외를 받은 규칙."
+          },
+          "priorityReasonIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "붙은 우선 배정 사유 id. id 순서."
+          }
+        }
+      },
       "ApplicationRuleCode": {
         "type": "string",
         "description": "신청 규칙. DB와 같은 이름.",
@@ -2669,6 +4311,108 @@
           "no_same_subject",
           "max_applications"
         ]
+      },
+      "ClosedCourseListResponse": {
+        "type": "object",
+        "description": "`GET /api/terms/{termId}/selection-results` 응답. 선발을 마감한 강좌만, 강좌 id 순.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClosedCourseResponse"
+            }
+          }
+        }
+      },
+      "ClosedCourseResponse": {
+        "type": "object",
+        "description": "마감한 강좌 하나의 인원.",
+        "required": [
+          "courseId",
+          "capacity",
+          "selected",
+          "waitlisted",
+          "openSeats",
+          "nextAdditional"
+        ],
+        "properties": {
+          "courseId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "selected": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "waitlisted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "openSeats": {
+            "type": "integer",
+            "description": "정원 - 당첨(BR-W1).",
+            "minimum": 0
+          },
+          "nextAdditional": {
+            "$ref": "#/components/schemas/AdditionalOutcomeResponse",
+            "description": "지금 추가 신청을 하나 받으면 어떻게 되는지(BR-X2). 신청 화면이 미리 보여 준다."
+          }
+        }
+      },
+      "ContactRequest": {
+        "type": "object",
+        "description": "`POST /api/applications/{id}/contacts` 본문.",
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/ContactResultCode"
+          }
+        }
+      },
+      "ContactResultCode": {
+        "type": "string",
+        "description": "대기자에게 연락한 결과(BR-W2).",
+        "enum": [
+          "accepted",
+          "declined",
+          "unreachable"
+        ]
+      },
+      "CorrectConfirmationRequest": {
+        "type": "object",
+        "description": "`POST /api/applications/{id}/confirmation-correction` 본문.",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "바로잡는 사유(BR-C4). 필수."
+          }
+        }
+      },
+      "CorrectWithdrawalRequest": {
+        "type": "object",
+        "description": "`POST /api/applications/{id}/withdrawal-correction` 본문.",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "바로잡는 사유(BR-W8). 필수."
+          }
+        }
       },
       "CourseListResponse": {
         "type": "object",
@@ -2681,6 +4425,65 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CourseResponse"
+            }
+          }
+        }
+      },
+      "CourseLotteryResponse": {
+        "type": "object",
+        "description": "`GET·POST /api/courses/{id}/lottery` 응답. 추첨 화면에 보여 줄 것.",
+        "required": [
+          "capacity",
+          "stage",
+          "entrants",
+          "selectedCount",
+          "canDraw"
+        ],
+        "properties": {
+          "capacity": {
+            "type": "integer",
+            "format": "int32",
+            "description": "추첨 뒤면 추첨한 때의 정원, 추첨 전이면 지금 정원.",
+            "minimum": 0
+          },
+          "stage": {
+            "$ref": "#/components/schemas/SelectionStageCode"
+          },
+          "entrants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntrantResponse"
+            },
+            "description": "자리 보장 신청이 늘 맨 앞. 그 뒤는 추첨 전이면 접수한 순서, 추첨 뒤면 뽑힌 순서."
+          },
+          "selectedCount": {
+            "type": "integer",
+            "description": "추첨 뒤 `entrants`의 앞에서 몇 명이 당첨인지(자리 보장 포함). 나머지는 차례로 대기 순번 1, 2, … 추첨 전이면 0.",
+            "minimum": 0
+          },
+          "canDraw": {
+            "type": "boolean",
+            "description": "이 직원이 이 PC에서 추첨·재추첨·마감을 할 수 있는지(역할과 BR-L6)."
+          }
+        }
+      },
+      "CoursePrioritiesRequest": {
+        "type": "object",
+        "description": "고른 강좌 하나에 붙일 우선 배정 사유들.",
+        "required": [
+          "courseId",
+          "reasonIds"
+        ],
+        "properties": {
+          "courseId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reasonIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
             }
           }
         }
@@ -2807,6 +4610,76 @@
           }
         }
       },
+      "CourseResultResponse": {
+        "type": "object",
+        "description": "`GET /api/courses/{id}/selection-result` 응답.",
+        "required": [
+          "capacity",
+          "openSeats",
+          "selected",
+          "waitlisted",
+          "withdrawn",
+          "canRecord",
+          "canCorrect"
+        ],
+        "properties": {
+          "capacity": {
+            "type": "integer",
+            "format": "int32",
+            "description": "지금 정원.",
+            "minimum": 0
+          },
+          "openSeats": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "selected": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SelectedResponse"
+            },
+            "description": "자리 보장 다음에 뽑힌 순서."
+          },
+          "waitlisted": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WaitingResponse"
+            },
+            "description": "대기 순번 순서."
+          },
+          "withdrawn": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WithdrawnResponse"
+            }
+          },
+          "canRecord": {
+            "type": "boolean",
+            "description": "이 직원이 포기와 연락 결과를 남길 수 있는지(BR-C3, BR-W2)."
+          },
+          "canCorrect": {
+            "type": "boolean",
+            "description": "이 직원이 잘못 처리 바로잡기를 할 수 있는지(BR-W8). 관리자만."
+          }
+        }
+      },
+      "CourseStageResponse": {
+        "type": "object",
+        "description": "강좌 하나의 선발 단계.",
+        "required": [
+          "courseId",
+          "stage"
+        ],
+        "properties": {
+          "courseId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/SelectionStageCode"
+          }
+        }
+      },
       "CreateCourseResponse": {
         "type": "object",
         "description": "`POST /api/terms/{termId}/courses` 응답.",
@@ -2902,6 +4775,45 @@
             "type": "integer",
             "format": "int64",
             "description": "새 학기의 DB id."
+          }
+        }
+      },
+      "DeleteApplicationRequest": {
+        "type": "object",
+        "description": "`DELETE /api/applications/{id}` 본문.",
+        "properties": {
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "지우는 사유(BR-D3). 선택."
+          }
+        }
+      },
+      "EntrantResponse": {
+        "type": "object",
+        "description": "추첨 화면의 신청자 한 명. 화면은 `이름(회원번호)`로 보여 준다.",
+        "required": [
+          "applicationId",
+          "memberName",
+          "memberNo",
+          "guaranteed"
+        ],
+        "properties": {
+          "applicationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "memberName": {
+            "type": "string"
+          },
+          "memberNo": {
+            "type": "string"
+          },
+          "guaranteed": {
+            "type": "boolean",
+            "description": "자리 보장으로 당첨되는 신청(BR-S4). 사유 이름은 싣지 않는다(BR-S15)."
           }
         }
       },
@@ -3100,6 +5012,74 @@
             "description": "없으면 `null`."
           }
         }
+      },
+      "IntakeRequest": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/MemberRequest"
+          },
+          {
+            "type": "object",
+            "required": [
+              "courseIds",
+              "priorities"
+            ],
+            "properties": {
+              "courseIds": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "description": "고른 순서. 한 개 이상."
+              },
+              "overrideReason": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "규칙 예외 사유(BR-A6). 규칙을 어기지 않았으면 `null`."
+              },
+              "priorities": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CoursePrioritiesRequest"
+                },
+                "description": "고른 강좌마다 붙일 우선 배정 사유(BR-S12). 사유를 붙이지 않는 강좌는 빼도 된다."
+              }
+            }
+          }
+        ],
+        "description": "`POST /api/terms/{termId}/intakes` 본문. 확인 전이다.\n\n회원 칸은 `POST /api/members`, 신청 칸은 `POST /api/terms/{termId}/applications`(`memberId` 빼고)와\n같고 한 층에 둔다. 입력 오류의 칸 이름도 두 요청과 같다.\n\n회원 정보가 그대로 들어 있어 `Debug`를 붙이지 않는다 (로그에 찍히지 않게)."
+      },
+      "IntakeResponse": {
+        "type": "object",
+        "description": "`POST /api/terms/{termId}/intakes` 응답. 새 회원 id와 새 신청(고른 순서).",
+        "required": [
+          "memberId",
+          "items"
+        ],
+        "properties": {
+          "memberId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubmittedResponse"
+            }
+          }
+        }
+      },
+      "MaskCharCode": {
+        "type": "string",
+        "description": "가림 글자(BR-P7).",
+        "enum": [
+          "circle",
+          "asterisk",
+          "x"
+        ]
       },
       "MemberListItem": {
         "type": "object",
@@ -3328,6 +5308,27 @@
           }
         }
       },
+      "ResultMemberResponse": {
+        "type": "object",
+        "description": "결과 목록의 회원 한 명. 화면은 `이름(회원번호)`로 보여 준다.",
+        "required": [
+          "applicationId",
+          "memberName",
+          "memberNo"
+        ],
+        "properties": {
+          "applicationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "memberName": {
+            "type": "string"
+          },
+          "memberNo": {
+            "type": "string"
+          }
+        }
+      },
       "RoomListResponse": {
         "type": "object",
         "description": "`GET /api/rooms` 응답. 강의실은 적어서 쪽을 나누지 않는다.",
@@ -3395,6 +5396,64 @@
             "type": "string"
           }
         }
+      },
+      "RosterColumnCode": {
+        "type": "string",
+        "description": "명단 칸(BR-P2~P5, BR-P12). 우선 배정 사유와 포기 사유는 없다(BR-P8).",
+        "enum": [
+          "course_name",
+          "capacity",
+          "result",
+          "waitlist_number",
+          "name",
+          "member_no",
+          "phone_number",
+          "birth_date",
+          "gender",
+          "guaranteed"
+        ]
+      },
+      "RosterExportRequest": {
+        "type": "object",
+        "description": "`POST /api/terms/{termId}/roster-exports` 본문. 응답은 Excel 파일(.xlsx)이다.",
+        "required": [
+          "kind",
+          "include",
+          "mask",
+          "maskChar"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/RosterKindCode"
+          },
+          "include": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RosterColumnCode"
+            },
+            "description": "넣을 칸. 늘 넣는 칸은 적지 않아도 들어간다."
+          },
+          "mask": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RosterColumnCode"
+            },
+            "description": "가릴 칸. 넣지 않은 칸은 무시한다. 게시용 연락처·생년월일은 적지 않아도 가린다.\n출석부는 이름, 회원번호, 연락처, 생년월일을 가릴 수 있다."
+          },
+          "maskChar": {
+            "$ref": "#/components/schemas/MaskCharCode"
+          }
+        }
+      },
+      "RosterKindCode": {
+        "type": "string",
+        "description": "결과 명단 종류(BR-P1).",
+        "enum": [
+          "raw",
+          "posted_by_course",
+          "posted_by_member",
+          "attendance"
+        ]
       },
       "RuleViolationResponse": {
         "type": "object",
@@ -3516,6 +5575,89 @@
           }
         }
       },
+      "SelectedResponse": {
+        "type": "object",
+        "description": "당첨자 한 명.",
+        "required": [
+          "member",
+          "guaranteed",
+          "confirmed"
+        ],
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/ResultMemberResponse"
+          },
+          "guaranteed": {
+            "type": "boolean",
+            "description": "자리 보장으로 당첨(BR-S4)."
+          },
+          "waitlistNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "대기에서 승격했으면 그때의 대기 순번, 아니면 `null`.",
+            "minimum": 0
+          },
+          "confirmed": {
+            "type": "boolean",
+            "description": "확정했다(BR-C2). 확정 받기를 끈 학기는 늘 `false`다."
+          }
+        }
+      },
+      "SelectionListResponse": {
+        "type": "object",
+        "description": "`GET /api/terms/{termId}/selections` 응답. 학기의 모든 강좌, 강좌 id 순.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourseStageResponse"
+            }
+          }
+        }
+      },
+      "SelectionStageCode": {
+        "type": "string",
+        "description": "강좌의 선발 단계. DB 기록에서 계산한다.",
+        "enum": [
+          "not_drawn",
+          "drawn",
+          "closed"
+        ]
+      },
+      "SetPriorityReasonsRequest": {
+        "type": "object",
+        "description": "`PUT /api/applications/{id}/priority-reasons` 본문. 이 목록으로 바꾼다. 빈 목록이면 모두 뗀다.",
+        "required": [
+          "reasonIds"
+        ],
+        "properties": {
+          "reasonIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "SetPriorityReasonsResponse": {
+        "type": "object",
+        "description": "`PUT /api/applications/{id}/priority-reasons` 응답.",
+        "required": [
+          "lotteryCancelled"
+        ],
+        "properties": {
+          "lotteryCancelled": {
+            "type": "boolean",
+            "description": "BR-S13: 추첨한 강좌라 추첨이 취소되고 추첨 전으로 돌아갔다."
+          }
+        }
+      },
       "SubjectListResponse": {
         "type": "object",
         "description": "`GET /api/subjects` 응답. 과목은 적어서 쪽을 나누지 않는다.",
@@ -3571,6 +5713,87 @@
               "null"
             ],
             "description": "없으면 `null`."
+          }
+        }
+      },
+      "SubmitApplicationsRequest": {
+        "type": "object",
+        "description": "`POST /api/terms/{termId}/applications` 본문. 확인 전이다.",
+        "required": [
+          "memberId",
+          "courseIds",
+          "priorities"
+        ],
+        "properties": {
+          "memberId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "courseIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "고른 순서. 한 개 이상."
+          },
+          "overrideReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "규칙 예외 사유(BR-A6). 규칙을 어기지 않았으면 `null`."
+          },
+          "priorities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoursePrioritiesRequest"
+            },
+            "description": "고른 강좌마다 붙일 우선 배정 사유(BR-S12). 사유를 붙이지 않는 강좌는 빼도 된다."
+          }
+        }
+      },
+      "SubmitApplicationsResponse": {
+        "type": "object",
+        "description": "`POST /api/terms/{termId}/applications` 응답. 새 신청, 고른 순서.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubmittedResponse"
+            }
+          }
+        }
+      },
+      "SubmittedResponse": {
+        "type": "object",
+        "description": "저장한 신청 하나.",
+        "required": [
+          "id",
+          "courseId"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "courseId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "additional": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AdditionalOutcomeResponse",
+                "description": "추가 신청(BR-X2)이면 그 결과. 보통 신청(접수됨)이면 `null`."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -3780,6 +6003,91 @@
             "minimum": 0
           }
         }
+      },
+      "WaitingResponse": {
+        "type": "object",
+        "description": "대기자 한 명.",
+        "required": [
+          "member",
+          "waitlistNumber",
+          "contactTurn"
+        ],
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/ResultMemberResponse"
+          },
+          "phoneNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "연락처(BR-W2). 포기·연락을 남길 수 없는 역할이면 `null`."
+          },
+          "waitlistNumber": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastContact": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ContactResultCode",
+                "description": "마지막 연락 결과. 연락한 적이 없으면 `null`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contactTurn": {
+            "type": "boolean",
+            "description": "지금 연락할 차례(BR-W1)."
+          }
+        }
+      },
+      "WithdrawRequest": {
+        "type": "object",
+        "description": "`POST /api/applications/{id}/withdrawal` 본문.",
+        "properties": {
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "포기 사유(BR-C3). 선택."
+          }
+        }
+      },
+      "WithdrawnFromCode": {
+        "type": "string",
+        "description": "포기하기 전 상태(BR-W8).",
+        "enum": [
+          "selected",
+          "waitlisted"
+        ]
+      },
+      "WithdrawnResponse": {
+        "type": "object",
+        "description": "포기한 사람 한 명.",
+        "required": [
+          "member",
+          "withdrawnFrom"
+        ],
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/ResultMemberResponse"
+          },
+          "withdrawnFrom": {
+            "$ref": "#/components/schemas/WithdrawnFromCode"
+          },
+          "waitlistNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "추첨 때 받은 대기 순번. 당첨에서 바로 포기했으면 `null`.",
+            "minimum": 0
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -3834,6 +6142,22 @@
     {
       "name": "courses",
       "description": "강좌 (BR-T3, BR-T4, BR-T6)와 새 학기 준비 (BR-T7)"
+    },
+    {
+      "name": "applications",
+      "description": "신청과 신규 접수 (BR-A1~A7, BR-S3, BR-S13, BR-X1~X2)"
+    },
+    {
+      "name": "lotteries",
+      "description": "추첨과 선발 마감 (BR-L1~L6, BR-S3)"
+    },
+    {
+      "name": "selection-results",
+      "description": "선발 결과, 포기, 대기자 연락, 확정 (BR-C1~C5, BR-W1~W8, BR-X1~X3)"
+    },
+    {
+      "name": "rosters",
+      "description": "결과 명단 Excel (BR-P1~P11)"
     }
   ]
 }

@@ -3,9 +3,10 @@
 use baeum_domain::{MaskChar, RosterColumn, RosterKind};
 use serde::Deserialize;
 use ts_rs::TS;
+use utoipa::ToSchema;
 
 /// 결과 명단 종류(BR-P1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum RosterKindCode {
@@ -27,7 +28,7 @@ impl From<RosterKindCode> for RosterKind {
 }
 
 /// 명단 칸(BR-P2~P5, BR-P12). 우선 배정 사유와 포기 사유는 없다(BR-P8).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum RosterColumnCode {
@@ -61,7 +62,7 @@ impl From<RosterColumnCode> for RosterColumn {
 }
 
 /// 가림 글자(BR-P7).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum MaskCharCode {
@@ -81,7 +82,7 @@ impl From<MaskCharCode> for MaskChar {
 }
 
 /// `POST /api/terms/{termId}/roster-exports` 본문. 응답은 Excel 파일(.xlsx)이다.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct RosterExportRequest {

@@ -7,7 +7,10 @@
 use utoipa::openapi::security::{ApiKey, ApiKeyValue, HttpAuthScheme, HttpBuilder, SecurityScheme};
 use utoipa::{Modify, OpenApi};
 
-use crate::features::{courses, instructors, members, priority_reasons, rooms, subjects, terms};
+use crate::features::{
+    applications, courses, instructors, lotteries, members, priority_reasons, rooms, rosters,
+    selection_results, subjects, terms,
+};
 use crate::http::error::ErrorResponse;
 use crate::http::version;
 
@@ -61,6 +64,24 @@ use crate::http::version;
         courses::handler::update_course,
         courses::handler::delete_course,
         courses::handler::setup_term,
+        applications::handler::list_applications,
+        applications::handler::list_application_counts,
+        applications::handler::submit_applications,
+        applications::handler::take_intake,
+        applications::handler::delete_application,
+        applications::handler::set_priority_reasons,
+        lotteries::handler::list_selections,
+        lotteries::handler::get_lottery,
+        lotteries::handler::run_lottery,
+        lotteries::handler::close_selection,
+        selection_results::handler::list_closed_courses,
+        selection_results::handler::get_course_result,
+        selection_results::handler::withdraw,
+        selection_results::handler::record_contact,
+        selection_results::handler::correct_withdrawal,
+        selection_results::handler::confirm,
+        selection_results::handler::correct_confirmation,
+        rosters::handler::export_roster,
     ),
     components(schemas(ErrorResponse)),
     modifiers(&Security),
@@ -74,6 +95,10 @@ use crate::http::version;
         (name = "priority-reasons", description = "우선 배정 사유 (BR-S10)"),
         (name = "terms", description = "학기 (BR-T1, BR-T2, BR-T5)"),
         (name = "courses", description = "강좌 (BR-T3, BR-T4, BR-T6)와 새 학기 준비 (BR-T7)"),
+        (name = "applications", description = "신청과 신규 접수 (BR-A1~A7, BR-S3, BR-S13, BR-X1~X2)"),
+        (name = "lotteries", description = "추첨과 선발 마감 (BR-L1~L6, BR-S3)"),
+        (name = "selection-results", description = "선발 결과, 포기, 대기자 연락, 확정 (BR-C1~C5, BR-W1~W8, BR-X1~X3)"),
+        (name = "rosters", description = "결과 명단 Excel (BR-P1~P11)"),
     )
 )]
 pub(crate) struct ApiDocs;
