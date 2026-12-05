@@ -1,4 +1,4 @@
-import type { ChangeKind } from "../../../api/generated/ChangeKind";
+import type { ChangeKind } from "../../api/generated/ChangeKind";
 
 /**
  * 변경 알림의 종류마다 다시 받을 목록의 키(앞부분).

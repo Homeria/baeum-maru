@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
-import { NO_FORM_ERRORS } from "../../../components/form/formErrors";
+import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";

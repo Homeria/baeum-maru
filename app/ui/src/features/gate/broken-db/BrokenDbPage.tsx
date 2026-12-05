@@ -8,13 +8,13 @@ import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { SelectField } from "../../../components/ui/SelectField";
+import { formatHostDateTime } from "../../../lib/dates";
 import type { RestoreSource } from "../../workspace/backups/api";
 import {
   BACKUP_KIND_LABELS,
-  formatTakenAt,
   previewLines,
 } from "../../workspace/backups/backupData";
-import authStyles from "../auth/auth.module.css";
+import authStyles from "../../../components/shell/gateForm.module.css";
 import { previewBrokenDbBackup, restoreBrokenDb } from "./api";
 
 /** {@link BrokenDbPage}의 속성. */
@@ -145,7 +145,7 @@ export function BrokenDbPage({ startup }: BrokenDbPageProps) {
             <option value="">백업 목록에서 고르기</option>
             {startup.backups.map((backup) => (
               <option key={backup.fileName} value={backup.fileName}>
-                {formatTakenAt(backup.takenAt)} ·{" "}
+                {formatHostDateTime(backup.takenAt)} ·{" "}
                 {BACKUP_KIND_LABELS[backup.kind]}
               </option>
             ))}

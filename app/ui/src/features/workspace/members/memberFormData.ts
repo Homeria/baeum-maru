@@ -5,8 +5,8 @@ import {
   firstErrorField as firstOf,
   formErrorsFrom,
   type FormErrors,
-} from "../../../components/form/formErrors";
-import { formatPhoneNumber } from "./formatPhoneNumber";
+} from "../../../api/formErrors";
+import { formatPhoneNumber } from "../../../lib/phone";
 
 /** 입력 칸 이름. 호스트 오류의 `field`와 같다. */
 export type MemberField = keyof MemberRequest;

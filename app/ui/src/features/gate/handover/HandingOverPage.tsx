@@ -4,7 +4,7 @@ import { SplitAuthLayout } from "../../../components/shell/SplitAuthLayout";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import authStyles from "../auth/auth.module.css";
+import authStyles from "../../../components/shell/gateForm.module.css";
 import { abortHandover, handoverFile, saveHandoverFile } from "./api";
 import { fileLines } from "./handoverData";
 

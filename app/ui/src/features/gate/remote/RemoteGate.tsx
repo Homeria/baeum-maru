@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { SplitAuthLayout } from "../../../components/shell/SplitAuthLayout";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import authStyles from "../auth/auth.module.css";
+import authStyles from "../../../components/shell/gateForm.module.css";
 import { TakeOverPage } from "../handover/TakeOverPage";
 import { RunModeSwitch } from "../run-mode/RunModeSwitch";
 import { AddressForm } from "./AddressForm";

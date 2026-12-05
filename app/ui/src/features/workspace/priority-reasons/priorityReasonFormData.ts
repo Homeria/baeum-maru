@@ -5,7 +5,7 @@ import {
   firstErrorField as firstOf,
   formErrorsFrom,
   type FormErrors,
-} from "../../../components/form/formErrors";
+} from "../../../api/formErrors";
 
 /** 입력 칸 이름. 호스트 오류의 `field`와 같다. */
 export type PriorityReasonField = keyof PriorityReasonRequest;

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HostError } from "../../../api/client";
 import type { AdditionalOutcomeResponse } from "../../../api/generated/AdditionalOutcomeResponse";
 import type { RuleViolationResponse } from "../../../api/generated/RuleViolationResponse";
-import { NO_FORM_ERRORS } from "../../../components/form/formErrors";
+import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";

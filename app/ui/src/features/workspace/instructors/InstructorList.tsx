@@ -7,7 +7,7 @@ import {
   type DataTableColumn,
 } from "../../../components/surface/DataTable";
 import { Button } from "../../../components/ui/Button";
-import { formatPhoneNumber } from "../members/formatPhoneNumber";
+import { formatPhoneNumber } from "../../../lib/phone";
 import {
   duplicateInstructorNames,
   instructorLabel,

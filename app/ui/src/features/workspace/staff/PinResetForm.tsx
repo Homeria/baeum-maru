@@ -5,7 +5,7 @@ import {
   NO_FORM_ERRORS,
   formErrorsFrom,
   type FormErrors,
-} from "../../../components/form/formErrors";
+} from "../../../api/formErrors";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";

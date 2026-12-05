@@ -2,7 +2,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { RoleCode } from "../../../api/generated/RoleCode";
 import type { StaffResponse } from "../../../api/generated/StaffResponse";
-import { NO_FORM_ERRORS } from "../../../components/form/formErrors";
+import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import { Drawer } from "../../../components/overlay/Drawer";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";

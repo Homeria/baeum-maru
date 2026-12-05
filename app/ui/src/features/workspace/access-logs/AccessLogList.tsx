@@ -8,11 +8,8 @@ import {
 } from "../../../components/surface/DataTable";
 import { Button } from "../../../components/ui/Button";
 import { StatusPill } from "../../../components/ui/StatusPill";
-import {
-  ACCESS_EVENT_LABELS,
-  formatOccurredAt,
-  isFailure,
-} from "./accessLogData";
+import { formatLocalDateTime } from "../../../lib/dates";
+import { ACCESS_EVENT_LABELS, isFailure } from "./accessLogData";
 import { listAccessLogs } from "./api";
 import styles from "./AccessLogList.module.css";
 
@@ -36,7 +33,7 @@ export function AccessLogList() {
       header: "시각",
       width: "200px",
       isRowHeader: true,
-      render: (item) => formatOccurredAt(item.occurredAt),
+      render: (item) => formatLocalDateTime(item.occurredAt),
     },
     {
       key: "staffName",

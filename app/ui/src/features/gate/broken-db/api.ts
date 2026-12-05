@@ -1,4 +1,3 @@
-import { invoke } from "@tauri-apps/api/core";
 import type { RestoreSource } from "../../workspace/backups/api";
 import type { RestorePreviewResponse } from "../../../api/generated/RestorePreviewResponse";
 import type { RestoreRequest } from "../../../api/generated/RestoreRequest";
@@ -11,7 +10,7 @@ import { invokeCommand } from "../../../api/appCommands";
  * 서버가 아니라 앱에 묻는다. DB가 깨지면 서버를 띄우지 않기 때문이다.
  */
 export function startupState(): Promise<StartupStateResponse> {
-  return invoke<StartupStateResponse>("startup_state");
+  return invokeCommand<StartupStateResponse>("startup_state");
 }
 
 /** DB가 깨졌을 때 고른 백업의 미리보기. */

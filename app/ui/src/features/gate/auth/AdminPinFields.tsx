@@ -1,6 +1,6 @@
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { TextField } from "../../../components/ui/TextField";
-import authStyles from "./auth.module.css";
+import authStyles from "../../../components/shell/gateForm.module.css";
 
 /** 고를 수 있는 관리자 한 명. */
 export interface AdminChoice {

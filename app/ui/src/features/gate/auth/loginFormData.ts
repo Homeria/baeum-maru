@@ -1,10 +1,7 @@
 import type { LoginRequest } from "../../../api/generated/LoginRequest";
 import type { LoginStaffResponse } from "../../../api/generated/LoginStaffResponse";
 import type { RoleCode } from "../../../api/generated/RoleCode";
-import {
-  formErrorsFrom,
-  type FormErrors,
-} from "../../../components/form/formErrors";
+import { formErrorsFrom, type FormErrors } from "../../../api/formErrors";
 import { ROLE_ORDER } from "./roles";
 
 /** 입력 칸 이름. 호스트 오류의 `field`와 같다. */

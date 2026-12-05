@@ -6,7 +6,8 @@ import {
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { Checkbox } from "../../../components/ui/Checkbox";
-import authStyles from "./auth.module.css";
+import { formatKoreanDate } from "../../../lib/dates";
+import authStyles from "../../../components/shell/gateForm.module.css";
 
 const SETUP_RECOVERY_STEPS: readonly SplitAuthStep[] = [
   { label: "관리자 계정 만들기", status: "done" },
@@ -40,7 +41,7 @@ export function RecoveryCodeNotice({
   onDone,
 }: RecoveryCodeNoticeProps) {
   const [kept, setKept] = useState(false);
-  const issuedOn = new Date().toLocaleDateString("ko-KR");
+  const issuedOn = formatKoreanDate();
   const isSetup = mode === "setup";
 
   return (

@@ -4,7 +4,7 @@ import { chooseRunMode } from "../../../api/runMode";
 import { SplitAuthLayout } from "../../../components/shell/SplitAuthLayout";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import authStyles from "../auth/auth.module.css";
+import authStyles from "../../../components/shell/gateForm.module.css";
 import { TakeOverPage } from "../handover/TakeOverPage";
 import type { ChoosableRunMode } from "./ChangeRunModeDialog";
 import runModeStyles from "./runMode.module.css";

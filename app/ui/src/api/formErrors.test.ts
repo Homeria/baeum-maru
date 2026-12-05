@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { HostError } from "../../api/client";
+import { HostError } from "./client";
 import { firstErrorField, formErrorsFrom } from "./formErrors";
 
 const FIELDS = ["name", "phoneNumber", "floor"] as const;

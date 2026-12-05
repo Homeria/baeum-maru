@@ -12,6 +12,7 @@ import {
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { StatusPill } from "../../../components/ui/StatusPill";
+import { formatHostDateTime } from "../../../lib/dates";
 import { HandoverDialog } from "../../gate/handover/HandoverDialog";
 import {
   createBackup,
@@ -23,7 +24,6 @@ import {
 import {
   BACKUP_KIND_LABELS,
   formatSize,
-  formatTakenAt,
   kindText,
   restoreOutcomeText,
   secondLocationWarning,
@@ -56,7 +56,7 @@ export function BackupPanel() {
   const backupNow = useMutation({
     mutationFn: createBackup,
     onSuccess: async (created) => {
-      setNotice(`백업했습니다 (${formatTakenAt(created.takenAt)})`);
+      setNotice(`백업했습니다 (${formatHostDateTime(created.takenAt)})`);
       await refresh();
     },
   });
@@ -130,7 +130,7 @@ export function BackupPanel() {
       key: "takenAt",
       header: "시각",
       isRowHeader: true,
-      render: (item) => formatTakenAt(item.takenAt),
+      render: (item) => formatHostDateTime(item.takenAt),
     },
     {
       key: "kind",
@@ -158,7 +158,7 @@ export function BackupPanel() {
           size="sm"
           variant="secondary"
           disabled={busy}
-          aria-label={`${formatTakenAt(item.takenAt)} ${kindText(item)} 백업으로 복원`}
+          aria-label={`${formatHostDateTime(item.takenAt)} ${kindText(item)} 백업으로 복원`}
           onClick={() => {
             setNotice(null);
             preview.mutate({ fileName: item.fileName });
@@ -181,7 +181,7 @@ export function BackupPanel() {
       {data.lastFailure !== null && (
         <NoticeBanner
           tone="error"
-          message={`${formatTakenAt(data.lastFailure.at)} ${BACKUP_KIND_LABELS[data.lastFailure.kind]} 백업에 실패했습니다. 디스크 공간이 남아 있는지 확인해 주세요.`}
+          message={`${formatHostDateTime(data.lastFailure.at)} ${BACKUP_KIND_LABELS[data.lastFailure.kind]} 백업에 실패했습니다. 디스크 공간이 남아 있는지 확인해 주세요.`}
         />
       )}
       {secondWarning !== null && (
@@ -303,7 +303,7 @@ export function BackupPanel() {
               마지막 복사:{" "}
               {second.lastCopiedAt === null
                 ? "없음"
-                : formatTakenAt(second.lastCopiedAt)}
+                : formatHostDateTime(second.lastCopiedAt)}
             </p>
           )}
           {!second.changeable && (

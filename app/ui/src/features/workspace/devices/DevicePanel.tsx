@@ -9,8 +9,8 @@ import {
 } from "../../../components/surface/DataTable";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
+import { formatLocalDateTime } from "../../../lib/dates";
 import { useIsHostPc } from "../../gate/run-mode/useRunMode";
-import { formatOccurredAt } from "../access-logs/accessLogData";
 import { hostAddress, listDevices, revokeDevice } from "./api";
 import { DeviceRequestList } from "./DeviceRequestList";
 import styles from "./devices.module.css";
@@ -104,7 +104,7 @@ function ApprovedDevices({ onDone }: { onDone: (message: string) => void }) {
       key: "approvedAt",
       header: "허락한 때",
       width: "200px",
-      render: (device) => formatOccurredAt(device.approvedAt),
+      render: (device) => formatLocalDateTime(device.approvedAt),
     },
     {
       key: "approvedBy",

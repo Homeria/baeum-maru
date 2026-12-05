@@ -4,7 +4,7 @@ import { InstructorsPage } from "../instructors/InstructorsPage";
 import { PriorityReasonsPage } from "../priority-reasons/PriorityReasonsPage";
 import { RoomsPage } from "../rooms/RoomsPage";
 import { SubjectsPage } from "../subjects/SubjectsPage";
-import styles from "./ReferenceDataPage.module.css";
+import styles from "../../../components/tabs/SubTabPage.module.css";
 
 type ListKey = "subjects" | "rooms" | "instructors" | "priorityReasons";
 

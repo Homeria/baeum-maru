@@ -8,14 +8,16 @@ import { invoke } from "@tauri-apps/api/core";
 export async function invokeCommand<T>(
   command: string,
   args?: Record<string, unknown>,
+  fallbackMessage = "처리하지 못했습니다",
 ): Promise<T> {
   try {
-    return await invoke<T>(command, args);
+    return args === undefined
+      ? await invoke<T>(command)
+      : await invoke<T>(command, args);
   } catch (failure) {
-    throw new Error(
-      typeof failure === "string" ? failure : "처리하지 못했습니다",
-      { cause: failure },
-    );
+    throw new Error(typeof failure === "string" ? failure : fallbackMessage, {
+      cause: failure,
+    });
   }
 }
 
@@ -24,15 +26,12 @@ export async function invokeCommand<T>(
  *
  * 창을 닫으면 `null`. 실패하면 직원에게 보여 줄 문장을 담은 `Error`를 던진다.
  */
-export async function pickBackupFile(): Promise<string | null> {
-  try {
-    return await invoke<string | null>("pick_backup_file");
-  } catch (failure) {
-    throw new Error(
-      typeof failure === "string" ? failure : "파일을 고르지 못했습니다",
-      { cause: failure },
-    );
-  }
+export function pickBackupFile(): Promise<string | null> {
+  return invokeCommand<string | null>(
+    "pick_backup_file",
+    undefined,
+    "파일을 고르지 못했습니다",
+  );
 }
 
 /** 앱을 다시 켠다. 복원을 준비한 뒤 부른다(ADR 0011). */

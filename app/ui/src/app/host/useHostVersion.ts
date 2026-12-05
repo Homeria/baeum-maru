@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchHostVersion } from "../../../api/version";
+import { fetchHostVersion } from "../../api/version";
 
 export function useHostVersion() {
   return useQuery({

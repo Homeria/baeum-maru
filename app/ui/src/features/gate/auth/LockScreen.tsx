@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Session } from "../../../api/session";
-import { NO_FORM_ERRORS } from "../../../components/form/formErrors";
+import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { TextField } from "../../../components/ui/TextField";
 import { logout, unlock } from "./api";
-import authStyles from "./auth.module.css";
+import authStyles from "../../../components/shell/gateForm.module.css";
 import { loginFormErrorsFrom, type LoginFormErrors } from "./loginFormData";
 import { ROLE_LABELS } from "./roles";
 

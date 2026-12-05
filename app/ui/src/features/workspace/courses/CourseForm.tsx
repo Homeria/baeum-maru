@@ -4,7 +4,7 @@ import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { InstructorResponse } from "../../../api/generated/InstructorResponse";
 import type { RoomResponse } from "../../../api/generated/RoomResponse";
 import type { SubjectResponse } from "../../../api/generated/SubjectResponse";
-import { NO_FORM_ERRORS } from "../../../components/form/formErrors";
+import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import { Drawer } from "../../../components/overlay/Drawer";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";

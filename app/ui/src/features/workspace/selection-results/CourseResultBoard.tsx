@@ -5,14 +5,14 @@ import {
   NO_FORM_ERRORS,
   formErrorsFrom,
   type FormErrors,
-} from "../../../components/form/formErrors";
+} from "../../../api/formErrors";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { Checkbox } from "../../../components/ui/Checkbox";
 import { SearchInput } from "../../../components/ui/SearchInput";
 import { StatusPill } from "../../../components/ui/StatusPill";
-import { formatPhoneNumber } from "../members/formatPhoneNumber";
+import { formatPhoneNumber } from "../../../lib/phone";
 import {
   confirmApplication,
   correctConfirmation,

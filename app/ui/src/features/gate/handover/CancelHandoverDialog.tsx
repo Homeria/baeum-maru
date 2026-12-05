@@ -4,7 +4,7 @@ import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { AdminPinFields } from "../auth/AdminPinFields";
-import authStyles from "../auth/auth.module.css";
+import authStyles from "../../../components/shell/gateForm.module.css";
 import { cancelHandover, handedOverAdmins } from "./api";
 
 /** {@link CancelHandoverDialog}의 속성. */

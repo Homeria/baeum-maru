@@ -6,7 +6,7 @@ import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { AdminPinFields } from "../auth/AdminPinFields";
-import authStyles from "../auth/auth.module.css";
+import authStyles from "../../../components/shell/gateForm.module.css";
 import { pickHandoverFile, previewTakeOver, takeOver } from "./api";
 import { fileLines } from "./handoverData";
 

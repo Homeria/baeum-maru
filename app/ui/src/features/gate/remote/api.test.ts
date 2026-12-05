@@ -23,11 +23,7 @@ describe("접속 설정 앱 명령", () => {
       token: "증표",
       code: "123456",
     });
-    expect(invoke).toHaveBeenNthCalledWith(
-      3,
-      "clear_device_request",
-      undefined,
-    );
+    expect(invoke).toHaveBeenNthCalledWith(3, "clear_device_request");
   });
 
   test("앱이 보낸 실패 문장을 그대로 오류로 던진다", async () => {

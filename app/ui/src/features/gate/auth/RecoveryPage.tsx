@@ -1,13 +1,13 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { NO_FORM_ERRORS } from "../../../components/form/formErrors";
+import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import { SplitAuthLayout } from "../../../components/shell/SplitAuthLayout";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
 import { listLoginStaff } from "./api";
-import authStyles from "./auth.module.css";
+import authStyles from "../../../components/shell/gateForm.module.css";
 import { recover } from "./recoveryApi";
 import {
   EMPTY_RECOVERY_FORM,

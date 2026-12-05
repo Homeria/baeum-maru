@@ -5,7 +5,7 @@ import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { TextField } from "../../../components/ui/TextField";
-import { formatPhoneNumber } from "../members/formatPhoneNumber";
+import { formatPhoneNumber } from "../../../lib/phone";
 import styles from "./SelectionResultsPage.module.css";
 
 /** 선발 결과에서 할 일. 고른 회원과 함께 창을 연다. */

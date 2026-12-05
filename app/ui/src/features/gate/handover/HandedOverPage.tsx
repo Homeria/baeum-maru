@@ -5,7 +5,7 @@ import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { SplitAuthLayout } from "../../../components/shell/SplitAuthLayout";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import authStyles from "../auth/auth.module.css";
+import authStyles from "../../../components/shell/gateForm.module.css";
 import { CancelHandoverDialog } from "./CancelHandoverDialog";
 
 /**

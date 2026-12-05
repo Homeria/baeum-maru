@@ -1,8 +1,8 @@
-import { APP_VERSION } from "../../../api/client";
+import { APP_VERSION } from "../../api/client";
 import {
   StatusPill,
   type StatusPillTone,
-} from "../../../components/ui/StatusPill";
+} from "../../components/ui/StatusPill";
 import styles from "./HostStatus.module.css";
 import { useHostVersion } from "./useHostVersion";
 

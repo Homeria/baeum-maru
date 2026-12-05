@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { PriorityReasonResponse } from "../../../api/generated/PriorityReasonResponse";
 import type { SubjectResponse } from "../../../api/generated/SubjectResponse";
-import { NO_FORM_ERRORS } from "../../../components/form/formErrors";
+import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import { Card } from "../../../components/surface/Card";
 import {
   DataTable,

@@ -3,6 +3,7 @@ import type { BackupResponse } from "../../../api/generated/BackupResponse";
 import type { RestoreOutcomeResponse } from "../../../api/generated/RestoreOutcomeResponse";
 import type { RestorePreviewResponse } from "../../../api/generated/RestorePreviewResponse";
 import type { SecondLocationResponse } from "../../../api/generated/SecondLocationResponse";
+import { formatHostDateTime } from "../../../lib/dates";
 
 /** 백업 종류의 화면 이름. 용어집의 "백업 종류". */
 export const BACKUP_KIND_LABELS: Record<BackupKindCode, string> = {
@@ -32,11 +33,6 @@ export function kindText(
     return label;
   }
   return `${label} · ${backup.courseName ?? `지운 강좌(${backup.courseId})`}`;
-}
-
-/** 호스트 지역 시각 `2026-11-23T09:05:00`을 `2026-11-23 09:05`로. */
-export function formatTakenAt(local: string): string {
-  return local.replace("T", " ").slice(0, 16);
 }
 
 /** 바이트를 읽기 쉬운 크기로. 예: `1.5 MB` */
@@ -86,8 +82,8 @@ function daysBetween(date: string, today: Date): number {
 /** 이번에 켤 때 복원한 결과의 문장. */
 export function restoreOutcomeText(outcome: RestoreOutcomeResponse): string {
   return outcome.restored
-    ? `${formatTakenAt(outcome.at)}에 백업으로 되돌렸습니다`
-    : `${formatTakenAt(outcome.at)}에 백업으로 되돌리지 못해 그 전 데이터를 그대로 쓰고 있습니다. 다른 백업을 골라 주세요`;
+    ? `${formatHostDateTime(outcome.at)}에 백업으로 되돌렸습니다`
+    : `${formatHostDateTime(outcome.at)}에 백업으로 되돌리지 못해 그 전 데이터를 그대로 쓰고 있습니다. 다른 백업을 골라 주세요`;
 }
 
 /** 복원 확인 창에 보여 줄 줄들. 예: `백업: 2026-11-20 09:00 · 하루 한 번` */
@@ -95,7 +91,7 @@ export function previewLines(preview: RestorePreviewResponse): string[] {
   const taken =
     preview.takenAt === null
       ? "알 수 없음 (파일 이름이 바뀜)"
-      : formatTakenAt(preview.takenAt);
+      : formatHostDateTime(preview.takenAt);
   const kind =
     preview.kind === null ? "" : ` · ${BACKUP_KIND_LABELS[preview.kind]}`;
   const terms =

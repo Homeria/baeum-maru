@@ -7,7 +7,7 @@ import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { AdminPinFields } from "../auth/AdminPinFields";
-import authStyles from "../auth/auth.module.css";
+import authStyles from "../../../components/shell/gateForm.module.css";
 import styles from "./runMode.module.css";
 
 /** 직원이 고를 수 있는 실행 모드. 넘기기 상태는 넘기기 기능으로만 들어간다(BR-H1). */

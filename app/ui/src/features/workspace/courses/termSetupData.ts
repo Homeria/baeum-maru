@@ -1,7 +1,7 @@
 import { HostError } from "../../../api/client";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import type { TermSetupRequest } from "../../../api/generated/TermSetupRequest";
-import { NO_FORM_ERRORS } from "../../../components/form/formErrors";
+import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import {
   firstErrorField,
   termFormErrorsFrom,
