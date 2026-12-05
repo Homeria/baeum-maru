@@ -5,7 +5,7 @@ mod handover {
     use axum::Router;
     use serde_json::json;
 
-    use crate::features::access_logs::repository::list_for_test;
+    use crate::infra::access_log::list_for_test;
     use crate::server::test_support::{app, app_as, from_approved_pc, json_body, post};
     use axum::http::StatusCode;
     use sqlx::SqlitePool;
@@ -85,7 +85,7 @@ mod run_mode {
     use axum::http::StatusCode;
 
     use crate::db::test_support::insert_staff;
-    use crate::features::access_logs::repository::list_for_test;
+    use crate::infra::access_log::list_for_test;
     use crate::server::test_support::{app_without_staff, get, json_body, post};
 
     /// 처음 설정으로 관리자(PIN 123456)를 만들고 id를 돌려준다.

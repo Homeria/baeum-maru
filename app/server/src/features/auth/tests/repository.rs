@@ -6,10 +6,10 @@ use time::OffsetDateTime;
 use time::macros::{date, datetime};
 
 use crate::db::test_support::insert_staff;
-use crate::features::access_logs::repository::{AccessEvent, list_for_test};
 use crate::features::auth::repository::*;
 use crate::features::auth::service::*;
 use crate::features::setup::service::setup;
+use crate::infra::access_log::{AccessEvent, list_for_test};
 use crate::infra::db::{open_temp, timestamp_text};
 
 fn now() -> OffsetDateTime {

@@ -7,9 +7,9 @@ use serde_json::{Value, json};
 use sqlx::SqlitePool;
 use tower_http::set_header::SetRequestHeaderLayer;
 
-use crate::features::access_logs::repository::list_for_test;
 use crate::features::auth::middleware::DEVICE_HEADER;
 use crate::features::devices::repository::{self};
+use crate::infra::access_log::list_for_test;
 use crate::server::test_support::{
     app_as, app_without_staff, delete, from_other_pc, get, json_body, post,
 };

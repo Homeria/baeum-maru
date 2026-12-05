@@ -3,7 +3,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::repository::{AccessEvent, AccessLogRecord};
+use super::repository::AccessLogRecord;
+use crate::infra::access_log::AccessEvent;
 use crate::infra::db::timestamp_text;
 
 /// `GET /api/access-logs`의 `?` 뒤 값.

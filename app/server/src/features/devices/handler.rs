@@ -20,12 +20,12 @@ use super::dto::{
 };
 use super::error::{DecideError, RequestError};
 use super::repository;
-use crate::features::access_logs::repository::AccessEvent;
 use crate::features::auth::middleware::{Client, CurrentDevice, CurrentStaff, device_token};
 use crate::features::auth::repository as auth;
 use crate::features::auth::service::check_pin;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::{ApiError, FieldError};
+use crate::infra::access_log::AccessEvent;
 use crate::infra::secret::{self, DeviceToken};
 
 /// 승인받지 않은 기기가 승인을 요청하고 결과를 보는 주소 (BR-K15). 기기 확인과 로그인 확인 바깥에 들어간다.

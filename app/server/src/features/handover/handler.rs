@@ -18,12 +18,12 @@ use time::OffsetDateTime;
 
 use super::dto::{HandoverRequest, RunModePermitRequest};
 use super::service::run_mode::{self, RunMode};
-use crate::features::access_logs::repository::{self as access_logs, AccessEvent};
 use crate::features::auth::middleware::{Client, CurrentDevice, CurrentStaff};
 use crate::features::auth::repository as auth;
 use crate::features::auth::service::check_pin;
 use crate::features::backups::service::Backups;
 use crate::http::error::ApiError;
+use crate::infra::access_log::{self, AccessEvent};
 
 /// 넘기기 시작 주소. 로그인한 요청만 받는 묶음에 들어간다.
 pub(crate) fn routes<S>() -> Router<S>
@@ -68,7 +68,7 @@ async fn start_handover(
     let account = check_pin(&db, account, pin, None, AccessEvent::LoginFailed, now).await?;
 
     // 남기지 못하면 넘기지 않는다
-    access_logs::record(&db, Some(account.id), AccessEvent::Handover, now)
+    access_log::record(&db, Some(account.id), AccessEvent::Handover, now)
         .await
         .map_err(ApiError::internal)?;
     run_mode::save(backups.data_dir(), RunMode::HandingOver).map_err(ApiError::internal)?;
@@ -96,7 +96,7 @@ async fn permit(
     }
     let account = check_pin(&db, account, pin, device.id, AccessEvent::LoginFailed, now).await?;
 
-    access_logs::record_on_device(
+    access_log::record_on_device(
         &db,
         Some(account.id),
         device.id,

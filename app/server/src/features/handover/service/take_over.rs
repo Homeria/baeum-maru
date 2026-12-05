@@ -16,13 +16,13 @@ use sqlx::{ConnectOptions, Connection, SqliteConnection};
 use time::OffsetDateTime;
 
 use super::run_mode::{self, RunMode, RunModeState};
-use crate::features::access_logs::repository::{self as access_logs, AccessEvent};
 use crate::features::backups::error::InspectError;
 use crate::features::backups::service::inspect::inspect;
 use crate::features::backups::service::restore;
 /// 화면이 받는 모양. launcher가 이 모듈 이름으로 찾는다.
 pub use crate::features::handover::dto::{TakeOverAdmin, TakeOverPreviewResponse};
 use crate::features::handover::error::TakeOverError;
+use crate::infra::access_log::{self, AccessEvent};
 use crate::infra::backup_file::name::BackupKind;
 use crate::infra::backup_file::{self, store};
 use crate::infra::clock;
@@ -193,7 +193,7 @@ pub(in crate::features::handover) async fn take_over_file(
     let pool = db::open(data_dir).await.map_err(TakeOverError::Open)?;
     let recorded = async {
         let generation = data_bundle::raise_generation(&pool).await?;
-        access_logs::record(&pool, Some(staff_id), AccessEvent::TakeOver, now).await?;
+        access_log::record(&pool, Some(staff_id), AccessEvent::TakeOver, now).await?;
         Ok::<_, sqlx::Error>(generation)
     }
     .await;

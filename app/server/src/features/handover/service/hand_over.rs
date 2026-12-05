@@ -16,12 +16,12 @@ use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
 use super::run_mode::{self, RunMode, RunModeState};
-use crate::features::access_logs::repository::{self as access_logs, AccessEvent};
 use crate::features::auth::repository as auth;
 use crate::features::auth::service::check_pin;
 use crate::features::backups::service::inspect::inspect;
 /// 화면이 받는 모양. launcher가 이 모듈 이름으로 찾는다.
 pub use crate::features::handover::dto::{HandedOverAdmin, HandoverFileResponse};
+use crate::infra::access_log::{self, AccessEvent};
 use crate::infra::backup_file::name::BackupKind;
 use crate::infra::backup_file::{self, store};
 use crate::infra::clock;
@@ -243,7 +243,7 @@ pub(in crate::features::handover) async fn back_to_host(
     match db::open(data_dir).await {
         Ok(pool) => {
             let recorded =
-                access_logs::record(&pool, staff_id, AccessEvent::HandoverCanceled, now).await;
+                access_log::record(&pool, staff_id, AccessEvent::HandoverCanceled, now).await;
             pool.close().await;
             if let Err(error) = recorded {
                 tracing::error!(%error, "넘기기 취소를 접속 기록에 남기지 못했습니다");
