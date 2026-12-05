@@ -1,6 +1,6 @@
 //! 빈자리(BR-W1)와 추가 신청 결과(BR-X2).
 
-use crate::Capacity;
+use crate::course::Capacity;
 
 /// 빈자리 수. 정원에서 당첨 수를 뺀다(BR-W1). 당첨이 정원보다 많으면 0.
 pub fn open_seats(capacity: Capacity, selected: usize) -> usize {

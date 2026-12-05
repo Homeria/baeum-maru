@@ -1,5 +1,5 @@
 use super::*;
-use crate::MaskChar;
+use crate::roster::MaskChar;
 
 #[test]
 fn codes_are_stable() {

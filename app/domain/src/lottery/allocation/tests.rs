@@ -1,5 +1,5 @@
 use super::*;
-use crate::draw_lottery;
+use crate::lottery::draw_lottery;
 
 fn capacity(value: i64) -> Capacity {
     Capacity::new(value).expect("1~200")
