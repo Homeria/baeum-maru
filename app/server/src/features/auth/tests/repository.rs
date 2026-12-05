@@ -5,12 +5,12 @@ use sqlx::SqlitePool;
 use time::OffsetDateTime;
 use time::macros::{date, datetime};
 
-use crate::db::test_support::insert_staff;
 use crate::features::auth::repository::*;
 use crate::features::auth::service::*;
 use crate::features::setup::service::setup;
 use crate::infra::access_log::{AccessEvent, list_for_test};
 use crate::infra::db::{open_temp, timestamp_text};
+use crate::test_support::data::insert_staff;
 
 fn now() -> OffsetDateTime {
     datetime!(2026-11-15 01:02:03 UTC)

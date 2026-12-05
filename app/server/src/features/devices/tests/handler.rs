@@ -10,7 +10,7 @@ use tower_http::set_header::SetRequestHeaderLayer;
 use crate::features::auth::middleware::DEVICE_HEADER;
 use crate::features::devices::repository::{self};
 use crate::infra::access_log::list_for_test;
-use crate::server::test_support::{
+use crate::test_support::http::{
     app_as, app_without_staff, delete, from_other_pc, get, json_body, post,
 };
 
@@ -170,7 +170,7 @@ async fn approving_is_host_only() {
     let _requested = request_from_other_pc(router).await;
     let id = first_request_id(admin.clone()).await;
     // 승인받은 다른 PC에 같은 관리자 세션으로 앉았다
-    let elsewhere = crate::server::test_support::from_approved_pc(&db, admin).await;
+    let elsewhere = crate::test_support::http::from_approved_pc(&db, admin).await;
 
     for response in [
         get(elsewhere.clone(), "/api/device-requests").await,

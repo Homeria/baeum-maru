@@ -105,7 +105,7 @@ async fn notify(State(target): State<Target>, request: Request, next: Next) -> R
 
 #[cfg(test)]
 mod tests {
-    use crate::server::test_support::{
+    use crate::test_support::http::{
         app, create_room, create_subject, create_term, get, next_change, open_changes, post,
     };
 

@@ -3,7 +3,7 @@
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use crate::server::test_support::{
+use crate::test_support::http::{
     app, create, create_course, create_subject, delete, get, json_body, patch, post,
 };
 

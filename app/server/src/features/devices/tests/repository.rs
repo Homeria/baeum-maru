@@ -6,12 +6,12 @@ use time::Duration;
 use time::OffsetDateTime;
 use time::macros::datetime;
 
-use crate::db::test_support::insert_staff;
 use crate::features::auth::repository::find_approved;
 use crate::features::devices::error::*;
 use crate::features::devices::repository::*;
 use crate::infra::access_log::list_for_test;
 use crate::infra::db::open_temp;
+use crate::test_support::data::insert_staff;
 
 const NOW: OffsetDateTime = datetime!(2026-11-24 01:00 UTC);
 

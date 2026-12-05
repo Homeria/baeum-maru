@@ -4,7 +4,7 @@ mod handler {
     use axum::http::StatusCode;
     use serde_json::json;
 
-    use crate::server::test_support::{app, app_as, get, json_body, post};
+    use crate::test_support::http::{app, app_as, get, json_body, post};
 
     #[tokio::test]
     async fn admin_sees_newest_first() {
@@ -58,10 +58,10 @@ mod handler {
 mod repository {
     use time::macros::datetime;
 
-    use crate::db::test_support::insert_staff;
     use crate::features::access_logs::repository::*;
     use crate::infra::access_log::{AccessEvent, record};
     use crate::infra::db::open_temp;
+    use crate::test_support::data::insert_staff;
 
     #[tokio::test]
     async fn lists_newest_first_by_page_with_staff_name() {

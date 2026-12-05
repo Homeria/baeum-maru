@@ -5,12 +5,12 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 
-use crate::db::test_support::{
+use crate::infra::backup_file::name::BackupKind;
+use crate::test_support::data::{
     insert_application, insert_course, insert_member, insert_priority_reason, insert_staff,
     insert_subject, insert_term,
 };
-use crate::infra::backup_file::name::BackupKind;
-use crate::server::test_support::{app, app_as, from_approved_pc, get, json_body, post, put};
+use crate::test_support::http::{app, app_as, from_approved_pc, get, json_body, post, put};
 
 /// 정원 2명인 강좌에 접수됨 신청 셋. 강좌를 만들 수 없는 역할도 시험하려고 DB에 바로 넣는다.
 struct Setup {

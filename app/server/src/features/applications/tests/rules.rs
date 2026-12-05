@@ -4,10 +4,10 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 
-use crate::db::test_support::{
+use crate::test_support::data::{
     insert_course, insert_member, insert_schedule, insert_subject, insert_term,
 };
-use crate::server::test_support::{app, get, json_body, post};
+use crate::test_support::http::{app, get, json_body, post};
 
 /// 학기, 회원과 강좌 셋. 요가 초급(월 10시), 요가 중급(화 10시), 한글교실(월 10시).
 struct Setup {

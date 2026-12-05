@@ -1,8 +1,8 @@
 use time::macros::datetime;
 
 use super::*;
-use crate::db::test_support::insert_staff;
 use crate::infra::db::open_temp;
+use crate::test_support::data::insert_staff;
 
 #[tokio::test]
 async fn records_event_with_and_without_staff() {

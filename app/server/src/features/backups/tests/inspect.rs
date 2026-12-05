@@ -7,12 +7,12 @@ use sqlx::{ConnectOptions, Connection};
 
 use time::macros::datetime;
 
-use crate::db::test_support::{insert_member, insert_term};
 use crate::features::backups::error::InspectError;
 use crate::features::backups::service::inspect::*;
 use crate::infra::backup_file::name::BackupKind;
 use crate::infra::backup_file::store;
 use crate::infra::db::open_temp;
+use crate::test_support::data::{insert_member, insert_term};
 
 async fn backup_of(pool: &sqlx::SqlitePool, dir: &Path) -> std::path::PathBuf {
     let name = store::create(pool, dir, BackupKind::Manual, datetime!(2026-11-23 09:00))

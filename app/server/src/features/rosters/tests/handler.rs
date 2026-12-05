@@ -6,10 +6,10 @@ use axum::http::header;
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 
-use crate::db::test_support::insert_drawn_course;
 use crate::features::rosters::handler::*;
 use crate::features::rosters::xlsx::test_support::read_sheet;
-use crate::server::test_support::{app, app_as, json_body, post};
+use crate::test_support::data::insert_drawn_course;
+use crate::test_support::http::{app, app_as, json_body, post};
 
 async fn export(router: Router, term_id: i64, body: Value) -> axum::response::Response {
     let uri = format!("/api/terms/{term_id}/roster-exports");

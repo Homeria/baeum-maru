@@ -6,7 +6,7 @@ use axum::http::{StatusCode, header};
 use serde_json::json;
 use tower::ServiceExt;
 
-use crate::server::test_support::{
+use crate::test_support::http::{
     app, create, create_course, create_subject, create_term, delete, get, json_body, patch, post,
 };
 

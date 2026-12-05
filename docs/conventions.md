@@ -147,7 +147,7 @@ let count = members.len(); // 회원 수
 - domain의 테스트는 개념 폴더 안쪽 파일마다 `<파일>/tests.rs`에 둔다(예: `course/schedule.rs`의 `#[cfg(test)] mod tests;` → `course/schedule/tests.rs`). 그 파일의 자식 모듈이라 `use super::*;`로 비공개 항목도 시험한다. 폴더 구조는 ADR 0025.
 - launcher의 테스트도 파일마다 `<파일>/tests.rs`에 둔다(예: `commands/save_file.rs` → `commands/save_file/tests.rs`).
 - 요청 주소부터 DB까지 거치는 테스트는 그 기능의 `tests/handler.rs`(또는 `tests.rs`의 `mod handler`)에 둔다. 라우터에 요청을 직접 보내므로(`oneshot`) 요청 처리 함수를 공개하지 않아도 된다.
-- 여러 기능의 테스트가 함께 쓰는 도우미는 `#[cfg(test)]`로 묶어 한곳에 둔다. 요청 보내기와 임시 DB 라우터는 `server/test_support.rs`, 더미 데이터 넣기는 `db/test_support.rs`, 임시 DB 열기는 `infra::db::open_temp`. 두 기능에서 같은 도우미가 생기면 옮긴다.
+- 여러 기능의 테스트가 함께 쓰는 도우미는 `#[cfg(test)]`로 묶어 한곳에 둔다. 요청 보내기와 임시 DB 라우터는 `test_support/http.rs`, 더미 데이터 넣기는 `test_support/data.rs`, 임시 DB 열기는 `infra::db::open_temp`. 두 기능에서 같은 도우미가 생기면 옮긴다.
 - crate의 `tests/` 폴더는 공개 API만으로 시험할 수 있을 때 쓴다.
 - 화면 테스트는 Vitest로, 테스트할 파일 옆에 `이름.test.ts` 또는 `이름.test.tsx`로 둔다. 설명은 한국어 문장으로 쓴다: `test("빈 검색어는 싣지 않는다", …)`
 - 화면은 순수 함수(계산, 변환)를 `*.test.ts`로, 공통 부품(`components/`)과 주요 화면 흐름은 DOM 동작 테스트(`*.test.tsx`)로 검증한다. 구현 세부가 아니라 사용자가 보는 역할(`role`), 라벨, 상태 문구와 실제 클릭·키보드 입력 기준으로 검증한다.
@@ -305,7 +305,6 @@ tracing::info!(application_id = %id, "신청 저장");
 - `routes()`는 상태 타입을 `S`로 받고 `SqlitePool: FromRef<S>`만 요구한다. 기능 폴더는 `router.rs`의 `AppState`를 모른다. 변경 알림처럼 다른 상태도 꺼내야 하면 그 조건을 더한다. 인증 단계가 다른 주소는 함수를 나눈다(예: `devices::handler::approval_routes()`, `auth::handler::login_routes()`).
 - 요청 처리 함수는 `routes()`만 부르므로 공개하지 않는다. 요청 주소 표의 순서(찾기, 보기, 만들기, 고치기, 지우기)로 둔다.
 - 다른 기능의 SQL을 부를 때는 `use crate::features::terms::repository as terms;`처럼 기능 이름으로 들여온다. 기능끼리 부르는 방향은 ADR 0026의 표에 있는 것만 쓴다. 다른 기능의 `repository`, `service`, `dto`, `error`와 auth의 `middleware`는 부를 수 있고, `handler`는 부르지 않는다. 여러 기능이 쓰는 입력 확인과 칸 이름(`field_name`)은 `dto.rs`에 둔다.
-- 기능은 모두 `features/`에 있다. 옛 자리 `server/`와 `db/`에는 여러 기능이 함께 쓰는 테스트 도우미만 남았다. 어디로 옮길지는 흐름 테스트 PR에서 정한다.
 - service가 있는 기능은 service만 트랜잭션을 연다(`pool.begin_with("BEGIN IMMEDIATE")`). 트랜잭션 안에서 쓰는 repository 함수는 `conn: &mut SqliteConnection`을 받고, 읽기만 하는 함수는 `&SqlitePool`을 받는다. service 함수는 `pool: &SqlitePool`을 받는다.
 - repository의 SQL 도우미는 같은 기능의 service만 쓰도록 `pub(super)`(하위 파일이면 `pub(in crate::features::<기능>)`)로 연다. 다른 기능이 부르는 것(진행 중인 추첨 취소, 선발 결과 읽기, 학기 읽기)만 `pub(crate)`로 둔다.
 - 지금 service가 있는 기능은 신청, 추첨, 선발 결과, auth, 직원, 처음 설정, 백업, 넘기기다. 강좌, 기기 승인, 명단은 단순한 기능이라 repository가 연다(ADR 0023 구현 메모).

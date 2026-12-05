@@ -173,7 +173,7 @@ async fn backup_before_migration(
 
 #[cfg(test)]
 mod tests {
-    use crate::db::test_support::{
+    use crate::test_support::data::{
         NOW, insert_application, insert_course, insert_deletion, insert_lottery_run, insert_member,
         insert_priority_reason, insert_room, insert_roster_export, insert_schedule,
         insert_selection_change, insert_staff, insert_subject, insert_term,

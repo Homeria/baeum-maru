@@ -4,7 +4,6 @@ use baeum_domain::{NewStaff, Role, StaffProfile};
 use time::macros::{date, datetime};
 use time::{Date, OffsetDateTime};
 
-use crate::db::test_support::insert_staff;
 use crate::features::auth::repository::get_login_account;
 use crate::features::auth::service::add_failed_pin;
 use crate::features::staff::error::SaveStaffError;
@@ -12,6 +11,7 @@ use crate::features::staff::repository::{StaffRecord, get, insert, list, reset_p
 use crate::features::staff::service::*;
 use crate::infra::access_log::AccessEvent;
 use crate::infra::db::open_temp;
+use crate::test_support::data::insert_staff;
 
 fn now() -> OffsetDateTime {
     datetime!(2026-11-15 01:02:03 UTC)

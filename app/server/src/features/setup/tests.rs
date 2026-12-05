@@ -6,7 +6,7 @@ mod handler {
     use serde_json::json;
 
     use crate::infra::secret;
-    use crate::server::test_support::{app_without_staff, get, json_body, post};
+    use crate::test_support::http::{app_without_staff, get, json_body, post};
 
     fn admin(name: &str, pin: &str) -> String {
         json!({ "name": name, "pin": pin }).to_string()
@@ -102,11 +102,11 @@ mod repository {
     use time::OffsetDateTime;
     use time::macros::datetime;
 
-    use crate::db::test_support::insert_staff;
     use crate::features::setup::error::SetupError;
     use crate::features::setup::repository::*;
     use crate::features::setup::service::*;
     use crate::infra::db::open_temp;
+    use crate::test_support::data::insert_staff;
 
     fn now() -> OffsetDateTime {
         datetime!(2026-11-15 01:02:03 UTC)

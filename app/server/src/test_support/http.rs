@@ -23,12 +23,12 @@ use tokio_stream::StreamExt;
 use tower::ServiceExt;
 use tower_http::set_header::SetRequestHeaderLayer;
 
-use crate::db::test_support::insert_staff;
 use crate::features::auth::middleware::DEVICE_HEADER;
 use crate::features::auth::service as sessions;
 use crate::http::version::VERSION_HEADER;
 use crate::infra::secret::{DeviceToken, SessionToken};
 use crate::router::{AppState, router};
+use crate::test_support::data::insert_staff;
 
 /// 임시 DB로 라우터를 만들고 관리자로 로그인해 둔다. `TempDir`가 살아 있는 동안 DB가 남는다.
 pub async fn app() -> (tempfile::TempDir, SqlitePool, Router) {

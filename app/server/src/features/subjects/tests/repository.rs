@@ -5,10 +5,10 @@ use baeum_domain::SubjectInput;
 use time::OffsetDateTime;
 use time::macros::datetime;
 
-use crate::db::test_support::{insert_course, insert_term};
 use crate::features::subjects::error::*;
 use crate::features::subjects::repository::*;
 use crate::infra::db::{DeleteError, open_temp};
+use crate::test_support::data::{insert_course, insert_term};
 
 fn now() -> OffsetDateTime {
     datetime!(2026-11-15 01:02:03 UTC)

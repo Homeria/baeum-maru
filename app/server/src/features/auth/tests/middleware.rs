@@ -11,7 +11,7 @@ use tower::ServiceExt;
 
 use crate::features::auth::middleware::*;
 use crate::http::version::VERSION_HEADER;
-use crate::server::test_support::{
+use crate::test_support::http::{
     app, app_as, app_without_staff, delete, get, json_body, patch, post,
 };
 
