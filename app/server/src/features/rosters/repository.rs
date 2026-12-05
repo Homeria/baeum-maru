@@ -1,16 +1,16 @@
-//! 결과 명단(BR-P1~P11): 학기에서 선발을 마감한 강좌들의 결과를 회원 정보와 함께 읽고,
+//! 결과 명단(BR-P1~P13): 학기에서 선발을 마감한 강좌들의 결과를 회원 정보와 함께 읽고,
 //! 내보내기 기록을 남긴다.
 //!
 //! 무엇을 넣고 가릴지는 [`RosterSpec`]이 정하고, Excel 모양은 다른 모듈이 만든다.
 //! 여기서는 회원 정보를 모두 읽는다. 명단에 넣지 않는 칸은 Excel을 만들 때 버린다.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use baeum_domain::{Capacity, Gender, Personal, RosterColumn, RosterSpec};
 use sqlx::SqlitePool;
 use time::{Date, OffsetDateTime};
 
-use crate::features::courses::repository::course_name;
+use crate::features::courses::repository::{self as courses, ScheduleRecord, course_name};
 use crate::features::members::repository::gender_from_text;
 use crate::features::selection_results::error::CourseResultError;
 use crate::features::selection_results::repository::{ResultMember, course_result_in};
@@ -45,6 +45,8 @@ pub struct RosterEntry {
     pub waitlist_number: Option<usize>,
     /// 자리 보장으로 당첨(BR-S4). 당첨자만 참일 수 있다.
     pub guaranteed: bool,
+    /// 확정한 당첨(BR-C2). 당첨자만 참일 수 있다. 출석부가 확정 받기를 켠 학기에 쓴다(BR-P12).
+    pub confirmed: bool,
     pub member: RosterMember,
 }
 
@@ -55,6 +57,10 @@ pub struct RosterCourse {
     /// 화면과 같은 강좌 이름. 예: `요가 초급 1반`
     pub name: String,
     pub capacity: Capacity,
+    /// 강사 이름만. 출석부 맨 위에 쓴다(BR-P12).
+    pub instructor_name: Option<String>,
+    /// 요일, 시작 순. 출석부의 수업 시간과 날짜 칸에 쓴다(BR-P12, BR-P13).
+    pub schedules: Vec<ScheduleRecord>,
     pub entries: Vec<RosterEntry>,
 }
 
@@ -66,17 +72,22 @@ pub async fn term_roster(
     term_id: i64,
 ) -> Result<Vec<RosterCourse>, sqlx::Error> {
     let mut tx = pool.begin().await?;
-    let courses: Vec<(i64, String, Option<String>, Option<String>)> = sqlx::query_as(
-        "SELECT c.id, s.name, c.level, c.section
+    let closed: HashSet<i64> = sqlx::query_scalar(
+        "SELECT c.id
          FROM courses c
-         JOIN subjects s ON s.id = c.subject_id
          JOIN selection_closures sc ON sc.course_id = c.id
-         WHERE c.term_id = ?
-         ORDER BY s.name, c.id",
+         WHERE c.term_id = ?",
     )
     .bind(term_id)
     .fetch_all(&mut *tx)
-    .await?;
+    .await?
+    .into_iter()
+    .collect();
+    let courses: Vec<_> = courses::list_in(&mut tx, term_id)
+        .await?
+        .into_iter()
+        .filter(|course| closed.contains(&course.id))
+        .collect();
     let details: Vec<DetailRow> = sqlx::query_as(
         "SELECT a.id AS application_id, a.member_id, m.phone_number, m.birth_date, m.gender
          FROM applications a
@@ -94,8 +105,8 @@ pub async fn term_roster(
         .collect();
 
     let mut roster = Vec::with_capacity(courses.len());
-    for (course_id, subject, level, section) in courses {
-        let result = course_result_in(&mut tx, course_id)
+    for course in courses {
+        let result = course_result_in(&mut tx, course.id)
             .await
             .map_err(|error| match error {
                 CourseResultError::Db(error) => error,
@@ -128,6 +139,7 @@ pub async fn term_roster(
                 result: RosterResult::Selected,
                 waitlist_number: None,
                 guaranteed: entry.guaranteed,
+                confirmed: entry.confirmed,
                 member: member(entry.member)?,
             });
         }
@@ -136,6 +148,7 @@ pub async fn term_roster(
                 result: RosterResult::Waitlisted,
                 waitlist_number: Some(entry.waitlist_number),
                 guaranteed: false,
+                confirmed: false,
                 member: member(entry.member)?,
             });
         }
@@ -144,13 +157,20 @@ pub async fn term_roster(
                 result: RosterResult::Withdrawn,
                 waitlist_number: None,
                 guaranteed: false,
+                confirmed: false,
                 member: member(entry.member)?,
             });
         }
         roster.push(RosterCourse {
-            course_id,
-            name: course_name(&subject, level.as_deref(), section.as_deref()),
+            course_id: course.id,
+            name: course_name(
+                &course.subject_name,
+                course.level.as_deref(),
+                course.section.as_deref(),
+            ),
             capacity: result.capacity,
+            instructor_name: course.instructor.map(|instructor| instructor.name),
+            schedules: course.schedules,
             entries,
         });
     }

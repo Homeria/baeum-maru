@@ -1267,8 +1267,36 @@ mod tests {
         };
 
         assert!(insert("posted_by_member", "asterisk").await.is_ok());
-        assert!(insert("attendance", "circle").await.is_err());
+        assert!(insert("attendance", "circle").await.is_ok());
+        assert!(insert("sign_in_sheet", "circle").await.is_err());
         assert!(insert("raw", "#").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn br_p12_rebuilding_roster_exports_keeps_records_and_guards() {
+        let (_dir, pool, term_id, _subject_id) = with_term_and_subject().await;
+        let staff_id = insert_staff(&pool, "직원1", "staff", None).await.unwrap();
+        let id = insert_roster_export(&pool, term_id, "raw", "circle", staff_id)
+            .await
+            .unwrap();
+
+        // 이미 적용된 표에 다시 돌려, 있던 기록을 옮기는지 본다
+        sqlx::raw_sql(include_str!(
+            "../../migrations/20261205090000_add_attendance_to_roster_exports.sql"
+        ))
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let kept: (i64, String) = sqlx::query_as("SELECT id, kind FROM roster_exports")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(kept, (id, "raw".to_owned()));
+        let delete = sqlx::query("DELETE FROM roster_exports")
+            .execute(&pool)
+            .await;
+        assert!(delete.is_err());
     }
 
     #[tokio::test]

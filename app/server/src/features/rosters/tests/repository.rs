@@ -2,9 +2,12 @@
 
 use baeum_domain::{MaskChar, RosterChoice, RosterKind};
 use baeum_domain::{RosterColumn, RosterSpec};
+use time::Weekday;
 use time::macros::datetime;
 
-use crate::db::test_support::{insert_course, insert_drawn_course, insert_subject};
+use crate::db::test_support::{
+    insert_course, insert_drawn_course, insert_room, insert_schedule, insert_subject,
+};
 use crate::features::rosters::repository::*;
 use crate::features::selection_results::service::changes as selection_changes;
 use crate::infra::db::open_temp;
@@ -81,6 +84,96 @@ async fn br_p2_withdrawn_comes_last_without_number() {
         .map(|entry| entry.waitlist_number)
         .collect();
     assert_eq!(numbers, [Some(2), Some(3)]);
+}
+
+#[tokio::test]
+async fn br_p12_reads_instructor_schedules_and_confirmed() {
+    let (_dir, pool) = open_temp().await;
+    let drawn = insert_drawn_course(&pool, 2, 5, true).await;
+    let instructor_id: i64 = sqlx::query_scalar(
+        "INSERT INTO instructors (name, phone, memo, created_at, updated_at)
+         VALUES ('김강사', '01000009001', '메모', '2026-11-01', '2026-11-01') RETURNING id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE courses SET instructor_id = ? WHERE id = ?")
+        .bind(instructor_id)
+        .bind(drawn.course_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let room_id = insert_room(&pool, Some("본관"), Some(2), "201호")
+        .await
+        .unwrap();
+    insert_schedule(&pool, drawn.course_id, 4, 600, 660, None)
+        .await
+        .unwrap();
+    insert_schedule(&pool, drawn.course_id, 2, 600, 660, Some(room_id))
+        .await
+        .unwrap();
+    sqlx::query("UPDATE terms SET confirmation_required = 1 WHERE id = ?")
+        .bind(drawn.term_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let first_selected = term_roster(&pool, drawn.term_id).await.unwrap()[0].entries[0]
+        .member
+        .member_id;
+    let application_id: i64 =
+        sqlx::query_scalar("SELECT id FROM applications WHERE member_id = ? AND course_id = ?")
+            .bind(first_selected)
+            .bind(drawn.course_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let now = datetime!(2026-11-23 01:00:00 UTC);
+    selection_changes::confirm(&pool, application_id, drawn.staff_id, now)
+        .await
+        .unwrap();
+
+    let roster = term_roster(&pool, drawn.term_id).await.unwrap();
+
+    let course = &roster[0];
+    assert_eq!(course.instructor_name.as_deref(), Some("김강사"));
+    let schedules: Vec<(Weekday, Option<&str>)> = course
+        .schedules
+        .iter()
+        .map(|schedule| {
+            (
+                schedule.weekday,
+                schedule.room.as_ref().map(|room| room.name.as_str()),
+            )
+        })
+        .collect();
+    assert_eq!(
+        schedules,
+        [(Weekday::Tuesday, Some("201호")), (Weekday::Thursday, None)]
+    );
+    let confirmed: Vec<(i64, bool)> = course
+        .entries
+        .iter()
+        .filter(|entry| entry.result == RosterResult::Selected)
+        .map(|entry| (entry.member.member_id, entry.confirmed))
+        .collect();
+    assert_eq!(confirmed.len(), 2);
+    assert!(
+        confirmed
+            .iter()
+            .all(|(member_id, confirmed)| *confirmed == (*member_id == first_selected))
+    );
+}
+
+#[tokio::test]
+async fn br_p12_course_without_instructor_or_schedule_reads_empty() {
+    let (_dir, pool) = open_temp().await;
+    let drawn = insert_drawn_course(&pool, 2, 5, true).await;
+
+    let roster = term_roster(&pool, drawn.term_id).await.unwrap();
+
+    assert_eq!(roster[0].instructor_name, None);
+    assert!(roster[0].schedules.is_empty());
+    assert!(roster[0].entries.iter().all(|entry| !entry.confirmed));
 }
 
 #[tokio::test]

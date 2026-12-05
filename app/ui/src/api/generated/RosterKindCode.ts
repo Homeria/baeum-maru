@@ -3,4 +3,4 @@
 /**
  * 결과 명단 종류(BR-P1).
  */
-export type RosterKindCode = "raw" | "posted_by_course" | "posted_by_member";
+export type RosterKindCode = "raw" | "posted_by_course" | "posted_by_member" | "attendance";

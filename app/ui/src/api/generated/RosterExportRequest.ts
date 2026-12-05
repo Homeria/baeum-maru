@@ -13,5 +13,6 @@ export type RosterExportRequest = { kind: RosterKindCode,
 include: Array<RosterColumnCode>, 
 /**
  * 가릴 칸. 넣지 않은 칸은 무시한다. 게시용 연락처·생년월일은 적지 않아도 가린다.
+ * 출석부는 이름, 회원번호, 연락처, 생년월일을 가릴 수 있다.
  */
 mask: Array<RosterColumnCode>, maskChar: MaskCharCode, };

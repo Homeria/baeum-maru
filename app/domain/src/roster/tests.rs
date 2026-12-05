@@ -146,11 +146,55 @@ fn br_p7_birth_date_keeps_year() {
 }
 
 #[test]
+fn br_p12_attendance_always_has_name_and_chooses_member_columns() {
+    let bare = spec(RosterKind::Attendance, &[], &[]).unwrap();
+    let full = spec(
+        RosterKind::Attendance,
+        &[Gender, MemberNo, BirthDate, PhoneNumber],
+        &[Name, MemberNo, PhoneNumber, BirthDate],
+    )
+    .unwrap();
+
+    assert_eq!(bare.columns(), [CourseName, Capacity, Name]);
+    assert!(bare.masked().is_empty());
+    assert_eq!(
+        full.columns(),
+        [
+            CourseName,
+            Capacity,
+            Name,
+            MemberNo,
+            PhoneNumber,
+            BirthDate,
+            Gender
+        ]
+    );
+    assert_eq!(full.masked(), [Name, MemberNo, PhoneNumber, BirthDate]);
+}
+
+#[test]
+fn br_p12_attendance_refuses_result_columns_and_gender_mask() {
+    for column in [Result, WaitlistNumber, Guaranteed] {
+        assert_eq!(
+            spec(RosterKind::Attendance, &[column], &[]),
+            Err(RosterError::NotIncludable(column))
+        );
+    }
+    assert_eq!(
+        spec(RosterKind::Attendance, &[Gender], &[Gender]),
+        Err(RosterError::NotMaskable(Gender))
+    );
+}
+
+#[test]
 fn codes_are_stable() {
     let kinds: Vec<&str> = RosterKind::ALL.iter().map(|k| k.code()).collect();
     let chars: String = MaskChar::ALL.iter().map(|m| m.as_char()).collect();
 
-    assert_eq!(kinds, ["raw", "posted_by_course", "posted_by_member"]);
+    assert_eq!(
+        kinds,
+        ["raw", "posted_by_course", "posted_by_member", "attendance"]
+    );
     assert_eq!(chars, "○*X");
     assert_eq!(RosterKind::PostedByMember.to_string(), "게시용 회원별");
 }

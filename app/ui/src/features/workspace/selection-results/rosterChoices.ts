@@ -8,12 +8,14 @@ export const ROSTER_KINDS: readonly RosterKindCode[] = [
   "posted_by_course",
   "posted_by_member",
   "raw",
+  "attendance",
 ];
 
 export const ROSTER_KIND_LABELS: Record<RosterKindCode, string> = {
   raw: "원본 명단",
   posted_by_course: "게시용 강좌별",
   posted_by_member: "게시용 회원별",
+  attendance: "출석부",
 };
 
 export const COLUMN_LABELS: Record<RosterColumnCode, string> = {
@@ -52,7 +54,7 @@ interface KindRule {
   alwaysMasked: readonly RosterColumnCode[];
 }
 
-/** 세 종류 모두 늘 넣는 칸. 강좌 이름과 정원은 시트 이름이나 제목에 들어간다. */
+/** 원본과 게시용 세 종류에서 늘 넣는 칸. 강좌 이름과 정원은 시트 이름이나 제목에 들어간다. */
 const FIXED: readonly RosterColumnCode[] = [
   "course_name",
   "capacity",
@@ -78,10 +80,20 @@ export const KIND_RULES: Record<RosterKindCode, KindRule> = {
   },
   posted_by_course: POSTED,
   posted_by_member: POSTED,
+  attendance: {
+    fixed: ["course_name", "capacity", "name"],
+    optional: ["member_no", "phone_number", "birth_date", "gender"],
+    maskable: ["name", "member_no", "phone_number", "birth_date"],
+    alwaysMasked: [],
+  },
 };
 
-/** 창을 열 때 늘 꺼 두는 칸(BR-P9). */
+/**
+ * 창을 열 때 늘 꺼 두는 칸(BR-P9).
+ * 원본과 게시용에서 회원번호는 늘 넣는 칸이라 선택 목록에 없고, 출석부에서는 매번 끈다.
+ */
 const PERSONAL: readonly RosterColumnCode[] = [
+  "member_no",
   "phone_number",
   "birth_date",
   "gender",
@@ -100,7 +112,7 @@ export interface RosterChoices {
 export function defaultChoices(kind: RosterKindCode): RosterChoices {
   return {
     include: [],
-    mask: kind === "raw" ? [] : ["name"],
+    mask: kind === "raw" || kind === "attendance" ? [] : ["name"],
     maskChar: "circle",
   };
 }
@@ -135,7 +147,7 @@ export function rememberedKind(
 }
 
 /**
- * 이 PC가 기억한 선택. 연락처, 생년월일, 성별은 기억했어도 끈 채로 돌려준다(BR-P9).
+ * 이 PC가 기억한 선택. 연락처, 생년월일, 성별(출석부는 회원번호도)은 기억했어도 끈 채로 돌려준다(BR-P9).
  * 기억한 것이 없거나 지금 규칙에 맞지 않는 값은 버리고 처음 선택을 쓴다.
  */
 export function rememberedChoices(
@@ -164,7 +176,7 @@ export function rememberedChoices(
   };
 }
 
-/** 내보낸 선택을 이 PC에 기억한다. 연락처, 생년월일, 성별을 넣었는지는 기억하지 않는다. */
+/** 내보낸 선택을 이 PC에 기억한다. 연락처, 생년월일, 성별(출석부는 회원번호도)을 넣었는지는 기억하지 않는다. */
 export function rememberChoices(
   storage: ChoiceStorage,
   kind: RosterKindCode,

@@ -25,6 +25,11 @@ describe("기억한 선택", () => {
     const storage = memoryStorage();
 
     expect(rememberedChoices(storage, "raw")).toEqual(defaultChoices("raw"));
+    expect(rememberedChoices(storage, "attendance")).toEqual({
+      include: [],
+      mask: [],
+      maskChar: "circle",
+    });
     expect(rememberedChoices(storage, "posted_by_member").mask).toEqual([
       "name",
     ]);
@@ -42,6 +47,21 @@ describe("기억한 선택", () => {
       include: [],
       mask: ["phone_number"],
       maskChar: "x",
+    });
+  });
+
+  test("BR-P9: 출석부는 회원번호까지 네 칸 모두 끈 채로 연다", () => {
+    const storage = memoryStorage();
+    rememberChoices(storage, "attendance", {
+      include: ["member_no", "phone_number", "birth_date", "gender"],
+      mask: ["member_no", "phone_number"],
+      maskChar: "asterisk",
+    });
+
+    expect(rememberedChoices(storage, "attendance")).toEqual({
+      include: [],
+      mask: ["member_no", "phone_number"],
+      maskChar: "asterisk",
     });
   });
 
@@ -66,8 +86,12 @@ describe("기억한 선택", () => {
 
   test("고를 수 없는 종류를 기억했으면 고를 수 있는 첫 종류", () => {
     const storage = memoryStorage(JSON.stringify({ kind: "raw" }));
+    const attendance = memoryStorage(JSON.stringify({ kind: "attendance" }));
 
     expect(rememberedKind(storage, ["posted_by_course"])).toBe(
+      "posted_by_course",
+    );
+    expect(rememberedKind(attendance, ["posted_by_course"])).toBe(
       "posted_by_course",
     );
   });
@@ -130,6 +154,18 @@ describe("요청", () => {
       mask: ["name"],
       maskChar: "circle",
     });
+    expect(
+      exportRequest("attendance", {
+        include: ["member_no"],
+        mask: ["name", "member_no", "phone_number"],
+        maskChar: "circle",
+      }),
+    ).toEqual({
+      kind: "attendance",
+      include: ["member_no"],
+      mask: ["name", "member_no"],
+      maskChar: "circle",
+    });
   });
 
   test("켜고 끄면 정한 순서를 지킨다", () => {
@@ -147,6 +183,9 @@ describe("요청", () => {
   test("파일 이름은 학기와 명단 종류", () => {
     expect(rosterFileName("2027년 1학기", "posted_by_course")).toBe(
       "2027년 1학기 게시용 강좌별.xlsx",
+    );
+    expect(rosterFileName("2027년 1학기", "attendance")).toBe(
+      "2027년 1학기 출석부.xlsx",
     );
   });
 });

@@ -26,13 +26,15 @@ import {
 import { exportRoster } from "./rostersApi";
 import styles from "./SelectionResultsPage.module.css";
 
-/** 명단 종류마다 모양 설명(BR-P2~P4). */
+/** 명단 종류마다 모양 설명(BR-P2~P4, BR-P12~P13). */
 const KIND_HINTS: Record<RosterKindCode, string> = {
   raw: "강좌마다 시트 하나. 당첨자와 대기자를 나란히 두고 대기 순번을 붙입니다.",
   posted_by_course:
     "강좌마다 시트 하나. 큰 글씨로 당첨자 다음에 대기자를 순번대로 둡니다.",
   posted_by_member:
     "회원 한 명이 한 줄(가나다순). 강좌마다 결과 칸을 따로 둡니다.",
+  attendance:
+    "강좌마다 시트 하나. 당첨자와 수업 날짜 칸을 채워 A4 가로로 인쇄합니다.",
 };
 
 /** {@link RosterExportDialog}의 속성. */
@@ -42,13 +44,17 @@ export interface RosterExportDialogProps {
   termName: string;
   /** 원본 명단을 내보낼 수 있는 역할인지(BR-P10). 아니면 원본을 보여 주지 않는다. */
   canExportRaw: boolean;
+  /** 출석부를 내보낼 수 있는 역할인지(BR-P10). 아니면 출석부를 보여 주지 않는다. */
+  canExportAttendance: boolean;
+  /** 확정 받기를 켠 학기인지. 출석부 안내 문구에 쓴다(BR-P12). */
+  confirmationRequired: boolean;
   /** 저장했다. 저장한 파일 경로. */
   onSaved: (path: string) => void;
   onCancel: () => void;
 }
 
 /**
- * 결과 명단 내보내기 모달 대화상자(BR-P1~P9).
+ * 결과 명단 내보내기 모달 대화상자(BR-P1~P13).
  *
  * 명단 종류를 고르고, 넣을 칸과 가릴 칸, 가림 글자를 고른다. 내보내면 호스트에서 파일을 받아
  * 이 PC의 저장 창을 띄운다(ADR 0018). 고른 것은 이 PC에 기억한다.
@@ -57,10 +63,16 @@ export function RosterExportDialog({
   termId,
   termName,
   canExportRaw,
+  canExportAttendance,
+  confirmationRequired,
   onSaved,
   onCancel,
 }: RosterExportDialogProps) {
-  const kinds = ROSTER_KINDS.filter((kind) => canExportRaw || kind !== "raw");
+  const kinds = ROSTER_KINDS.filter(
+    (candidate) =>
+      (canExportRaw || candidate !== "raw") &&
+      (canExportAttendance || candidate !== "attendance"),
+  );
   const [kind, setKind] = useState(() => rememberedKind(localStorage, kinds));
   const [choices, setChoices] = useState<RosterChoices>(() =>
     rememberedChoices(localStorage, kind),
@@ -109,6 +121,13 @@ export function RosterExportDialog({
     }
   };
 
+  const description =
+    kind === "attendance"
+      ? confirmationRequired
+        ? `${termName}에서 선발을 마감한 강좌의 확정한 당첨자만 들어갑니다. 아직 확정하지 않은 당첨자, 대기자, 포기한 신청은 넣지 않고, 자리 보장 색칠도 하지 않습니다.`
+        : `${termName}에서 선발을 마감한 강좌의 당첨자만 들어갑니다. 대기자와 포기한 신청은 넣지 않고, 자리 보장 색칠도 하지 않습니다.`
+      : `${termName}에서 선발을 마감한 강좌가 들어갑니다. 포기한 신청은 넣지 않고, 자리 보장 당첨은 색칠합니다.`;
+
   return (
     <ModalDialog
       open
@@ -135,10 +154,7 @@ export function RosterExportDialog({
       }
     >
       <div className={styles.dialogBody}>
-        <p className={styles.dialogDesc}>
-          {termName}에서 선발을 마감한 강좌가 들어갑니다. 포기한 신청은 넣지
-          않고, 자리 보장 당첨은 색칠합니다.
-        </p>
+        <p className={styles.dialogDesc}>{description}</p>
 
         <fieldset className={styles.exportGroup} disabled={busy}>
           <legend className={styles.exportLegend}>명단 종류</legend>
