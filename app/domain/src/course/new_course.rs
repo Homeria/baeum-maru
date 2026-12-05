@@ -1,0 +1,108 @@
+//! 새 강좌 입력과 확인.
+
+use super::schedule::parse_schedules;
+use super::{Capacity, CourseError, LevelName, Schedule, ScheduleInput, SectionName};
+
+/// 화면에서 받은 강좌 입력. 확인 전이다. 학기는 주소에서 따로 받는다.
+#[derive(Debug, Clone)]
+pub struct CourseInput<'a> {
+    /// 과목 DB id. 고르지 않았으면 `None`.
+    pub subject_id: Option<i64>,
+    /// 수준. 선택.
+    pub level: Option<&'a str>,
+    /// 반. 선택.
+    pub section: Option<&'a str>,
+    /// 정원. 넣지 않았으면 `None`.
+    pub capacity: Option<i64>,
+    /// 강사 DB id. BR-I3: 선택이라 `None`이어도 된다.
+    pub instructor_id: Option<i64>,
+    /// 수업 시간 줄들. 화면 순서대로.
+    pub schedules: Vec<ScheduleInput<'a>>,
+}
+
+/// 확인을 통과한 강좌. DB에 저장하기 전의 모양이다.
+///
+/// BR-T3(같은 학기 안 겹침)과 과목·강사·강의실이 있는지는 DB가 막는다.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewCourse {
+    subject_id: i64,
+    level: Option<LevelName>,
+    section: Option<SectionName>,
+    capacity: Capacity,
+    instructor_id: Option<i64>,
+    schedules: Vec<Schedule>,
+}
+
+impl NewCourse {
+    /// 입력을 모두 확인한다.
+    ///
+    /// # Errors
+    ///
+    /// 틀린 항목이 있으면 [`CourseError`]를 화면 순서(과목, 수준, 반, 정원, 수업 시간)대로
+    /// **모두** 모아 돌려준다. 줄끼리 겹치는지는 모든 줄이 맞을 때만 본다.
+    pub fn parse(input: CourseInput<'_>) -> Result<Self, Vec<CourseError>> {
+        let subject_id = input.subject_id.ok_or(CourseError::MissingSubject);
+        let level = input.level.map_or(Ok(None), LevelName::parse);
+        let section = input.section.map_or(Ok(None), SectionName::parse);
+        let capacity = input
+            .capacity
+            .ok_or(CourseError::MissingCapacity)
+            .and_then(Capacity::new);
+        let schedules = parse_schedules(&input.schedules);
+
+        match (subject_id, level, section, capacity, schedules) {
+            (Ok(subject_id), Ok(level), Ok(section), Ok(capacity), Ok(schedules)) => {
+                Ok(NewCourse {
+                    subject_id,
+                    level,
+                    section,
+                    capacity,
+                    instructor_id: input.instructor_id,
+                    schedules,
+                })
+            }
+            (subject_id, level, section, capacity, schedules) => {
+                Err(
+                    [subject_id.err(), level.err(), section.err(), capacity.err()]
+                        .into_iter()
+                        .flatten()
+                        .chain(schedules.err().into_iter().flatten())
+                        .collect(),
+                )
+            }
+        }
+    }
+
+    /// 강사 DB id. 없으면 `None`.
+    pub fn instructor_id(&self) -> Option<i64> {
+        self.instructor_id
+    }
+
+    /// 과목 DB id.
+    pub fn subject_id(&self) -> i64 {
+        self.subject_id
+    }
+
+    /// 수준.
+    pub fn level(&self) -> Option<&LevelName> {
+        self.level.as_ref()
+    }
+
+    /// 반.
+    pub fn section(&self) -> Option<&SectionName> {
+        self.section.as_ref()
+    }
+
+    /// 정원.
+    pub fn capacity(&self) -> Capacity {
+        self.capacity
+    }
+
+    /// 수업 시간. 한 줄 이상이고 서로 겹치지 않는다.
+    pub fn schedules(&self) -> &[Schedule] {
+        &self.schedules
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,9 +1,7 @@
-//! 배움마루 업무 규칙.
+//! 배움마루 업무 규칙(`docs/domain/BUSINESS_RULES.md`).
 //!
-//! 신청, 선발, 대기 같은 규칙(`docs/domain/BUSINESS_RULES.md`)을 둔다.
-//! 기능은 6단계 기능 슬라이스에서 하나씩 채운다.
-//!
-//! ADR 0006: DB, 서버, 화면을 모르는 순수한 코드만 둔다.
+//! ADR 0006: DB, 서버, 화면을 모르는 순수한 코드만 둔다. 개념 폴더의 지도와 의존 방향은
+//! `app/domain/README.md`, 나누는 규칙은 ADR 0025에 있다.
 
 // [docs/conventions.md]: 공개 항목은 문서 주석 필수
 #![warn(missing_docs, clippy::missing_errors_doc, clippy::missing_panics_doc)]
@@ -15,11 +13,11 @@ mod handover;
 mod instructor;
 mod lottery;
 mod member;
-mod personal;
 mod priority;
 mod recovery_code;
 mod room;
 mod roster;
+mod shared;
 mod staff;
 mod subject;
 mod term;
@@ -40,15 +38,15 @@ pub use instructor::{
 pub use lottery::{
     Allocation, LotteryDraw, LotterySeed, LotteryVersion, OverCapacity, allocate, draw_lottery,
 };
-pub use member::{Gender, MemberError, MemberInput, MemberName, MemberNo, NewMember, PhoneNumber};
-pub use personal::Personal;
+pub use member::{Gender, MemberError, MemberInput, MemberName, MemberNo, NewMember};
 pub use priority::{NewPriorityReason, PriorityError, PriorityMethod, PriorityReasonName};
 pub use recovery_code::RecoveryCode;
 pub use room::{BuildingName, Floor, NewRoom, RoomError, RoomInput, RoomName};
 pub use roster::{
-    MaskChar, RosterChoice, RosterColumn, RosterError, RosterKind, RosterSpec, format_phone_number,
-    mask_member_no, mask_name, mask_phone_number, masked_birth_date,
+    MaskChar, RosterChoice, RosterColumn, RosterError, RosterKind, RosterSpec, mask_member_no,
+    mask_name, mask_phone_number, masked_birth_date,
 };
+pub use shared::{InvalidPhoneNumber, Personal, PhoneNumber, format_phone_number};
 pub use staff::{
     ACCOUNT_LOCK, Action, FailedPin, MAX_FAILED_PINS, NewStaff, Pin, PinRefusal, Role, SCREEN_LOCK,
     StaffError, StaffInput, StaffName, StaffProfile, is_account_locked, is_screen_locked,
