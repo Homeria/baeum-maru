@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "배움마루 서버 API",
-    "description": "호스트 PC의 서버가 이 PC와 다른 PC의 화면에 여는 요청 주소. 요청은 HTTP + JSON (ADR 0008).",
+    "description": "호스트 PC의 서버가 이 PC와 다른 PC의 화면에 여는 요청 주소. 요청은 HTTP + JSON (ADR 0008).\n\n모든 주소에 공통인 응답은 주소마다 적지 않는다.\n\n- 409 `VERSION_MISMATCH`: `x-baeum-version` 헤더의 앞 두 자리가 호스트와 다름 (ADR 0012). `/api/version`은 빼고.\n- 401 `DEVICE_NOT_APPROVED`: 승인하지 않은 기기 (BR-K14). 기기 승인 요청 주소는 빼고.\n- 401 `LOGIN_REQUIRED`, `SESSION_LOCKED`: 로그인하지 않았거나 화면이 잠김 (BR-K1, BR-K8). 로그인 없이 받는 주소는 빼고.",
     "license": {
       "name": "MIT",
       "identifier": "MIT"
@@ -52,6 +52,2608 @@
               }
             }
           }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/members": {
+      "get": {
+        "tags": [
+          "members"
+        ],
+        "summary": "검색어로 회원을 찾는다. 이름순, 같으면 회원번호순.",
+        "operationId": "search_members",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "description": "이름, 회원번호, 연락처의 일부. 없으면 모두.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "1부터. 없으면 1.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "1~100. 없으면 20.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "쪽 번호나 한 쪽 개수가 범위 밖 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "members"
+        ],
+        "summary": "새 회원을 저장한다. 성공하면 201과 새 id를 돌려준다.",
+        "operationId": "create_member",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "저장함",
+            "headers": {
+              "location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "새 회원의 주소"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateMemberResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "회원번호가 겹침 (BR-M2)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/members/{id}": {
+      "get": {
+        "tags": [
+          "members"
+        ],
+        "summary": "`id`인 회원 한 명을 보여 준다.",
+        "operationId": "get_member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "회원 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "회원이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "members"
+        ],
+        "summary": "`id`인 회원을 지운다. 성공하면 204(본문 없음).",
+        "description": "BR-M5: 신청 기록이 있는 회원은 신청 기능에서 409로 막는다.",
+        "operationId": "delete_member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "회원 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "지움"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "회원이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "신청이나 삭제 기록이 있는 회원 (BR-M5)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "members"
+        ],
+        "summary": "`id`인 회원의 칸을 모두 본문 값으로 바꾼다. 확인 규칙은 등록과 같다.",
+        "operationId": "update_member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "회원 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "회원이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "회원번호가 겹침 (BR-M2)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/subjects": {
+      "get": {
+        "tags": [
+          "subjects"
+        ],
+        "summary": "과목을 모두 보여 준다. 분류, 이름 순서.",
+        "operationId": "list_subjects",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectListResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "subjects"
+        ],
+        "summary": "새 과목을 저장한다. 성공하면 201과 새 id를 돌려준다.",
+        "operationId": "create_subject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "저장함",
+            "headers": {
+              "location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "새 자원의 주소"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateSubjectResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "같은 이름의 과목이 있음 (BR-J1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/subjects/{id}": {
+      "get": {
+        "tags": [
+          "subjects"
+        ],
+        "summary": "`id`인 과목 하나를 보여 준다.",
+        "operationId": "get_subject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "과목 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "과목이(가) 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "subjects"
+        ],
+        "summary": "`id`인 과목을 지운다. 성공하면 204(본문 없음). BR-J2: 강좌가 쓰면 409.",
+        "operationId": "delete_subject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "과목 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "지움"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "과목이(가) 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "강좌가 쓰는 과목 (BR-J2)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "subjects"
+        ],
+        "summary": "`id`인 과목의 칸을 모두 본문 값으로 바꾼다. 확인 규칙은 등록과 같다.",
+        "operationId": "update_subject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "과목 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "과목이(가) 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "같은 이름의 과목이 있음 (BR-J1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms": {
+      "get": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "강의실을 모두 보여 준다. 건물, 층, 이름 순서.",
+        "operationId": "list_rooms",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomListResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "새 강의실을 저장한다. 성공하면 201과 새 id를 돌려준다.",
+        "operationId": "create_room",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "저장함",
+            "headers": {
+              "location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "새 자원의 주소"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateRoomResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "같은 건물에 같은 이름의 강의실이 있음 (BR-R1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{id}": {
+      "get": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "`id`인 강의실 하나를 보여 준다.",
+        "operationId": "get_room",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "강의실 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "강의실이(가) 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "`id`인 강의실을 지운다. 성공하면 204(본문 없음). BR-R2: 수업 시간이 쓰면 409.",
+        "operationId": "delete_room",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "강의실 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "지움"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "강의실이(가) 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "수업 시간이 쓰는 강의실 (BR-R2)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "`id`인 강의실의 칸을 모두 본문 값으로 바꾼다. 확인 규칙은 등록과 같다.",
+        "operationId": "update_room",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "강의실 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "강의실이(가) 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "같은 건물에 같은 이름의 강의실이 있음 (BR-R1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/instructors": {
+      "get": {
+        "tags": [
+          "instructors"
+        ],
+        "summary": "강사를 모두 보여 준다. 이름 순서.",
+        "operationId": "list_instructors",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstructorListResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "instructors"
+        ],
+        "summary": "새 강사를 저장한다. 성공하면 201과 새 id를 돌려준다.",
+        "operationId": "create_instructor",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstructorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "저장함",
+            "headers": {
+              "location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "새 자원의 주소"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateInstructorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/instructors/{id}": {
+      "get": {
+        "tags": [
+          "instructors"
+        ],
+        "summary": "`id`인 강사 하나를 보여 준다.",
+        "operationId": "get_instructor",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "강사 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstructorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "강사이(가) 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "instructors"
+        ],
+        "summary": "`id`인 강사를 지운다. 성공하면 204(본문 없음). BR-I2: 강좌가 쓰면 409.",
+        "operationId": "delete_instructor",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "강사 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "지움"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "강사이(가) 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "강좌가 쓰는 강사 (BR-I2)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "instructors"
+        ],
+        "summary": "`id`인 강사의 칸을 모두 본문 값으로 바꾼다. 확인 규칙은 등록과 같다.",
+        "operationId": "update_instructor",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "강사 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstructorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstructorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "강사이(가) 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/priority-reasons": {
+      "get": {
+        "tags": [
+          "priority-reasons"
+        ],
+        "summary": "사유를 모두 보여 준다. 이름 순서.",
+        "operationId": "list_priority_reasons",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriorityReasonListResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "priority-reasons"
+        ],
+        "summary": "새 사유를 저장한다. 성공하면 201과 새 id를 돌려준다.",
+        "operationId": "create_priority_reason",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriorityReasonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "저장함",
+            "headers": {
+              "location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "새 자원의 주소"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatePriorityReasonResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "같은 이름의 사유가 있음 (BR-S10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/priority-reasons/{id}": {
+      "delete": {
+        "tags": [
+          "priority-reasons"
+        ],
+        "summary": "`id`인 사유를 지운다. 성공하면 204. BR-S10: 신청에 붙었던 사유면 409.",
+        "operationId": "delete_priority_reason",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "우선 배정 사유 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "지움"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "우선 배정 사유이(가) 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "신청에 붙었던 사유 (BR-S10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "priority-reasons"
+        ],
+        "summary": "`id`인 사유의 이름과 방식을 본문 값으로 바꾼다.",
+        "operationId": "update_priority_reason",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "우선 배정 사유 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriorityReasonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriorityReasonResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "우선 배정 사유이(가) 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "같은 이름의 사유가 있음 (BR-S10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terms": {
+      "get": {
+        "tags": [
+          "terms"
+        ],
+        "summary": "학기를 모두 보여 준다. 시작일이 늦은 학기부터.",
+        "operationId": "list_terms",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermListResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "terms"
+        ],
+        "summary": "새 학기를 저장한다. 성공하면 201과 새 id를 돌려준다.",
+        "operationId": "create_term",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "저장함",
+            "headers": {
+              "location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "새 자원의 주소"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateTermResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "같은 이름의 학기가 있음 (BR-T1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terms/{id}": {
+      "get": {
+        "tags": [
+          "terms"
+        ],
+        "summary": "`id`인 학기 하나를 보여 준다.",
+        "operationId": "get_term",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "학기 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "학기이(가) 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "terms"
+        ],
+        "summary": "`id`인 학기를 지운다. 성공하면 204(본문 없음). BR-T5: 강좌가 있으면 409.",
+        "operationId": "delete_term",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "학기 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "지움"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "학기이(가) 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "강좌가 있는 학기 (BR-T5)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "terms"
+        ],
+        "summary": "`id`인 학기의 칸을 모두 본문 값으로 바꾼다. 확인 규칙은 등록과 같다.",
+        "operationId": "update_term",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "학기 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "학기이(가) 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "같은 이름의 학기가 있음 (BR-T1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terms/{term_id}/courses": {
+      "get": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "학기의 강좌를 모두 보여 준다. 과목 이름, 등록 순서. 학기가 없으면 404.",
+        "operationId": "list_courses",
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "description": "학기 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "학기가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "학기에 새 강좌를 저장한다. 성공하면 201과 새 id를 돌려준다.",
+        "operationId": "create_course",
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "description": "학기 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "저장함",
+            "headers": {
+              "location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "새 강좌의 주소"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateCourseResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림, 요일 번호가 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "학기가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "과목·수준·반이 같은 강좌가 있음 (BR-T3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림, 없는 과목·강의실·강사 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/courses/{id}": {
+      "get": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "`id`인 강좌 하나를 보여 준다.",
+        "operationId": "get_course",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "강좌 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "강좌가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "`id`인 강좌와 그 수업 시간을 지운다. 성공하면 204(본문 없음).",
+        "operationId": "delete_course",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "강좌 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "지움"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "강좌가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "신청 기록이 있는 강좌 (BR-T6)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "`id`인 강좌의 칸과 수업 시간을 모두 본문 값으로 바꾼다. 확인 규칙은 등록과 같다.",
+        "operationId": "update_course",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "강좌 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림, 요일 번호가 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "강좌가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "과목·수준·반이 같은 강좌가 있음 (BR-T3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림, 없는 과목·강의실·강사 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/term-setups": {
+      "post": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "새 학기를 만들며 다른 학기의 강좌를 골라 가져온다(새 학기 준비, BR-T7). 성공하면 201.",
+        "description": "학기 칸과 가져올 강좌 칸의 입력 오류는 한 422에 함께 담는다. 가져올 학기가 없으면 404.",
+        "operationId": "setup_term",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermSetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "새 학기를 만듦",
+            "headers": {
+              "location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "새 학기의 주소"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermSetupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "가져올 학기가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "같은 이름의 학기가 있음 (BR-T1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "학기 칸이나 가져올 강좌가 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
         }
       }
     }
@@ -67,6 +2669,241 @@
           "no_same_subject",
           "max_applications"
         ]
+      },
+      "CourseListResponse": {
+        "type": "object",
+        "description": "`GET /api/terms/{termId}/courses` 응답. 과목 이름, 등록 순서.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourseResponse"
+            }
+          }
+        }
+      },
+      "CourseRequest": {
+        "type": "object",
+        "description": "`POST /api/terms/{termId}/courses`, `PATCH /api/courses/{id}` 본문. 확인 전이다.",
+        "required": [
+          "schedules"
+        ],
+        "properties": {
+          "subjectId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "고르지 않았으면 `null`."
+          },
+          "level": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "선택. 비었거나 공백뿐이면 없음."
+          },
+          "section": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "선택. 비었거나 공백뿐이면 없음."
+          },
+          "capacity": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "넣지 않았으면 `null`."
+          },
+          "instructorId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "BR-I3: 선택. 정하지 않았으면 `null`. 고칠 때도 늘 보낸다(빼면 비운다)."
+          },
+          "schedules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleRequest"
+            },
+            "description": "화면 순서대로. 오류의 줄 번호가 이 순서를 따른다."
+          }
+        }
+      },
+      "CourseResponse": {
+        "type": "object",
+        "description": "강좌 하나. 목록의 한 줄이자 `GET`·`PATCH /api/courses/{id}` 응답.",
+        "required": [
+          "id",
+          "termId",
+          "subjectId",
+          "subjectName",
+          "capacity",
+          "schedules"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "termId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "subjectId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "subjectName": {
+            "type": "string"
+          },
+          "level": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "section": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "instructorId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "정하지 않았으면 `null`."
+          },
+          "instructorName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "정하지 않았으면 `null`. 강사 연락처는 담지 않는다. 이름이 같은 강사는 화면이 강사 목록에서 구분한다."
+          },
+          "schedules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleResponse"
+            },
+            "description": "요일, 시작 시각 순서."
+          }
+        }
+      },
+      "CreateCourseResponse": {
+        "type": "object",
+        "description": "`POST /api/terms/{termId}/courses` 응답.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "새 강좌의 DB id."
+          }
+        }
+      },
+      "CreateInstructorResponse": {
+        "type": "object",
+        "description": "`POST /api/instructors` 응답.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "새 강사의 DB id."
+          }
+        }
+      },
+      "CreateMemberResponse": {
+        "type": "object",
+        "description": "`POST /api/members` 응답.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "새 회원의 DB id."
+          }
+        }
+      },
+      "CreatePriorityReasonResponse": {
+        "type": "object",
+        "description": "`POST /api/priority-reasons` 응답.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "새 사유의 DB id."
+          }
+        }
+      },
+      "CreateRoomResponse": {
+        "type": "object",
+        "description": "`POST /api/rooms` 응답.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "새 강의실의 DB id."
+          }
+        }
+      },
+      "CreateSubjectResponse": {
+        "type": "object",
+        "description": "`POST /api/subjects` 응답.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "새 과목의 DB id."
+          }
+        }
+      },
+      "CreateTermResponse": {
+        "type": "object",
+        "description": "`POST /api/terms` 응답.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "새 학기의 DB id."
+          }
+        }
       },
       "ErrorCode": {
         "type": "string",
@@ -188,6 +3025,377 @@
           }
         }
       },
+      "GenderJson": {
+        "type": "string",
+        "description": "성별. JSON으로는 `\"male\"`, `\"female\"`.",
+        "enum": [
+          "male",
+          "female"
+        ]
+      },
+      "InstructorListResponse": {
+        "type": "object",
+        "description": "`GET /api/instructors` 응답. 강사는 적어서 쪽을 나누지 않는다.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstructorResponse"
+            }
+          }
+        }
+      },
+      "InstructorRequest": {
+        "type": "object",
+        "description": "`POST /api/instructors`, `PATCH /api/instructors/{id}` 본문. 확인 전이다.",
+        "required": [
+          "name",
+          "phone"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "description": "필수. 하이픈과 공백은 지운다."
+          },
+          "memo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "선택. 200자까지. 비웠으면 `null`."
+          }
+        }
+      },
+      "InstructorResponse": {
+        "type": "object",
+        "description": "강사 하나. 목록의 한 줄이자 `GET`·`PATCH /api/instructors/{id}` 응답.",
+        "required": [
+          "id",
+          "name",
+          "phone"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "description": "숫자만(`01012345678`). 이름이 같은 강사를 구분한다."
+          },
+          "memo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "없으면 `null`."
+          }
+        }
+      },
+      "MemberListItem": {
+        "type": "object",
+        "description": "목록의 회원 한 명.\n\n회원 정보가 그대로 들어 있어 `Debug`를 붙이지 않는다.",
+        "required": [
+          "id",
+          "memberNo",
+          "name",
+          "phoneNumber"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "memberNo": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "description": "숫자만. 하이픈은 화면에서 넣는다."
+          },
+          "birthDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "gender": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GenderJson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "MemberListResponse": {
+        "type": "object",
+        "description": "`GET /api/members` 응답.",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberListItem"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "조건에 맞는 전체 인원."
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "MemberRequest": {
+        "type": "object",
+        "description": "`POST /api/members`, `PATCH /api/members/{id}` 본문. 확인 전이라 글자 그대로다.\n\n고칠 때도 다섯 칸을 모두 보낸다. 비운 선택 칸은 `null`이다.\n\n회원 정보가 그대로 들어 있어 `Debug`를 붙이지 않는다 (로그에 찍히지 않게).",
+        "required": [
+          "memberNo",
+          "name",
+          "phoneNumber"
+        ],
+        "properties": {
+          "memberNo": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phoneNumber": {
+            "type": "string"
+          },
+          "birthDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`. 선택."
+          },
+          "gender": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GenderJson",
+                "description": "선택."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "MemberResponse": {
+        "type": "object",
+        "description": "회원 한 명. `GET`·`PATCH /api/members/{id}` 응답.\n\n회원 정보가 그대로 들어 있어 `Debug`를 붙이지 않는다.",
+        "required": [
+          "id",
+          "memberNo",
+          "name",
+          "phoneNumber",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "memberNo": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "description": "숫자만."
+          },
+          "birthDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "gender": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GenderJson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "UTC, 밀리초까지, 끝에 Z. 화면에서 한국 시각으로 바꾼다."
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "`created_at`과 같은 모양."
+          }
+        }
+      },
+      "PriorityMethodCode": {
+        "type": "string",
+        "description": "배정 방식(BR-S11). 지금은 자리 보장뿐이다.",
+        "enum": [
+          "guaranteed"
+        ]
+      },
+      "PriorityReasonListResponse": {
+        "type": "object",
+        "description": "`GET /api/priority-reasons` 응답. 사유는 적어서 쪽을 나누지 않는다.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriorityReasonResponse"
+            }
+          }
+        }
+      },
+      "PriorityReasonRequest": {
+        "type": "object",
+        "description": "`POST /api/priority-reasons`, `PATCH /api/priority-reasons/{id}` 본문.",
+        "required": [
+          "name",
+          "method"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/PriorityMethodCode"
+          }
+        }
+      },
+      "PriorityReasonResponse": {
+        "type": "object",
+        "description": "사유 하나. 목록의 한 줄이자 `PATCH` 응답.",
+        "required": [
+          "id",
+          "name",
+          "method"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/PriorityMethodCode"
+          }
+        }
+      },
+      "RoomListResponse": {
+        "type": "object",
+        "description": "`GET /api/rooms` 응답. 강의실은 적어서 쪽을 나누지 않는다.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoomResponse"
+            }
+          }
+        }
+      },
+      "RoomRequest": {
+        "type": "object",
+        "description": "`POST /api/rooms`, `PATCH /api/rooms/{id}` 본문. 확인 전이라 글자 그대로다.",
+        "required": [
+          "name",
+          "building"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "building": {
+            "type": "string"
+          },
+          "floor": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "지하 1층은 `-1`. 0층은 없다. 선택."
+          }
+        }
+      },
+      "RoomResponse": {
+        "type": "object",
+        "description": "강의실 하나. 목록의 한 줄이자 `GET`·`PATCH /api/rooms/{id}` 응답.",
+        "required": [
+          "id",
+          "building",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "building": {
+            "type": "string"
+          },
+          "floor": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "지하 1층은 `-1`. 없으면 `null`."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "RuleViolationResponse": {
         "type": "object",
         "description": "신청하려는 강좌가 어긴 규칙 하나. 오류 응답의 `violations`에 담긴다.",
@@ -215,6 +3423,331 @@
           "canOverride": {
             "type": "boolean",
             "description": "사유를 적으면 받을 수 있는지(BR-A6, BR-A7)."
+          }
+        }
+      },
+      "ScheduleRequest": {
+        "type": "object",
+        "description": "수업 시간 한 줄.",
+        "required": [
+          "weekday",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "weekday": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1=월 … 7=일",
+            "minimum": 0
+          },
+          "start": {
+            "type": "string",
+            "description": "HH:MM"
+          },
+          "end": {
+            "type": "string",
+            "description": "HH:MM"
+          },
+          "roomId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "선택."
+          }
+        }
+      },
+      "ScheduleResponse": {
+        "type": "object",
+        "description": "저장된 수업 시간 한 줄.",
+        "required": [
+          "weekday",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "weekday": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1=월 … 7=일",
+            "minimum": 0
+          },
+          "start": {
+            "type": "string",
+            "description": "HH:MM"
+          },
+          "end": {
+            "type": "string",
+            "description": "HH:MM"
+          },
+          "room": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleRoomResponse",
+                "description": "없으면 `null`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ScheduleRoomResponse": {
+        "type": "object",
+        "description": "수업 시간에 붙은 강의실.",
+        "required": [
+          "id",
+          "building",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "building": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "SubjectListResponse": {
+        "type": "object",
+        "description": "`GET /api/subjects` 응답. 과목은 적어서 쪽을 나누지 않는다.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubjectResponse"
+            }
+          }
+        }
+      },
+      "SubjectRequest": {
+        "type": "object",
+        "description": "`POST /api/subjects`, `PATCH /api/subjects/{id}` 본문. 확인 전이라 글자 그대로다.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "선택. 비었거나 공백뿐이면 분류 없음."
+          }
+        }
+      },
+      "SubjectResponse": {
+        "type": "object",
+        "description": "과목 하나. 목록의 한 줄이자 `GET`·`PATCH /api/subjects/{id}` 응답.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "없으면 `null`."
+          }
+        }
+      },
+      "TermListResponse": {
+        "type": "object",
+        "description": "`GET /api/terms` 응답. 시작일이 늦은 학기부터. 학기는 적어서 쪽을 나누지 않는다.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TermResponse"
+            }
+          }
+        }
+      },
+      "TermRequest": {
+        "type": "object",
+        "description": "`POST /api/terms`, `PATCH /api/terms/{id}` 본문. 확인 전이다.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "startsOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "YYYY-MM-DD. 비웠으면 `null`."
+          },
+          "endsOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "YYYY-MM-DD. 비웠으면 `null`."
+          },
+          "confirmationRequired": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "BR-C1: 확정 받기. 빼면 만들 때는 끄기, 고칠 때는 그대로."
+          },
+          "timeOverlapRule": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "BR-A1: 시간 겹침 금지. 빼면 만들 때는 켜기, 고칠 때는 그대로."
+          },
+          "sameSubjectRule": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "BR-A2: 같은 과목 중복 금지. 빼면 만들 때는 켜기, 고칠 때는 그대로."
+          },
+          "maxApplications": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "BR-A3: 최대 신청 개수(1~50). `null`이면 제한 없음. 빼면 만들 때는 제한 없음, 고칠 때는 그대로."
+          }
+        }
+      },
+      "TermResponse": {
+        "type": "object",
+        "description": "학기 하나. 목록의 한 줄이자 `GET`·`PATCH /api/terms/{id}` 응답.",
+        "required": [
+          "id",
+          "name",
+          "startsOn",
+          "endsOn",
+          "confirmationRequired",
+          "timeOverlapRule",
+          "sameSubjectRule"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date",
+            "description": "YYYY-MM-DD"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "description": "YYYY-MM-DD"
+          },
+          "confirmationRequired": {
+            "type": "boolean",
+            "description": "BR-C1: 확정 받기."
+          },
+          "timeOverlapRule": {
+            "type": "boolean",
+            "description": "BR-A1: 시간 겹침 금지."
+          },
+          "sameSubjectRule": {
+            "type": "boolean",
+            "description": "BR-A2: 같은 과목 중복 금지."
+          },
+          "maxApplications": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "BR-A3: 최대 신청 개수. `null`이면 제한 없음.",
+            "minimum": 0
+          }
+        }
+      },
+      "TermSetupRequest": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TermRequest"
+          },
+          {
+            "type": "object",
+            "required": [
+              "courseIds"
+            ],
+            "properties": {
+              "fromTermId": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "강좌를 가져올 학기. 가져오지 않으면 `null`."
+              },
+              "courseIds": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "description": "가져올 강좌. `fromTermId` 학기의 강좌여야 한다. 비었으면 학기만 만든다."
+              }
+            }
+          }
+        ],
+        "description": "`POST /api/term-setups` 본문(새 학기 준비, BR-T7). 학기 칸과 가져올 강좌를 한 층에 두어,\n입력 오류의 칸 이름이 학기 요청과 같다. 확인 전이다."
+      },
+      "TermSetupResponse": {
+        "type": "object",
+        "description": "`POST /api/term-setups` 응답.",
+        "required": [
+          "termId",
+          "courseCount"
+        ],
+        "properties": {
+          "termId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "새 학기의 DB id."
+          },
+          "courseCount": {
+            "type": "integer",
+            "description": "가져온 강좌 수.",
+            "minimum": 0
           }
         }
       },
@@ -248,12 +3781,59 @@
           }
         }
       }
+    },
+    "securitySchemes": {
+      "device": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-baeum-device",
+        "description": "기기 증표 (BR-K14)"
+      },
+      "session": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "로그인 증표 (ADR 0014)"
+      }
     }
   },
+  "security": [
+    {
+      "device": [],
+      "session": []
+    }
+  ],
   "tags": [
     {
       "name": "version",
       "description": "버전 맞춰 보기 (ADR 0012, BR-H5)"
+    },
+    {
+      "name": "members",
+      "description": "회원 (BR-M2, BR-M4, BR-M5)"
+    },
+    {
+      "name": "subjects",
+      "description": "과목 (BR-J1, BR-J2)"
+    },
+    {
+      "name": "rooms",
+      "description": "강의실 (BR-R1, BR-R2)"
+    },
+    {
+      "name": "instructors",
+      "description": "강사 (BR-I1~I3)"
+    },
+    {
+      "name": "priority-reasons",
+      "description": "우선 배정 사유 (BR-S10)"
+    },
+    {
+      "name": "terms",
+      "description": "학기 (BR-T1, BR-T2, BR-T5)"
+    },
+    {
+      "name": "courses",
+      "description": "강좌 (BR-T3, BR-T4, BR-T6)와 새 학기 준비 (BR-T7)"
     }
   ]
 }

@@ -41,6 +41,7 @@ pub struct VersionResponse {
     path = "/api/version",
     tag = "version",
     params(("x-baeum-version" = Option<String>, Header, description = "요청한 앱의 버전")),
+    security(()),
     responses(
         (status = 200, body = VersionResponse),
         (status = 500, description = "묶음 정보를 읽지 못함", body = ErrorResponse),

@@ -31,7 +31,7 @@ Rust에는 실행 중에 코드를 들여다보는 기능(리플렉션)이 없�
 
 ## 결정
 
-- utoipa로 명세를 만든다. `dto.rs`의 요청·응답 타입에 `ToSchema`(쿼리는 `IntoParams`), `handler.rs`의 요청 처리 함수에 `#[utoipa::path(...)]`를 단다. 명세 묶음(`#[derive(OpenApi)]`)과 공통 오류 응답 모양은 `http/api_docs.rs`에 둔다.
+- utoipa로 명세를 만든다. `dto.rs`의 요청·응답 타입에 `ToSchema`(쿼리는 `IntoParams`), `handler.rs`의 요청 처리 함수에 `#[utoipa::path(...)]`를 단다. 명세 묶음(`#[derive(OpenApi)]`)은 `router.rs`처럼 모든 기능을 아는 crate 맨 위 `api_docs.rs`에 두고, 공통 오류 응답 모양은 `http/error.rs`의 것을 쓴다. `http/`는 기능을 모르는 층이라 명세 묶음을 두지 않는다(0023).
 - 명세 파일 `app/server/openapi.json`을 테스트로 만들고 커밋한다. 코드와 어긋나면 `just check`가 실패한다(ts-rs 생성 파일과 같은 방식). 라우터의 주소와 명세의 주소가 모두 같은지도 테스트로 본다.
 - `/docs`의 Swagger UI는 cargo 기능 `api-docs`를 켤 때만 붙인다. `just dev`만 이 기능을 켜고, 배포 빌드(`just build`, CI 출시 빌드)는 켜지 않는다. Swagger UI 파일은 crate에 묶인 것(`vendored`)을 써서 빌드 중 내려받지 않는다.
 - ts-rs는 그대로 둔다. 화면 코드는 바뀌지 않는다.

@@ -3,12 +3,13 @@
 use baeum_domain::RoomInput;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+use utoipa::ToSchema;
 
 use super::repository::RoomRecord;
 use baeum_domain::RoomError;
 
 /// `POST /api/rooms`, `PATCH /api/rooms/{id}` 본문. 확인 전이라 글자 그대로다.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct RoomRequest {
@@ -29,7 +30,7 @@ impl RoomRequest {
 }
 
 /// `POST /api/rooms` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct CreateRoomResponse {
     /// 새 강의실의 DB id.
@@ -38,7 +39,7 @@ pub struct CreateRoomResponse {
 }
 
 /// 강의실 하나. 목록의 한 줄이자 `GET`·`PATCH /api/rooms/{id}` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct RoomResponse {
@@ -62,7 +63,7 @@ impl From<RoomRecord> for RoomResponse {
 }
 
 /// `GET /api/rooms` 응답. 강의실은 적어서 쪽을 나누지 않는다.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct RoomListResponse {
     pub items: Vec<RoomResponse>,

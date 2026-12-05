@@ -26,7 +26,7 @@ use crate::features::auth::middleware::CurrentStaff;
 use crate::features::terms::dto::field_name as term_field_name;
 use crate::features::terms::repository as terms;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
-use crate::http::error::ApiError;
+use crate::http::error::{ApiError, ErrorResponse};
 
 /// 강좌 요청 주소. 로그인한 요청만 받는 묶음에 들어간다 (ADR 0023).
 pub(crate) fn routes<S>(notices: &ChangeNotices) -> Router<S>
@@ -63,6 +63,18 @@ where
 }
 
 /// 학기의 강좌를 모두 보여 준다. 과목 이름, 등록 순서. 학기가 없으면 404.
+#[utoipa::path(
+    get,
+    path = "/api/terms/{term_id}/courses",
+    tag = "courses",
+    params(("term_id" = i64, Path, description = "학기 id")),
+    responses(
+        (status = 200, body = CourseListResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 404, description = "학기가 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn list_courses(
     State(db): State<SqlitePool>,
     term_id: Result<Path<i64>, PathRejection>,
@@ -81,6 +93,18 @@ async fn list_courses(
 }
 
 /// `id`인 강좌 하나를 보여 준다.
+#[utoipa::path(
+    get,
+    path = "/api/courses/{id}",
+    tag = "courses",
+    params(("id" = i64, Path, description = "강좌 id")),
+    responses(
+        (status = 200, body = CourseResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 404, description = "강좌가 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn get_course(
     State(db): State<SqlitePool>,
     id: Result<Path<i64>, PathRejection>,
@@ -94,6 +118,22 @@ async fn get_course(
 }
 
 /// 학기에 새 강좌를 저장한다. 성공하면 201과 새 id를 돌려준다.
+#[utoipa::path(
+    post,
+    path = "/api/terms/{term_id}/courses",
+    tag = "courses",
+    params(("term_id" = i64, Path, description = "학기 id")),
+    request_body = CourseRequest,
+    responses(
+        (status = 201, description = "저장함", body = CreateCourseResponse, headers(("location" = String, description = "새 강좌의 주소"))),
+        (status = 400, description = "본문이나 주소의 모양이 틀림, 요일 번호가 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "학기가 없음", body = ErrorResponse),
+        (status = 409, description = "과목·수준·반이 같은 강좌가 있음 (BR-T3)", body = ErrorResponse),
+        (status = 422, description = "입력 칸이 틀림, 없는 과목·강의실·강사 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn create_course(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -116,6 +156,22 @@ async fn create_course(
 }
 
 /// `id`인 강좌의 칸과 수업 시간을 모두 본문 값으로 바꾼다. 확인 규칙은 등록과 같다.
+#[utoipa::path(
+    patch,
+    path = "/api/courses/{id}",
+    tag = "courses",
+    params(("id" = i64, Path, description = "강좌 id")),
+    request_body = CourseRequest,
+    responses(
+        (status = 200, body = CourseResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림, 요일 번호가 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "강좌가 없음", body = ErrorResponse),
+        (status = 409, description = "과목·수준·반이 같은 강좌가 있음 (BR-T3)", body = ErrorResponse),
+        (status = 422, description = "입력 칸이 틀림, 없는 과목·강의실·강사 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn update_course(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -134,6 +190,20 @@ async fn update_course(
 }
 
 /// `id`인 강좌와 그 수업 시간을 지운다. 성공하면 204(본문 없음).
+#[utoipa::path(
+    delete,
+    path = "/api/courses/{id}",
+    tag = "courses",
+    params(("id" = i64, Path, description = "강좌 id")),
+    responses(
+        (status = 204, description = "지움"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "강좌가 없음", body = ErrorResponse),
+        (status = 409, description = "신청 기록이 있는 강좌 (BR-T6)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn delete_course(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -154,6 +224,21 @@ async fn delete_course(
 /// 새 학기를 만들며 다른 학기의 강좌를 골라 가져온다(새 학기 준비, BR-T7). 성공하면 201.
 ///
 /// 학기 칸과 가져올 강좌 칸의 입력 오류는 한 422에 함께 담는다. 가져올 학기가 없으면 404.
+#[utoipa::path(
+    post,
+    path = "/api/term-setups",
+    tag = "courses",
+    request_body = TermSetupRequest,
+    responses(
+        (status = 201, description = "새 학기를 만듦", body = TermSetupResponse, headers(("location" = String, description = "새 학기의 주소"))),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "가져올 학기가 없음", body = ErrorResponse),
+        (status = 409, description = "같은 이름의 학기가 있음 (BR-T1)", body = ErrorResponse),
+        (status = 422, description = "학기 칸이나 가져올 강좌가 틀림 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn setup_term(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,

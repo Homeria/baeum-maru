@@ -3,6 +3,9 @@
 //! Tauri를 모른다. 창, 대화상자, 다시 켜기는 앱(`baeum-maru`)이 하고 여기 공개된 것만 부른다.
 //! DB 함수와 HTTP 요청 처리는 공개하지 않는다. 앱이 쓰는 것만 아래에서 다시 내보낸다.
 
+// 지금은 명세 파일을 쓰는 테스트만 쓴다 (ADR 0027)
+#[cfg(test)]
+mod api_docs;
 mod features;
 mod http;
 mod infra;

@@ -21,15 +21,13 @@ use super::error::SaveMemberError;
 use super::repository;
 use crate::features::auth::middleware::CurrentStaff;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
-use crate::http::error::ApiError;
+use crate::http::error::{ApiError, ErrorResponse};
 use crate::http::paging::Paging;
 use crate::infra::clock::local_date;
 
 /// 한 쪽에 보여 주는 기본 인원.
 const DEFAULT_PAGE_SIZE: u32 = 20;
 
-/// 검색어로 회원을 찾는다. 이름순, 같으면 회원번호순.
-// [docs/conventions.md]: 검색어는 로그에 남기지 않음
 /// 회원 요청 주소. 로그인한 요청만 받는 묶음에 들어간다 (ADR 0023).
 pub(crate) fn routes<S>(notices: &ChangeNotices) -> Router<S>
 where
@@ -55,6 +53,20 @@ where
         )
 }
 
+/// 검색어로 회원을 찾는다. 이름순, 같으면 회원번호순.
+// [docs/conventions.md]: 검색어는 로그에 남기지 않음
+#[utoipa::path(
+    get,
+    path = "/api/members",
+    tag = "members",
+    params(SearchMembersParams),
+    responses(
+        (status = 200, body = MemberListResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 422, description = "쪽 번호나 한 쪽 개수가 범위 밖 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn search_members(
     State(db): State<SqlitePool>,
     params: Result<Query<SearchMembersParams>, QueryRejection>,
@@ -77,6 +89,18 @@ async fn search_members(
 }
 
 /// `id`인 회원 한 명을 보여 준다.
+#[utoipa::path(
+    get,
+    path = "/api/members/{id}",
+    tag = "members",
+    params(("id" = i64, Path, description = "회원 id")),
+    responses(
+        (status = 200, body = MemberResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 404, description = "회원이 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn get_member(
     State(db): State<SqlitePool>,
     id: Result<Path<i64>, PathRejection>,
@@ -90,6 +114,20 @@ async fn get_member(
 }
 
 /// 새 회원을 저장한다. 성공하면 201과 새 id를 돌려준다.
+#[utoipa::path(
+    post,
+    path = "/api/members",
+    tag = "members",
+    request_body = MemberRequest,
+    responses(
+        (status = 201, description = "저장함", body = CreateMemberResponse, headers(("location" = String, description = "새 회원의 주소"))),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 409, description = "회원번호가 겹침 (BR-M2)", body = ErrorResponse),
+        (status = 422, description = "입력 칸이 틀림 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn create_member(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -115,6 +153,22 @@ async fn create_member(
 }
 
 /// `id`인 회원의 칸을 모두 본문 값으로 바꾼다. 확인 규칙은 등록과 같다.
+#[utoipa::path(
+    patch,
+    path = "/api/members/{id}",
+    tag = "members",
+    params(("id" = i64, Path, description = "회원 id")),
+    request_body = MemberRequest,
+    responses(
+        (status = 200, body = MemberResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "회원이 없음", body = ErrorResponse),
+        (status = 409, description = "회원번호가 겹침 (BR-M2)", body = ErrorResponse),
+        (status = 422, description = "입력 칸이 틀림 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn update_member(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,
@@ -139,6 +193,20 @@ async fn update_member(
 /// `id`인 회원을 지운다. 성공하면 204(본문 없음).
 ///
 /// BR-M5: 신청 기록이 있는 회원은 신청 기능에서 409로 막는다.
+#[utoipa::path(
+    delete,
+    path = "/api/members/{id}",
+    tag = "members",
+    params(("id" = i64, Path, description = "회원 id")),
+    responses(
+        (status = 204, description = "지움"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "회원이 없음", body = ErrorResponse),
+        (status = 409, description = "신청이나 삭제 기록이 있는 회원 (BR-M5)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
 async fn delete_member(
     State(db): State<SqlitePool>,
     staff: CurrentStaff,

@@ -3,12 +3,13 @@
 use baeum_domain::{InstructorInput, Personal};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+use utoipa::ToSchema;
 
 use super::repository::InstructorRecord;
 use baeum_domain::InstructorError;
 
 /// `POST /api/instructors`, `PATCH /api/instructors/{id}` 본문. 확인 전이다.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct InstructorRequest {
@@ -30,7 +31,7 @@ impl InstructorRequest {
 }
 
 /// `POST /api/instructors` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct CreateInstructorResponse {
     /// 새 강사의 DB id.
@@ -39,7 +40,7 @@ pub struct CreateInstructorResponse {
 }
 
 /// 강사 하나. 목록의 한 줄이자 `GET`·`PATCH /api/instructors/{id}` 응답.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct InstructorResponse {
@@ -64,7 +65,7 @@ impl From<InstructorRecord> for InstructorResponse {
 }
 
 /// `GET /api/instructors` 응답. 강사는 적어서 쪽을 나누지 않는다.
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct InstructorListResponse {
     pub items: Vec<InstructorResponse>,
