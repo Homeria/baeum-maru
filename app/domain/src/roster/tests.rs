@@ -131,13 +131,11 @@ fn br_p7_masks_middle_of_phone_numbers() {
     for (digits, masked) in cases {
         assert_eq!(mask_phone_number(digits, MaskChar::X), masked, "{digits}");
     }
-    assert_eq!(format_phone_number("0311234567"), "031-123-4567");
 }
 
 #[test]
 fn phone_numbers_that_cannot_be_split_keep_last_four() {
     assert_eq!(mask_phone_number("12345", MaskChar::X), "X2345");
-    assert_eq!(format_phone_number("12345"), "12345");
 }
 
 #[test]

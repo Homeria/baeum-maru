@@ -6,6 +6,8 @@
 
 use std::fmt;
 
+use crate::shared::phone_groups;
+
 /// 결과 명단의 종류(BR-P1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RosterKind {
@@ -354,40 +356,6 @@ pub fn mask_member_no(member_no: &str, mask: MaskChar) -> String {
             shown
         })
         .collect()
-}
-
-/// 숫자만 있는 연락처를 세 묶음으로 나눈다. 예: `01012345678` → `010`, `1234`, `5678`
-///
-/// 서울(02)은 앞 묶음이 2자리, 나머지는 3자리다. 끝 묶음은 4자리다.
-/// 이 모양이 아니면(숫자가 아니거나 7자리보다 짧음) `None`.
-fn phone_groups(digits: &str) -> Option<(&str, &str, &str)> {
-    if digits.len() < 7 || !digits.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    let area = if digits.starts_with("02") { 2 } else { 3 };
-    let (head, rest) = digits.split_at(area);
-    let (middle, last) = rest.split_at(rest.len().checked_sub(4)?);
-    if middle.is_empty() {
-        return None;
-    }
-    Some((head, middle, last))
-}
-
-/// 숫자만 있는 연락처를 하이픈으로 나눠 보여 준다. 나눌 수 없으면 그대로.
-///
-/// # Examples
-///
-/// ```
-/// use baeum_domain::format_phone_number;
-///
-/// assert_eq!(format_phone_number("01012345678"), "010-1234-5678");
-/// assert_eq!(format_phone_number("021234567"), "02-123-4567");
-/// ```
-pub fn format_phone_number(digits: &str) -> String {
-    match phone_groups(digits) {
-        Some((head, middle, last)) => format!("{head}-{middle}-{last}"),
-        None => digits.to_owned(),
-    }
 }
 
 /// 연락처의 가운데 묶음을 가린다(BR-P7). 나눌 수 없으면 끝 4자리만 남기고 가린다.

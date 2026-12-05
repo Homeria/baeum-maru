@@ -15,11 +15,11 @@ mod handover;
 mod instructor;
 mod lottery;
 mod member;
-mod personal;
 mod priority;
 mod recovery_code;
 mod room;
 mod roster;
+mod shared;
 mod staff;
 mod subject;
 mod term;
@@ -40,15 +40,15 @@ pub use instructor::{
 pub use lottery::{
     Allocation, LotteryDraw, LotterySeed, LotteryVersion, OverCapacity, allocate, draw_lottery,
 };
-pub use member::{Gender, MemberError, MemberInput, MemberName, MemberNo, NewMember, PhoneNumber};
-pub use personal::Personal;
+pub use member::{Gender, MemberError, MemberInput, MemberName, MemberNo, NewMember};
 pub use priority::{NewPriorityReason, PriorityError, PriorityMethod, PriorityReasonName};
 pub use recovery_code::RecoveryCode;
 pub use room::{BuildingName, Floor, NewRoom, RoomError, RoomInput, RoomName};
 pub use roster::{
-    MaskChar, RosterChoice, RosterColumn, RosterError, RosterKind, RosterSpec, format_phone_number,
-    mask_member_no, mask_name, mask_phone_number, masked_birth_date,
+    MaskChar, RosterChoice, RosterColumn, RosterError, RosterKind, RosterSpec, mask_member_no,
+    mask_name, mask_phone_number, masked_birth_date,
 };
+pub use shared::{InvalidPhoneNumber, Personal, PhoneNumber, format_phone_number};
 pub use staff::{
     ACCOUNT_LOCK, Action, FailedPin, MAX_FAILED_PINS, NewStaff, Pin, PinRefusal, Role, SCREEN_LOCK,
     StaffError, StaffInput, StaffName, StaffProfile, is_account_locked, is_screen_locked,
