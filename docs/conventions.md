@@ -153,16 +153,18 @@ let count = members.len(); // 회원 수
 - 화면은 순수 함수(계산, 변환)를 `*.test.ts`로, 공통 부품(`components/`)과 주요 화면 흐름은 DOM 동작 테스트(`*.test.tsx`)로 검증한다. 구현 세부가 아니라 사용자가 보는 역할(`role`), 라벨, 상태 문구와 실제 클릭·키보드 입력 기준으로 검증한다.
 
 ```rust
+// course/schedule.rs
 #[cfg(test)]
-mod tests {
-    use super::*;
+mod tests;
 
-    #[test]
-    fn br_a1_rejects_overlapping_schedule() { /* … */ }
+// course/schedule/tests.rs
+use super::*;
 
-    #[test]
-    fn br_a1_allows_back_to_back_schedule() { /* … */ }
-}
+#[test]
+fn br_a1_rejects_overlapping_schedule() { /* … */ }
+
+#[test]
+fn br_a1_allows_back_to_back_schedule() { /* … */ }
 ```
 
 ## unwrap과 expect
@@ -276,7 +278,7 @@ tracing::info!(application_id = %id, "신청 저장");
 | crate | 하는 일 |
 |---|---|
 | `app/domain` | 업무 규칙과 확인. DB와 HTTP를 모른다 |
-| `app/server` | DB, HTTP 서버, 백업, 실행 모드 파일, 호스트 넘기기. Tauri를 모른다 |
+| `app/server` | DB, HTTP 서버, 백업, 실행 모드 파일, 호스트 넘기기. Tauri를 모른다. 지도는 `app/server/README.md` |
 | `app/launcher` | 창, 대화상자, 다시 켜기, 켤 때 갈라지기(`setup.rs`), 앱 명령(`commands/`), 접속 PC가 기억하는 것(`remote/`). 지도는 `app/launcher/README.md` |
 
 - domain 안은 개념마다 폴더 하나다(ADR 0025). 여러 개념이 쓰는 값은 그 규칙을 정하는 개념에 두고, 어느 개념의 규칙도 아닌 값만 `shared/`에 둔다. 다른 개념의 항목은 `crate::course::Capacity`처럼 개념 경로로 가져오고, 개념 사이 의존은 ADR 0025의 표에 있는 것만 쓴다.
