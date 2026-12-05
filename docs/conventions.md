@@ -145,6 +145,7 @@ let count = members.len(); // 회원 수
 - 기능 폴더가 아닌 곳(`infra/`, `http/`)의 테스트는 같은 파일의 `#[cfg(test)] mod tests`에 둔다. 명단의 Excel 만들기(`features/rosters/xlsx/`)도 시트 종류마다 파일이 나뉘고 전용 도우미가 있어 파일 안에 둔다.
 - 테스트를 기능 폴더의 `tests/`로 꺼내면 시험할 파일의 자식이 아니게 된다. 비공개 항목을 시험해야 하면 그 항목만 `pub(in crate::features::<기능>)`로 연다(`pub(super)`는 `tests`까지 닿지 않는다).
 - domain의 테스트는 개념 폴더 안쪽 파일마다 `<파일>/tests.rs`에 둔다(예: `course/schedule.rs`의 `#[cfg(test)] mod tests;` → `course/schedule/tests.rs`). 그 파일의 자식 모듈이라 `use super::*;`로 비공개 항목도 시험한다. 폴더 구조는 ADR 0025.
+- launcher의 테스트도 파일마다 `<파일>/tests.rs`에 둔다(예: `commands/save_file.rs` → `commands/save_file/tests.rs`).
 - 요청 주소부터 DB까지 거치는 테스트는 그 기능의 `tests/handler.rs`(또는 `tests.rs`의 `mod handler`)에 둔다. 라우터에 요청을 직접 보내므로(`oneshot`) 요청 처리 함수를 공개하지 않아도 된다.
 - 여러 기능의 테스트가 함께 쓰는 도우미는 `#[cfg(test)]`로 묶어 한곳에 둔다. 요청 보내기와 임시 DB 라우터는 `server/test_support.rs`, 더미 데이터 넣기는 `db/test_support.rs`, 임시 DB 열기는 `infra::db::open_temp`. 두 기능에서 같은 도우미가 생기면 옮긴다.
 - crate의 `tests/` 폴더는 공개 API만으로 시험할 수 있을 때 쓴다.
@@ -276,7 +277,7 @@ tracing::info!(application_id = %id, "신청 저장");
 |---|---|
 | `app/domain` | 업무 규칙과 확인. DB와 HTTP를 모른다 |
 | `app/server` | DB, HTTP 서버, 백업, 실행 모드 파일, 호스트 넘기기. Tauri를 모른다 |
-| `app/launcher` | 창, 대화상자, 다시 켜기, 켤 때 갈라지기, 앱 명령 |
+| `app/launcher` | 창, 대화상자, 다시 켜기, 켤 때 갈라지기(`setup.rs`), 앱 명령(`commands/`), 접속 PC가 기억하는 것(`remote/`). 지도는 `app/launcher/README.md` |
 
 - domain 안은 개념마다 폴더 하나다(ADR 0025). 여러 개념이 쓰는 값은 그 규칙을 정하는 개념에 두고, 어느 개념의 규칙도 아닌 값만 `shared/`에 둔다. 다른 개념의 항목은 `crate::course::Capacity`처럼 개념 경로로 가져오고, 개념 사이 의존은 ADR 0025의 표에 있는 것만 쓴다.
 - server 안은 공통층과 기능 폴더로 나눈다. 부르는 방향은 `router → features → http, infra → domain`이다.
