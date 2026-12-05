@@ -7,4 +7,4 @@ mod text;
 pub use personal::Personal;
 pub(crate) use phone::phone_groups;
 pub use phone::{InvalidPhoneNumber, PhoneNumber, format_phone_number};
-pub(crate) use text::required_text;
+pub(crate) use text::{optional_text, required_text};
