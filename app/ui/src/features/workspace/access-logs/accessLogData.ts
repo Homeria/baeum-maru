@@ -26,12 +26,3 @@ export function isFailure(event: AccessEventCode): boolean {
     event === "device_approval_failed"
   );
 }
-
-/** 호스트의 UTC 시각을 이 PC의 시각 `YYYY-MM-DD HH:mm:ss`로. */
-export function formatOccurredAt(iso: string): string {
-  const time = new Date(iso);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  const date = `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())}`;
-  const clock = `${pad(time.getHours())}:${pad(time.getMinutes())}:${pad(time.getSeconds())}`;
-  return `${date} ${clock}`;
-}

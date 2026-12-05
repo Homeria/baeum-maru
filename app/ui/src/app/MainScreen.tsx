@@ -7,26 +7,28 @@ import {
 } from "../components/shell/AppShell";
 import type { BottomAlertItem } from "../components/shell/BottomAlertStack";
 import { StatusPill } from "../components/ui/StatusPill";
-import { can, type Action } from "../features/gate/auth/roles";
-import { SignedInStaff } from "../features/gate/auth/SignedInStaff";
-import { ViewOnlyNotice } from "../features/gate/auth/ViewOnlyNotice";
-import { useIsHostPc } from "../features/gate/run-mode/useRunMode";
-import { ApplicationsPage } from "../features/workspace/applications/ApplicationsPage";
-import { listBackups } from "../features/workspace/backups/api";
-import { BACKUP_KIND_LABELS } from "../features/workspace/backups/backupData";
-import { useChangeNotices } from "../features/workspace/changes/useChangeNotices";
-import { CoursesPage } from "../features/workspace/courses/CoursesPage";
-import { useOpenRequestCount } from "../features/workspace/devices/useOpenRequestCount";
-import { HostStatus } from "../features/workspace/host/HostStatus";
-import { IntakePage } from "../features/workspace/intake/IntakePage";
-import { MembersPage } from "../features/workspace/members/MembersPage";
-import { ReferenceDataPage } from "../features/workspace/reference-data/ReferenceDataPage";
-import { SelectionResultsPage } from "../features/workspace/selection-results/SelectionResultsPage";
-import { SelectionPage } from "../features/workspace/selection/SelectionPage";
+import {
+  can,
+  type Action,
+  SignedInStaff,
+  ViewOnlyNotice,
+} from "../features/gate/auth";
+import { useIsHostPc } from "../features/gate/run-mode";
+import { ApplicationsPage } from "../features/workspace/applications";
+import { listBackups, BACKUP_KIND_LABELS } from "../features/workspace/backups";
+import { useChangeNotices } from "./changes/useChangeNotices";
+import { CoursesPage } from "../features/workspace/courses";
+import { useOpenRequestCount } from "../features/workspace/devices";
+import { HostStatus } from "./host/HostStatus";
+import { IntakePage } from "../features/workspace/intake";
+import { MembersPage } from "../features/workspace/members";
+import { ReferenceDataPage } from "../features/workspace/reference-data";
+import { SelectionResultsPage } from "../features/workspace/selection-results";
+import { SelectionPage } from "../features/workspace/selection";
 import {
   StaffAdminPage,
   type StaffAdminTab,
-} from "../features/workspace/staff/StaffAdminPage";
+} from "../features/workspace/staff";
 
 type MenuKey =
   | "members"

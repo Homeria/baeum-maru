@@ -7,7 +7,7 @@ import {
 } from "../../../components/surface/DataTable";
 import { Button } from "../../../components/ui/Button";
 import { SearchInput } from "../../../components/ui/SearchInput";
-import { formatPhoneNumber } from "./formatPhoneNumber";
+import { formatPhoneNumber } from "../../../lib/phone";
 import { useMemberSearch } from "./useMemberSearch";
 import { useSearchText } from "./useSearchText";
 import styles from "./MemberList.module.css";

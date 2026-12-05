@@ -1,5 +1,5 @@
-import { HostError } from "../../api/client";
-import type { ErrorCode } from "../../api/generated/ErrorCode";
+import { HostError } from "./client";
+import type { ErrorCode } from "./generated/ErrorCode";
 
 /** 저장 실패를 칸별 문구와 칸에 붙일 수 없는 문구로 나눈 것. `F`는 입력 칸 이름. */
 export interface FormErrors<F extends string> {

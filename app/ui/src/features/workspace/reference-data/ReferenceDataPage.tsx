@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Tabs, type TabItem } from "../../../components/tabs/Tabs";
-import { InstructorsPage } from "../instructors/InstructorsPage";
-import { PriorityReasonsPage } from "../priority-reasons/PriorityReasonsPage";
-import { RoomsPage } from "../rooms/RoomsPage";
-import { SubjectsPage } from "../subjects/SubjectsPage";
-import styles from "./ReferenceDataPage.module.css";
+import { InstructorsPage } from "../instructors";
+import { PriorityReasonsPage } from "../priority-reasons";
+import { RoomsPage } from "../rooms";
+import { SubjectsPage } from "../subjects";
+import styles from "../../../components/tabs/SubTabPage.module.css";
 
 type ListKey = "subjects" | "rooms" | "instructors" | "priorityReasons";
 

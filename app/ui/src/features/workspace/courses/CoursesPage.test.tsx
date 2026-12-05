@@ -7,10 +7,10 @@ import type { RoomResponse } from "../../../api/generated/RoomResponse";
 import type { SubjectResponse } from "../../../api/generated/SubjectResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { setSession, type Session } from "../../../api/session";
-import { listInstructors } from "../instructors/api";
-import { listRooms } from "../rooms/api";
-import { listSubjects } from "../subjects/api";
-import { createTerm, deleteTerm, listTerms, updateTerm } from "../terms/api";
+import { listInstructors } from "../instructors";
+import { listRooms } from "../rooms";
+import { listSubjects } from "../subjects";
+import { createTerm, deleteTerm, listTerms, updateTerm } from "../terms";
 import {
   createCourse,
   createTermSetup,

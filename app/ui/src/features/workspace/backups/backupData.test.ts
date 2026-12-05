@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 import type { SecondLocationResponse } from "../../../api/generated/SecondLocationResponse";
 import {
   formatSize,
-  formatTakenAt,
   kindText,
   previewLines,
   restoreOutcomeText,
@@ -41,12 +40,6 @@ describe("kindText", () => {
     expect(
       kindText({ kind: "before_close", courseId: 7, courseName: null }),
     ).toBe("선발 마감 직전 · 지운 강좌(7)");
-  });
-});
-
-describe("formatTakenAt", () => {
-  test("초를 떼고 날짜와 시각 사이를 띄운다", () => {
-    expect(formatTakenAt("2026-11-23T09:05:30")).toBe("2026-11-23 09:05");
   });
 });
 

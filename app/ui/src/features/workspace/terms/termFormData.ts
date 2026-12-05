@@ -4,7 +4,7 @@ import {
   firstErrorField as firstOf,
   formErrorsFrom,
   type FormErrors,
-} from "../../../components/form/formErrors";
+} from "../../../api/formErrors";
 
 /** BR-A3: 최대 신청 개수 허용 범위. */
 export const MAX_APPLICATIONS_MIN = 1;

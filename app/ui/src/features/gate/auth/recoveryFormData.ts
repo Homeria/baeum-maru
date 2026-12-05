@@ -3,7 +3,7 @@ import {
   firstErrorField as firstOf,
   formErrorsFrom,
   type FormErrors,
-} from "../../../components/form/formErrors";
+} from "../../../api/formErrors";
 import { pinConfirmError } from "./pinConfirm";
 
 /** 입력 칸 이름. `pinConfirm`은 화면에만 있다. */

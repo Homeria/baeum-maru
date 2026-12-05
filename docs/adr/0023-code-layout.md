@@ -3,7 +3,7 @@
 - 상태: 채택 (2026-11-25)
 - 근거: [0002](0002-data-owner.md), [0006](0006-crate-layout.md), [0008](0008-http-json-sse.md), [0019](0019-website.md), [0021](0021-run-mode.md), `docs/conventions.md` "모듈 파일 배치"
 - 대체: 0006의 "앱 crate 하나에 나머지 전부"
-- 일부 대체됨: 의존 방향 표와 구현 메모의 표 고침은 [0026](0026-server-feature-dependencies.md), "domain 안"은 [0025](0025-domain-concept-folders.md)
+- 일부 대체됨: 의존 방향 표와 구현 메모의 표 고침은 [0026](0026-server-feature-dependencies.md), "domain 안"은 [0025](0025-domain-concept-folders.md), "ui 안" 의존 방향 설명은 [0028](0028-ui-feature-boundaries.md)
 
 ## 상황
 
@@ -167,6 +167,8 @@ ui/src/
 | 모든 기능 | `access_logs` (다른 기능을 부르지 않는다), `staff`의 PIN 확인 |
 | `applications` | `selection_results` (추가 신청 결과 계산) |
 | `handover` | `staff`, `access_logs`, `backups` |
+
+> 아래 화면 의존 방향 설명은 [0028](0028-ui-feature-boundaries.md)으로 대체했다.
 
 화면도 같은 원칙이다: `features/` → `components/`, `lib/`, `api/`. 기능 폴더끼리는 부르지 않고, 같이 쓰게 되면 공통 폴더로 올린다.
 

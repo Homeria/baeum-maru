@@ -7,14 +7,14 @@ import {
   priorityRequests,
   submittedNotice,
   type ChosenPriorities,
-} from "../applications/applicationsData";
+} from "../applications";
 import {
   MEMBER_FIELDS,
   memberFormErrorsFrom,
   toMemberRequest,
   type MemberFormErrors,
   type MemberFormValues,
-} from "../members/memberFormData";
+} from "../members";
 
 /** 신규 접수 요청을 만들 때 필요한 화면 상태. */
 export interface BuildIntakeRequestParams {

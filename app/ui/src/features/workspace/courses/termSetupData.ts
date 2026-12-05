@@ -1,7 +1,7 @@
 import { HostError } from "../../../api/client";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import type { TermSetupRequest } from "../../../api/generated/TermSetupRequest";
-import { NO_FORM_ERRORS } from "../../../components/form/formErrors";
+import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import {
   firstErrorField,
   termFormErrorsFrom,
@@ -10,7 +10,7 @@ import {
   type TermField,
   type TermFormErrors,
   type TermFormValues,
-} from "../terms/termFormData";
+} from "../terms";
 
 /** 새 학기 준비 단계. */
 export type TermSetupStep = "info" | "courses" | "confirm";

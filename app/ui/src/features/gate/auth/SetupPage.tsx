@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { HostError } from "../../../api/client";
-import { NO_FORM_ERRORS } from "../../../components/form/formErrors";
+import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import {
   SplitAuthLayout,
   type SplitAuthStep,
@@ -10,7 +10,7 @@ import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { TextField } from "../../../components/ui/TextField";
 import { listLoginStaff, login } from "./api";
-import authStyles from "./auth.module.css";
+import authStyles from "../../../components/shell/gateForm.module.css";
 import { setup } from "./setupApi";
 import {
   EMPTY_SETUP_FORM,

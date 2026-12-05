@@ -1,12 +1,12 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { MemberResponse } from "../../../api/generated/MemberResponse";
-import { NO_FORM_ERRORS } from "../../../components/form/formErrors";
+import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import { Drawer } from "../../../components/overlay/Drawer";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import { useCan } from "../../gate/auth/useCan";
+import { useCan } from "../../gate/auth";
 import { createMember, deleteMember, updateMember } from "./api";
 import { MemberFields } from "./MemberFields";
 import {

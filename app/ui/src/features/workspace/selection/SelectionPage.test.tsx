@@ -5,12 +5,8 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { CourseLotteryResponse } from "../../../api/generated/CourseLotteryResponse";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
-import {
-  listApplicationCounts,
-  listCourses,
-  listSelections,
-} from "../courses/api";
-import { listTerms } from "../terms/api";
+import { listApplicationCounts, listCourses, listSelections } from "../courses";
+import { listTerms } from "../terms";
 import { closeSelection, getLottery, runLottery } from "./api";
 import { SelectionPage } from "./SelectionPage";
 

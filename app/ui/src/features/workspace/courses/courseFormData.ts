@@ -6,7 +6,7 @@ import {
   firstErrorField as firstOf,
   formErrorsFrom,
   type FormErrors,
-} from "../../../components/form/formErrors";
+} from "../../../api/formErrors";
 
 /** 요일 이름. 번호(1=월 … 7=일)에서 1을 뺀 자리. */
 export const WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"] as const;

@@ -1,29 +1,18 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
-import { NO_FORM_ERRORS } from "../../../components/form/formErrors";
+import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
-import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import { Checkbox } from "../../../components/ui/Checkbox";
-import { DateField } from "../../../components/ui/DateField";
-import { SelectField } from "../../../components/ui/SelectField";
-import { TextField } from "../../../components/ui/TextField";
 import {
   defaultTermSettings,
   emptyTermForm,
   firstErrorField,
-  termPeriodLabel,
-  termRuleSummary,
   type TermField,
   type TermFormErrors,
   type TermFormValues,
-} from "../terms/termFormData";
-import { courseInstructorLabel } from "../instructors/instructorFormData";
-import { TermRuleFields } from "../terms/TermRuleFields";
+} from "../terms";
 import { createTermSetup, listCourses } from "./api";
-import { courseName, scheduleSummary } from "./courseFormData";
 import {
   hasTermInfoErrors,
   termSetupErrorsFrom,
@@ -34,6 +23,11 @@ import {
   type TermSetupStep,
 } from "./termSetupData";
 import styles from "./TermSetupDialog.module.css";
+import {
+  TermSetupConfirmStep,
+  TermSetupCoursesStep,
+  TermSetupInfoStep,
+} from "./TermSetupSteps";
 
 /** {@link TermSetupDialog}의 속성. */
 export interface TermSetupDialogProps {
@@ -47,18 +41,6 @@ export interface TermSetupDialogProps {
   onCompleted: (termId: number, notice: string) => void;
   /** 저장하지 않고 닫는다. */
   onCancel: () => void;
-}
-
-function courseDescription(
-  course: CourseResponse,
-  showBuilding: boolean,
-  instructorLabels?: ReadonlyMap<number, string>,
-): string {
-  const summary = scheduleSummary(course.schedules, showBuilding);
-  const instructor = courseInstructorLabel(course, instructorLabels);
-  return [`정원 ${course.capacity}명`, instructor, summary.times, summary.room]
-    .filter((part) => part.length > 0)
-    .join(" · ");
 }
 
 /**
@@ -356,266 +338,68 @@ export function TermSetupDialog({
       </nav>
 
       {step === "info" && (
-        <form
-          id={infoFormId}
-          className={styles.stepSection}
-          onSubmit={handleInfoNext}
-          noValidate
-        >
-          <h2 ref={stepHeadingRef} tabIndex={-1} className={styles.stepHeading}>
-            1단계. 학기 정보·설정
-          </h2>
-
-          <TextField
-            ref={(element) => {
-              inputs.current.name = element;
+        <TermSetupInfoStep
+          formId={infoFormId}
+          headingRef={stepHeadingRef}
+          values={values}
+          errors={termErrors}
+          saving={save.isPending}
+          onFieldRef={(field, element) => {
+            inputs.current[field] = element;
+            if (field === "name") {
               nameInputRef.current = element;
-            }}
-            label="이름"
-            required
-            autoComplete="off"
-            enterKeyHint="next"
-            placeholder="예: 2027년 2학기"
-            value={values.name}
-            onChange={(event) => changeField("name", event.target.value)}
-            error={termErrors.fields.name}
-          />
-
-          <DateField
-            ref={(element) => {
-              inputs.current.startsOn = element;
-            }}
-            label="시작일"
-            required
-            placeholder="예: 2027-09-01"
-            hint="숫자 8자리 입력 (예: 2027-09-01)"
-            value={values.startsOn}
-            onChange={(value) => changeField("startsOn", value)}
-            error={termErrors.fields.startsOn}
-          />
-
-          <DateField
-            ref={(element) => {
-              inputs.current.endsOn = element;
-            }}
-            label="종료일"
-            required
-            placeholder="예: 2027-12-20"
-            hint="숫자 8자리 입력 (예: 2027-12-20)"
-            value={values.endsOn}
-            onChange={(value) => changeField("endsOn", value)}
-            error={termErrors.fields.endsOn}
-          />
-
-          <Checkbox
-            label="확정 받기"
-            description="켜면 선발 마감 뒤 당첨자에게 수강 의사를 받아 확정으로 표시합니다. 끄면 당첨이 최종 상태입니다."
-            checked={values.confirmationRequired}
-            onChange={(event) =>
-              setValues((current) => ({
-                ...current,
-                confirmationRequired: event.target.checked,
-              }))
             }
-          />
-
-          <TermRuleFields
-            values={values}
-            maxApplicationsError={termErrors.fields.maxApplications}
-            disabled={save.isPending}
-            maxApplicationsRef={(element) => {
-              inputs.current.maxApplications = element;
-            }}
-            onChangeTimeOverlap={(checked) =>
-              setValues((current) => ({ ...current, timeOverlapRule: checked }))
-            }
-            onChangeSameSubject={(checked) =>
-              setValues((current) => ({ ...current, sameSubjectRule: checked }))
-            }
-            onChangeMaxApplications={(value) =>
-              changeField("maxApplications", value)
-            }
-          />
-
-          {termErrors.form && (
-            <NoticeBanner tone="error" message={termErrors.form} />
-          )}
-        </form>
+          }}
+          onChangeField={changeField}
+          onChangeBoolean={(field, checked) =>
+            setValues((current) => ({ ...current, [field]: checked }))
+          }
+          onSubmit={handleInfoNext}
+        />
       )}
 
       {step === "courses" && hasPastTerms && (
-        <div className={styles.stepSection}>
-          <h2 ref={stepHeadingRef} tabIndex={-1} className={styles.stepHeading}>
-            2단계. 강좌 가져오기
-          </h2>
-          <p className={styles.stepDesc}>
-            지난 학기 강좌가 모두 선택되어 있습니다. 이번에 열지 않을 강좌만 꺼
-            주세요. 정원과 수업 시간은 저장 뒤 강좌 탭에서 고칠 수 있습니다.
-          </p>
-
-          {courseError && <NoticeBanner tone="error" message={courseError} />}
-
-          <SelectField
-            label="가져올 학기"
-            value={sourceTermId === null ? "" : String(sourceTermId)}
-            onChange={(event) => {
-              const raw = event.target.value;
-              setSourceTermId(raw === "" ? null : Number(raw));
-              setExcludedIds(new Set());
-              setCourseError(null);
-            }}
-          >
-            {terms.map((term) => (
-              <option key={term.id} value={term.id}>
-                {term.name} ({termPeriodLabel(term)})
-              </option>
-            ))}
-            <option value="">가져오지 않기 (빈 학기로 시작)</option>
-          </SelectField>
-
-          {sourceTermId === null ? (
-            <NoticeBanner message="강좌를 가져오지 않고 새 학기만 만듭니다. 강좌는 저장 뒤 강좌 탭에서 등록할 수 있습니다." />
-          ) : courses.isPending ? (
-            <NoticeBanner message="강좌 목록을 불러오는 중입니다…" />
-          ) : courses.isError ? (
-            <NoticeBanner
-              tone="error"
-              message={courses.error.message}
-              actionLabel="다시 해 보기"
-              onAction={() => void courses.refetch()}
-            />
-          ) : courseItems.length === 0 ? (
-            <NoticeBanner message="이 학기에 등록된 강좌가 없습니다. 다른 학기를 고르거나 강좌 없이 넘어갈 수 있습니다." />
-          ) : (
-            <>
-              <div className={styles.courseToolbar}>
-                <p className={styles.selectionCount}>
-                  선택 {selectedCourses.length} / 전체 {courseItems.length}개
-                </p>
-                <div className={styles.bulkActions}>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    disabled={selectedCourses.length === courseItems.length}
-                    onClick={() => {
-                      setCourseError(null);
-                      setExcludedIds(new Set());
-                    }}
-                  >
-                    모두 선택
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    disabled={selectedCourses.length === 0}
-                    onClick={() => {
-                      setCourseError(null);
-                      setExcludedIds(
-                        new Set(courseItems.map((course) => course.id)),
-                      );
-                    }}
-                  >
-                    모두 해제
-                  </Button>
-                </div>
-              </div>
-
-              <fieldset className={styles.courseFieldset}>
-                <legend className="visually-hidden">가져올 강좌 목록</legend>
-                <div className={styles.courseList}>
-                  {courseItems.map((course) => {
-                    const checked = !excludedIds.has(course.id);
-                    return (
-                      <div
-                        key={course.id}
-                        className={[
-                          styles.courseRow,
-                          checked ? styles.courseRowChecked : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
-                      >
-                        <Checkbox
-                          label={courseName(course)}
-                          description={courseDescription(
-                            course,
-                            showBuilding,
-                            instructorLabels,
-                          )}
-                          checked={checked}
-                          onChange={(event) =>
-                            toggleCourse(course.id, event.target.checked)
-                          }
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            </>
-          )}
-        </div>
+        <TermSetupCoursesStep
+          headingRef={stepHeadingRef}
+          terms={terms}
+          sourceTermId={sourceTermId}
+          courseItems={courseItems}
+          selectedCount={selectedCourses.length}
+          excludedIds={excludedIds}
+          loading={courses.isPending}
+          loadError={courses.isError ? courses.error.message : null}
+          courseError={courseError}
+          showBuilding={showBuilding}
+          instructorLabels={instructorLabels}
+          onSelectSourceTerm={(nextId) => {
+            setSourceTermId(nextId);
+            setExcludedIds(new Set());
+            setCourseError(null);
+          }}
+          onRetryCourses={() => void courses.refetch()}
+          onSelectAll={() => {
+            setCourseError(null);
+            setExcludedIds(new Set());
+          }}
+          onClearAll={() => {
+            setCourseError(null);
+            setExcludedIds(new Set(courseItems.map((course) => course.id)));
+          }}
+          onToggleCourse={toggleCourse}
+        />
       )}
 
       {step === "confirm" && (
-        <form
-          id={confirmFormId}
-          className={styles.stepSection}
+        <TermSetupConfirmStep
+          formId={confirmFormId}
+          headingRef={stepHeadingRef}
+          stepNumber={currentStepNumber}
+          values={values}
+          sourceTerm={sourceTerm}
+          selectedCourseCount={selectedCourseIds.length}
+          formError={formError}
           onSubmit={handleSave}
-          noValidate
-        >
-          <h2 ref={stepHeadingRef} tabIndex={-1} className={styles.stepHeading}>
-            {currentStepNumber}단계. 확인
-          </h2>
-
-          <div className={styles.summaryHighlight}>
-            <p className={styles.summaryHeadline}>
-              {selectedCourseIds.length > 0
-                ? `학기 1개, 강좌 ${selectedCourseIds.length}개를 만듭니다.`
-                : "학기 1개를 만듭니다."}
-            </p>
-            <p className={styles.summarySub}>
-              {selectedCourseIds.length > 0
-                ? "신청, 추첨 기록, 선발 마감은 가져오지 않습니다. 저장 뒤 강좌 탭에서 정원과 수업 시간을 고칠 수 있습니다."
-                : "강좌는 저장 뒤 강좌 탭에서 등록할 수 있습니다."}
-            </p>
-          </div>
-
-          <dl className={styles.summaryList}>
-            <div className={styles.summaryRow}>
-              <dt className={styles.summaryTerm}>학기 이름</dt>
-              <dd className={styles.summaryValue}>{values.name.trim()}</dd>
-            </div>
-            <div className={styles.summaryRow}>
-              <dt className={styles.summaryTerm}>기간</dt>
-              <dd className={styles.summaryValue}>
-                {values.startsOn} ~ {values.endsOn}
-              </dd>
-            </div>
-            <div className={styles.summaryRow}>
-              <dt className={styles.summaryTerm}>확정 받기</dt>
-              <dd className={styles.summaryValue}>
-                {values.confirmationRequired ? "켜기" : "끄기"}
-              </dd>
-            </div>
-            <div className={styles.summaryRow}>
-              <dt className={styles.summaryTerm}>신청 규칙</dt>
-              <dd className={styles.summaryValue}>{termRuleSummary(values)}</dd>
-            </div>
-            <div className={styles.summaryRow}>
-              <dt className={styles.summaryTerm}>강좌 가져오기</dt>
-              <dd className={styles.summaryValue}>
-                {selectedCourseIds.length > 0 && sourceTerm
-                  ? `${sourceTerm.name}에서 ${selectedCourseIds.length}개`
-                  : "가져오지 않음"}
-              </dd>
-            </div>
-          </dl>
-
-          {formError && <NoticeBanner tone="error" message={formError} />}
-        </form>
+        />
       )}
     </ModalDialog>
   );

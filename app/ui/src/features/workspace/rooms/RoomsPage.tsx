@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
-import { useCan } from "../../gate/auth/useCan";
+import { useCan } from "../../gate/auth";
 import { listRooms } from "./api";
 import { RoomForm } from "./RoomForm";
 import { RoomList } from "./RoomList";

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { HostError } from "../../../api/client";
-import { receiveChanges } from "../../../api/changes";
+import { HostError } from "../../api/client";
+import { receiveChanges } from "../../api/changes";
 import { CHANGE_KEYS } from "./changeKeys";
 
 /** 알림 연결의 상태. */

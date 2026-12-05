@@ -6,15 +6,11 @@ import { HostError } from "../../../api/client";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { setSession, type Session } from "../../../api/session";
-import {
-  listApplicationCounts,
-  listCourses,
-  listSelections,
-} from "../courses/api";
-import { listPriorityReasons } from "../priority-reasons/api";
-import { listRooms } from "../rooms/api";
-import { listClosedCourses } from "../selection-results/api";
-import { listTerms } from "../terms/api";
+import { listApplicationCounts, listCourses, listSelections } from "../courses";
+import { listPriorityReasons } from "../priority-reasons";
+import { listRooms } from "../rooms";
+import { listClosedCourses } from "../selection-results";
+import { listTerms } from "../terms";
 import { submitIntake } from "./api";
 import { IntakePage } from "./IntakePage";
 

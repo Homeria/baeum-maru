@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Tabs, type TabItem } from "../../../components/tabs/Tabs";
-import { AccessLogList } from "../access-logs/AccessLogList";
-import { BackupPanel } from "../backups/BackupPanel";
-import { DevicePanel } from "../devices/DevicePanel";
-import styles from "../reference-data/ReferenceDataPage.module.css";
+import { AccessLogList } from "../access-logs";
+import { BackupPanel } from "../backups";
+import { DevicePanel } from "../devices";
+import styles from "../../../components/tabs/SubTabPage.module.css";
 import { StaffPage } from "./StaffPage";
 
 /** 직원 관리 화면 안의 작은 탭 키. */

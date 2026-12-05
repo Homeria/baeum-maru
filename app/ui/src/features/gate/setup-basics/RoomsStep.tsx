@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { RoomResponse } from "../../../api/generated/RoomResponse";
-import { NO_FORM_ERRORS } from "../../../components/form/formErrors";
+import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import { Card } from "../../../components/surface/Card";
 import {
   DataTable,
@@ -11,9 +11,11 @@ import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
-import { createRoom, deleteRoom } from "../../workspace/rooms/api";
-import { FLOORS, floorLabel } from "../../workspace/rooms/floor";
 import {
+  createRoom,
+  deleteRoom,
+  FLOORS,
+  floorLabel,
   DEFAULT_BUILDING,
   buildingNames,
   firstErrorField,
@@ -21,7 +23,7 @@ import {
   toRoomRequest,
   type RoomField,
   type RoomFormErrors,
-} from "../../workspace/rooms/roomFormData";
+} from "../../workspace/rooms";
 import styles from "./SetupBasicsPage.module.css";
 
 const ROOM_BUILDING_LIST_ID = "setup-basics-buildings";

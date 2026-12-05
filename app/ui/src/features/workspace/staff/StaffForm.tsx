@@ -2,7 +2,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { RoleCode } from "../../../api/generated/RoleCode";
 import type { StaffResponse } from "../../../api/generated/StaffResponse";
-import { NO_FORM_ERRORS } from "../../../components/form/formErrors";
+import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import { Drawer } from "../../../components/overlay/Drawer";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
@@ -10,8 +10,7 @@ import { Checkbox } from "../../../components/ui/Checkbox";
 import { DateField } from "../../../components/ui/DateField";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
-import { pinConfirmError } from "../../gate/auth/pinConfirm";
-import { ROLE_LABELS } from "../../gate/auth/roles";
+import { pinConfirmError, ROLE_LABELS } from "../../gate/auth";
 import { createStaff, updateStaff } from "./api";
 import {
   EMPTY_STAFF_FORM,

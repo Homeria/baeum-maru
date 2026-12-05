@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
-import authStyles from "../auth/auth.module.css";
+import authStyles from "../../../components/shell/gateForm.module.css";
 import { approvalStatus } from "./approvalApi";
 
 /** 승인 상태를 다시 묻는 간격. */

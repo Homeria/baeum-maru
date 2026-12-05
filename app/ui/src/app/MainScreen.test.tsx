@@ -3,18 +3,18 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import type { Session } from "../api/session";
-import { useIsHostPc } from "../features/gate/run-mode/useRunMode";
-import { listBackups } from "../features/workspace/backups/api";
-import { useChangeNotices } from "../features/workspace/changes/useChangeNotices";
-import { useOpenRequestCount } from "../features/workspace/devices/useOpenRequestCount";
-import { useHostVersion } from "../features/workspace/host/useHostVersion";
+import { useIsHostPc } from "../features/gate/run-mode";
+import { listBackups } from "../features/workspace/backups";
+import { useChangeNotices } from "./changes/useChangeNotices";
+import { useOpenRequestCount } from "../features/workspace/devices";
+import { useHostVersion } from "./host/useHostVersion";
 import { MainScreen } from "./MainScreen";
 
 vi.mock("../features/gate/run-mode/useRunMode", () => ({
   useIsHostPc: vi.fn(),
 }));
 
-vi.mock("../features/workspace/changes/useChangeNotices", () => ({
+vi.mock("./changes/useChangeNotices", () => ({
   useChangeNotices: vi.fn(),
 }));
 
@@ -22,7 +22,7 @@ vi.mock("../features/workspace/devices/useOpenRequestCount", () => ({
   useOpenRequestCount: vi.fn(),
 }));
 
-vi.mock("../features/workspace/host/useHostVersion", () => ({
+vi.mock("./host/useHostVersion", () => ({
   useHostVersion: vi.fn(),
 }));
 

@@ -12,7 +12,7 @@ import {
   type StatusPillTone,
 } from "../../../components/ui/StatusPill";
 import { todayText } from "../../../lib/dates";
-import { ROLE_LABELS } from "../../gate/auth/roles";
+import { ROLE_LABELS } from "../../gate/auth";
 import { staffStatusLabel } from "./staffFormData";
 import styles from "./StaffPage.module.css";
 

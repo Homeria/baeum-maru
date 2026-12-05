@@ -4,10 +4,9 @@ import type { PriorityReasonResponse } from "../../../api/generated/PriorityReas
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import { useCan } from "../../gate/auth/useCan";
-import type { ChosenPriorities } from "../applications/applicationsData";
-import { PriorityChoices } from "../applications/PriorityChoices";
-import { courseName } from "../courses/courseFormData";
+import { useCan } from "../../gate/auth";
+import { type ChosenPriorities, PriorityChoices } from "../applications";
+import { courseName } from "../courses";
 import styles from "./IntakePage.module.css";
 
 /** {@link IntakeBar}의 속성. */

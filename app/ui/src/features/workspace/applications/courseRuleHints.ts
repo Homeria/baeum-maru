@@ -1,7 +1,7 @@
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { ScheduleResponse } from "../../../api/generated/ScheduleResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
-import { courseName, weekdayLabel } from "../courses/courseFormData";
+import { courseName, weekdayLabel } from "../courses";
 
 /** 학기별 신청 규칙 설정(BR-A1~A3). */
 export type TermApplicationRules = Pick<

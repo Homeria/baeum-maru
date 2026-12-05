@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invokeCommand } from "../../../api/appCommands";
 import { getJson, postNoContent, sendDelete } from "../../../api/client";
 import type { DeviceListResponse } from "../../../api/generated/DeviceListResponse";
 import type { DeviceRequestListResponse } from "../../../api/generated/DeviceRequestListResponse";
@@ -33,8 +33,8 @@ export function revokeDevice(id: number): Promise<void> {
  *
  * 호스트 PC의 앱에 묻는다(ADR 0004).
  */
-export async function hostAddress(): Promise<string | null> {
-  return invoke<string | null>("host_address");
+export function hostAddress(): Promise<string | null> {
+  return invokeCommand<string | null>("host_address");
 }
 
 /**
@@ -43,5 +43,5 @@ export async function hostAddress(): Promise<string | null> {
  * 서버가 아니라 앱에 물어서, 자주 물어도 로그인 세션의 마지막 요청 시각이 바뀌지 않는다(BR-K8).
  */
 export function openDeviceRequestCount(): Promise<number> {
-  return invoke<number>("open_device_request_count");
+  return invokeCommand<number>("open_device_request_count");
 }

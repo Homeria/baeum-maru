@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { TextField } from "../../../components/ui/TextField";
-import authStyles from "../auth/auth.module.css";
+import authStyles from "../../../components/shell/gateForm.module.css";
 import { saveDeviceRequest } from "./api";
 import { requestApproval } from "./approvalApi";
 

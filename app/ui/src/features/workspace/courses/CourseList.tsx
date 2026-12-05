@@ -7,7 +7,7 @@ import {
   type DataTableColumn,
 } from "../../../components/surface/DataTable";
 import { Button } from "../../../components/ui/Button";
-import { courseInstructorLabel } from "../instructors/instructorFormData";
+import { courseInstructorLabel } from "../instructors";
 import { scheduleSummary } from "./courseFormData";
 import styles from "./CourseList.module.css";
 

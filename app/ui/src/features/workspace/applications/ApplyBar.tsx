@@ -8,8 +8,8 @@ import type { RuleViolationResponse } from "../../../api/generated/RuleViolation
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import { useCan } from "../../gate/auth/useCan";
-import { courseName } from "../courses/courseFormData";
+import { useCan } from "../../gate/auth";
+import { courseName } from "../courses";
 import { submitApplications } from "./api";
 import {
   priorityRequests,

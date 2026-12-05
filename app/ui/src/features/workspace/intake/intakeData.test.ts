@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { HostError } from "../../../api/client";
 import type { AdditionalOutcomeResponse } from "../../../api/generated/AdditionalOutcomeResponse";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
-import { EMPTY_MEMBER_FORM } from "../members/memberFormData";
+import { EMPTY_MEMBER_FORM } from "../members";
 import {
   hasIntakeInput,
   intakeFormErrorsFrom,

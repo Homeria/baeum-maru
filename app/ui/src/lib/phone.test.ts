@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { formatPhoneNumber } from "./formatPhoneNumber";
+import { formatPhoneNumber } from "./phone";
 
 describe("formatPhoneNumber", () => {
   test("휴대폰 11자리는 3-4-4", () => {

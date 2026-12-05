@@ -5,8 +5,8 @@ import {
   firstErrorField as firstOf,
   formErrorsFrom,
   type FormErrors,
-} from "../../../components/form/formErrors";
-import { formatPhoneNumber } from "../members/formatPhoneNumber";
+} from "../../../api/formErrors";
+import { formatPhoneNumber } from "../../../lib/phone";
 
 /** BR-I1: 강사 메모 최대 글자 수. */
 export const INSTRUCTOR_MEMO_MAX_LENGTH = 200;
