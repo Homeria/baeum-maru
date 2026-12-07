@@ -3,6 +3,7 @@ import { HostError } from "../../../api/client";
 import { checkConnection } from "./connection";
 
 const mocks = vi.hoisted(() => ({
+  connectHost: vi.fn(),
   fetchHostVersion: vi.fn(),
   approvalStatus: vi.fn(),
   clearDeviceRequest: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock("./approvalApi", () => ({
   approvalStatus: mocks.approvalStatus,
 }));
 vi.mock("./api", () => ({
+  connectHost: mocks.connectHost,
   clearDeviceRequest: mocks.clearDeviceRequest,
   checkHostIdentity: mocks.checkHostIdentity,
   rememberHostIdentity: mocks.rememberHostIdentity,
@@ -36,6 +38,7 @@ const compatible = {
 
 describe("checkConnection", () => {
   beforeEach(() => {
+    mocks.connectHost.mockResolvedValue("connected");
     mocks.checkHostIdentity.mockResolvedValue("same");
   });
 
@@ -43,23 +46,56 @@ describe("checkConnection", () => {
     vi.resetAllMocks();
   });
 
-  test("요청을 기억한 주소와 증표로 보내게 맞춘다", async () => {
+  test("먼저 암호화 통로를 잇고 기기 증표와 승인 취소 동작을 맞춘다", async () => {
     mocks.fetchHostVersion.mockResolvedValue(compatible);
     const onRejected = () => {};
 
-    await checkConnection("192.168.0.12", null, onRejected);
+    await checkConnection(null, onRejected);
 
-    expect(mocks.connectToHost).toHaveBeenCalledWith(
-      "192.168.0.12",
-      null,
-      onRejected,
+    expect(mocks.connectHost).toHaveBeenCalledOnce();
+    expect(mocks.connectToHost).toHaveBeenCalledWith(null, onRejected);
+    expect(mocks.connectHost.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.fetchHostVersion.mock.invocationCallOrder[0],
     );
   });
 
-  test("호스트에 닿지 않으면 승인을 묻지 않는다", async () => {
+  test("통로가 호스트에 닿지 않으면 버전과 승인을 묻지 않는다", async () => {
+    mocks.connectHost.mockResolvedValue("unreachable");
+
+    expect(await checkConnection("증표", () => {})).toEqual({
+      kind: "unreachable",
+    });
+    expect(mocks.connectToHost).not.toHaveBeenCalled();
+    expect(mocks.fetchHostVersion).not.toHaveBeenCalled();
+    expect(mocks.approvalStatus).not.toHaveBeenCalled();
+  });
+
+  test("BR-K18 호스트 인증서가 다르면 더 진행하지 않는다", async () => {
+    mocks.connectHost.mockResolvedValue("other_certificate");
+
+    expect(await checkConnection("증표", () => {})).toEqual({
+      kind: "otherCertificate",
+    });
+    expect(mocks.connectToHost).not.toHaveBeenCalled();
+    expect(mocks.fetchHostVersion).not.toHaveBeenCalled();
+    expect(mocks.approvalStatus).not.toHaveBeenCalled();
+  });
+
+  test("통로 명령이 실패하면 unreachable로 덮지 않고 오류를 그대로 던진다", async () => {
+    mocks.connectHost.mockRejectedValue(
+      new Error("다른 프로그램이 포트 47800을 쓰고 있을 수 있습니다"),
+    );
+
+    await expect(checkConnection("증표", () => {})).rejects.toThrow(
+      "다른 프로그램이 포트 47800을 쓰고 있을 수 있습니다",
+    );
+    expect(mocks.fetchHostVersion).not.toHaveBeenCalled();
+  });
+
+  test("호스트 버전 요청이 닿지 않으면 승인을 묻지 않는다", async () => {
     mocks.fetchHostVersion.mockRejectedValue(new HostError(0, "연결 안 됨"));
 
-    expect(await checkConnection("192.168.0.12", "증표", () => {})).toEqual({
+    expect(await checkConnection("증표", () => {})).toEqual({
       kind: "unreachable",
     });
     expect(mocks.approvalStatus).not.toHaveBeenCalled();
@@ -72,7 +108,7 @@ describe("checkConnection", () => {
       compatible: false,
     });
 
-    expect(await checkConnection("192.168.0.12", "증표", () => {})).toEqual({
+    expect(await checkConnection("증표", () => {})).toEqual({
       kind: "incompatible",
       hostVersion: "0.2.0",
     });
@@ -81,7 +117,7 @@ describe("checkConnection", () => {
   test("증표가 없으면 승인을 요청한다", async () => {
     mocks.fetchHostVersion.mockResolvedValue(compatible);
 
-    expect(await checkConnection("192.168.0.12", null, () => {})).toEqual({
+    expect(await checkConnection(null, () => {})).toEqual({
       kind: "request",
     });
   });
@@ -92,10 +128,10 @@ describe("checkConnection", () => {
       .mockResolvedValueOnce({ status: "approved" })
       .mockResolvedValueOnce({ status: "pending" });
 
-    expect(await checkConnection("h", "증표", () => {})).toEqual({
+    expect(await checkConnection("증표", () => {})).toEqual({
       kind: "ready",
     });
-    expect(await checkConnection("h", "증표", () => {})).toEqual({
+    expect(await checkConnection("증표", () => {})).toEqual({
       kind: "waiting",
     });
     expect(mocks.clearDeviceRequest).not.toHaveBeenCalled();
@@ -105,7 +141,7 @@ describe("checkConnection", () => {
     mocks.fetchHostVersion.mockResolvedValue(compatible);
     mocks.approvalStatus.mockResolvedValue({ status: "expired" });
 
-    expect(await checkConnection("h", "증표", () => {})).toEqual({
+    expect(await checkConnection("증표", () => {})).toEqual({
       kind: "refused",
       reason: "expired",
     });
@@ -118,7 +154,7 @@ describe("checkConnection", () => {
       new HostError(409, "없음", "APPROVAL_REQUEST_NOT_OPEN"),
     );
 
-    expect(await checkConnection("h", "증표", () => {})).toEqual({
+    expect(await checkConnection("증표", () => {})).toEqual({
       kind: "request",
     });
     expect(mocks.clearDeviceRequest).toHaveBeenCalledOnce();
@@ -128,7 +164,7 @@ describe("checkConnection", () => {
     mocks.fetchHostVersion.mockResolvedValue(compatible);
     mocks.approvalStatus.mockResolvedValue({ status: "approved" });
 
-    await checkConnection("h", "증표", () => {});
+    await checkConnection("증표", () => {});
 
     expect(mocks.checkHostIdentity).toHaveBeenCalledWith(bundleId, 2);
     expect(mocks.rememberHostIdentity).toHaveBeenCalledWith(bundleId, 2);
@@ -138,8 +174,8 @@ describe("checkConnection", () => {
     mocks.fetchHostVersion.mockResolvedValue(compatible);
     mocks.approvalStatus.mockResolvedValue({ status: "pending" });
 
-    await checkConnection("h", "증표", () => {});
-    await checkConnection("h", null, () => {});
+    await checkConnection("증표", () => {});
+    await checkConnection(null, () => {});
 
     expect(mocks.rememberHostIdentity).not.toHaveBeenCalled();
   });
@@ -150,10 +186,10 @@ describe("checkConnection", () => {
       .mockResolvedValueOnce("older")
       .mockResolvedValueOnce("other_bundle");
 
-    expect(await checkConnection("h", "증표", () => {})).toEqual({
+    expect(await checkConnection("증표", () => {})).toEqual({
       kind: "olderHost",
     });
-    expect(await checkConnection("h", "증표", () => {})).toEqual({
+    expect(await checkConnection("증표", () => {})).toEqual({
       kind: "otherHost",
     });
     expect(mocks.approvalStatus).not.toHaveBeenCalled();

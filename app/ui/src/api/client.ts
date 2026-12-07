@@ -20,28 +20,26 @@ const DEVICE_HEADER = "x-baeum-device";
 /** 화면이 스스로 한 요청에 싣는 머리글. 자동 잠금 시간을 늘리지 않는다 (BR-K8). */
 const QUIET_HEADER = "x-baeum-quiet";
 
-/** ADR 0004: 호스트의 포트는 47800으로 고정이다. */
+/** ADR 0029: 화면은 실행 모드와 상관없이 자기 PC의 47800으로 요청한다. */
 const HOST_PORT = 47800;
 
-// 이 PC의 서버. 개발 중에는 Vite가 /api를 넘겨줌
+// 이 PC의 서버 또는 암호화 통로. 개발 중에는 Vite가 /api를 넘겨줌
 const THIS_PC_URL = import.meta.env.DEV ? "" : `http://127.0.0.1:${HOST_PORT}`;
 
-let hostUrl = THIS_PC_URL;
+const hostUrl = THIS_PC_URL;
 let deviceToken: string | null = null;
 let onDeviceNotApproved: (() => void) | null = null;
 
 /**
- * 접속 모드(ADR 0021)에서 다른 PC의 호스트로 요청을 보내게 한다.
+ * 접속 모드(ADR 0021, ADR 0029)에서 요청에 기기 증표를 싣고 승인 취소 동작을 맞춘다.
  *
- * `token`은 승인을 요청하며 받은 기기 증표다. 요청마다 싣는다. 호스트가 승인받지 않은 기기라고
- * 답하면 `onRejected`를 부른다(예: 승인을 취소당함).
+ * 요청은 항상 자기 PC의 암호화 통로(`THIS_PC_URL`)로 보낸다. `token`은 승인을 요청하며 받은
+ * 기기 증표다. 호스트가 승인받지 않은 기기라고 답하면 `onRejected`를 부른다(예: 승인을 취소당함).
  */
 export function connectToHost(
-  address: string,
   token: string | null,
   onRejected: () => void,
 ): void {
-  hostUrl = `http://${address}:${HOST_PORT}`;
   deviceToken = token;
   onDeviceNotApproved = onRejected;
 }

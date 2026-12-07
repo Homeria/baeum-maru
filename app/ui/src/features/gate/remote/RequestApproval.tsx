@@ -4,8 +4,7 @@ import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { TextField } from "../../../components/ui/TextField";
 import authStyles from "../../../components/shell/gateForm.module.css";
-import { saveDeviceRequest } from "./api";
-import { requestApproval } from "./approvalApi";
+import { requestDeviceApproval } from "./api";
 
 /** 기기 이름의 가장 긴 글자 수. 호스트의 `DeviceName::MAX_CHARS`와 같다. */
 const MAX_NAME_CHARS = 40;
@@ -17,17 +16,14 @@ export interface RequestApprovalProps {
   onRequested: () => Promise<void>;
 }
 
-/** 이 PC의 승인을 호스트에 요청한다(BR-K15). 받은 기기 증표와 번호는 앱에 맡긴다. */
+/** 이 PC의 승인을 호스트에 요청한다(BR-K15, BR-K18). 앱이 기기 증표와 번호, 호스트 인증서를 기억한다. */
 export function RequestApproval({
   computerName,
   onRequested,
 }: RequestApprovalProps) {
   const [name, setName] = useState(computerName ?? "");
   const submit = useMutation({
-    mutationFn: async () => {
-      const { token, code } = await requestApproval(name);
-      await saveDeviceRequest(token, code);
-    },
+    mutationFn: () => requestDeviceApproval(name),
     onSuccess: onRequested,
   });
 
