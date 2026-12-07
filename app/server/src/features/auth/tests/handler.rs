@@ -168,6 +168,30 @@ async fn wrong_pin_fails_and_fifth_locks_even_the_right_pin() {
 }
 
 #[tokio::test]
+async fn br_k7_pins_sent_at_once_cannot_pass_the_lock() {
+    let (_dir, db, router) = app_without_staff().await;
+    let admin_id = setup_admin(router.clone()).await;
+    let mut logins = tokio::task::JoinSet::new();
+    for _ in 0..30 {
+        let router = router.clone();
+        logins.spawn(async move { error_code(login(router, admin_id, "000000").await).await });
+    }
+
+    let codes = logins.join_all().await;
+
+    // 다섯 번만 확인하고, 다섯 번째부터 잠겼다고 답한다
+    let wrong = codes.iter().filter(|code| *code == "WRONG_PIN").count();
+    let locked = codes
+        .iter()
+        .filter(|code| *code == "ACCOUNT_LOCKED")
+        .count();
+    assert_eq!((wrong, locked), (4, 26));
+    let right = login(router, admin_id, "123456").await;
+    assert_eq!(error_code(right).await, "ACCOUNT_LOCKED");
+    assert_eq!(list_for_test(&db).await.len(), 31);
+}
+
+#[tokio::test]
 async fn right_pin_resets_failed_count() {
     let (_dir, db, router) = app_without_staff().await;
     let admin_id = setup_admin(router.clone()).await;
@@ -365,6 +389,18 @@ async fn code_resets_admin_pin_once_and_gives_new_code() {
         .map(|(_, event)| event)
         .collect();
     assert_eq!(events, ["recovery_used", "login", "login_failed"]);
+}
+
+#[tokio::test]
+async fn br_k12_recovery_ends_logins_of_that_admin() {
+    let (_dir, db, router) = app_without_staff().await;
+    let (admin_id, code) = setup_admin_with_code(router.clone()).await;
+    login(router.clone(), admin_id, "123456").await;
+    assert_eq!(session_count(&db).await, 1);
+
+    recover(router, admin_id, &code, "654321").await;
+
+    assert_eq!(session_count(&db).await, 0);
 }
 
 #[tokio::test]

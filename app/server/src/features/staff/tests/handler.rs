@@ -1,8 +1,9 @@
 //! 직원 요청 처리 테스트.
 
 use axum::Router;
-use axum::http::StatusCode;
+use axum::http::{HeaderValue, StatusCode, header};
 use serde_json::{Value, json};
+use tower_http::set_header::SetRequestHeaderLayer;
 
 use crate::test_support::http::{app, app_as, create, get, json_body, patch, post};
 
@@ -260,4 +261,91 @@ async fn login_shows_as_last_login() {
     let at = one["lastLoginAt"].as_str().unwrap();
     assert!(at.ends_with('Z'), "{at}");
     assert_eq!(updated["lastLoginAt"], at);
+}
+
+/// `staff_id`로 로그인하고 그 세션 증표를 실은 라우터를 돌려준다. `app()`의 증표보다 먼저 쓰인다.
+async fn signed_in(router: Router, staff_id: i64, pin: &str) -> Router {
+    let body = json!({ "staffId": staff_id, "pin": pin }).to_string();
+    let response = json_body(post(router.clone(), "/api/login", &body).await).await;
+    let token = format!("Bearer {}", response["token"].as_str().unwrap());
+    router.layer(SetRequestHeaderLayer::overriding(
+        header::AUTHORIZATION,
+        HeaderValue::from_str(&token).unwrap(),
+    ))
+}
+
+async fn members_status(router: Router) -> StatusCode {
+    get(router, "/api/members").await.status()
+}
+
+#[tokio::test]
+async fn br_k10_new_pin_ends_logins_of_that_staff_only() {
+    let (_dir, _db, router) = app().await;
+    let mut ids = Vec::new();
+    for name in ["직원1", "직원2"] {
+        let body = new_staff(name, "staff", None, "1234");
+        let created = json_body(post(router.clone(), "/api/staff", &body).await).await;
+        ids.push(created["id"].as_i64().unwrap());
+    }
+    let changed = signed_in(router.clone(), ids[0], "1234").await;
+    let other = signed_in(router.clone(), ids[1], "1234").await;
+
+    let uri = format!("/api/staff/{}/pin", ids[0]);
+    post(router, &uri, r#"{"pin":"5678"}"#).await;
+
+    assert_eq!(members_status(changed).await, StatusCode::UNAUTHORIZED);
+    assert_eq!(members_status(other).await, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn br_k10_changing_own_pin_keeps_only_this_login() {
+    let (_dir, _db, router) = app().await;
+    let id = admin_id(router.clone()).await;
+    let uri = format!("/api/staff/{id}/pin");
+    post(router.clone(), &uri, r#"{"pin":"111111"}"#).await;
+    let elsewhere = signed_in(router.clone(), id, "111111").await;
+
+    post(router.clone(), &uri, r#"{"pin":"222222"}"#).await;
+
+    assert_eq!(members_status(router).await, StatusCode::OK);
+    assert_eq!(members_status(elsewhere).await, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn br_k4_becoming_admin_needs_new_long_pin() {
+    let (_dir, _db, router) = app().await;
+    let body = new_staff("직원1", "staff", None, "1234");
+    let created = json_body(post(router.clone(), "/api/staff", &body).await).await;
+    let id = created["id"].as_i64().unwrap();
+    let uri = format!("/api/staff/{id}");
+    let before = signed_in(router.clone(), id, "1234").await;
+    let promote = |pin: Option<&str>| {
+        let mut body =
+            json!({ "name": "직원1", "role": "admin", "validUntil": null, "disabled": false });
+        if let Some(pin) = pin {
+            body["pin"] = json!(pin);
+        }
+        body.to_string()
+    };
+
+    for refused in [promote(None), promote(Some("1234"))] {
+        let response = patch(router.clone(), &uri, &refused).await;
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(json_body(response).await["fields"][0]["field"], "pin");
+    }
+    assert_eq!(members_status(before.clone()).await, StatusCode::OK);
+
+    let response = patch(router.clone(), &uri, &promote(Some("567890"))).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(json_body(response).await["role"], "admin");
+    assert_eq!(members_status(before).await, StatusCode::UNAUTHORIZED);
+    let old_pin = json!({ "staffId": id, "pin": "1234" }).to_string();
+    let response = post(router.clone(), "/api/login", &old_pin).await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    let admin = signed_in(router.clone(), id, "567890").await;
+
+    // 이미 관리자면 PIN 없이 고친다
+    let response = patch(router, &uri, &promote(None)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(members_status(admin).await, StatusCode::OK);
 }

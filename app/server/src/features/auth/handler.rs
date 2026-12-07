@@ -185,7 +185,7 @@ async fn unlock(
     )
     .await?;
 
-    service::unlock(&db, session.id, account.id, now)
+    repository::touch(&db, session.id, now)
         .await
         .map_err(ApiError::internal)?;
     tracing::info!(staff_id = account.id, "화면 잠금 풀기");

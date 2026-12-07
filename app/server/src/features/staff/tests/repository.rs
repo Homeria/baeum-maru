@@ -5,9 +5,9 @@ use time::macros::{date, datetime};
 use time::{Date, OffsetDateTime};
 
 use crate::features::auth::repository::get_login_account;
-use crate::features::auth::service::add_failed_pin;
+use crate::features::auth::service::count_attempt;
 use crate::features::staff::error::SaveStaffError;
-use crate::features::staff::repository::{StaffRecord, get, insert, list, reset_pin};
+use crate::features::staff::repository::{StaffRecord, get, insert, list};
 use crate::features::staff::service::*;
 use crate::infra::access_log::{self, AccessEvent};
 use crate::infra::db::open_temp;
@@ -49,6 +49,7 @@ async fn saves_and_lists_staff_active_first() {
         staff,
         &profile("가직원", Role::Staff, None),
         true,
+        None,
         date!(2026 - 11 - 15),
         now(),
     )
@@ -105,7 +106,7 @@ async fn last_usable_admin_cannot_be_disabled_demoted_or_expired() {
     ];
 
     for (change, disabled) in &changes {
-        let result = update(&pool, admin, change, *disabled, today, now()).await;
+        let result = update(&pool, admin, change, *disabled, None, today, now()).await;
         assert!(
             matches!(result, Err(SaveStaffError::LastAdmin)),
             "{result:?}"
@@ -119,7 +120,7 @@ async fn last_usable_admin_cannot_be_disabled_demoted_or_expired() {
         .await
         .unwrap();
     let (change, disabled) = &changes[0];
-    let record = update(&pool, admin, change, *disabled, today, now())
+    let record = update(&pool, admin, change, *disabled, None, today, now())
         .await
         .unwrap()
         .unwrap();
@@ -138,6 +139,7 @@ async fn update_of_missing_staff_is_none() {
         999,
         &profile("없음", Role::Staff, None),
         false,
+        None,
         date!(2026 - 11 - 15),
         now(),
     )
@@ -152,17 +154,15 @@ async fn reset_pin_replaces_hash_and_unlocks() {
     let (_dir, pool) = open_temp().await;
     let id = insert_staff(&pool, "직원1", "staff", None).await.unwrap();
     for _ in 0..5 {
-        add_failed_pin(&pool, id, None, AccessEvent::LoginFailed, now())
-            .await
-            .unwrap();
+        count_attempt(&pool, id, now()).await.unwrap();
     }
 
-    assert!(reset_pin(&pool, id, "new-hash", now()).await.unwrap());
+    assert!(reset_pin(&pool, id, "new-hash", None, now()).await.unwrap());
 
     let account = get_login_account(&pool, id).await.unwrap().unwrap();
     assert_eq!(account.pin_hash, "new-hash");
-    assert_eq!(account.locked_until, None);
-    assert!(!reset_pin(&pool, 999, "h", now()).await.unwrap());
+    assert!(count_attempt(&pool, id, now()).await.unwrap().is_some());
+    assert!(!reset_pin(&pool, 999, "h", None, now()).await.unwrap());
 }
 
 #[tokio::test]
