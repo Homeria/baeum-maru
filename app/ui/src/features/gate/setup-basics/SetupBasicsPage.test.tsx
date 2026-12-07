@@ -138,6 +138,7 @@ beforeEach(() => {
       id,
       name: request.name.trim(),
       method: request.method,
+      usageCount: 0,
     });
     return { id };
   });

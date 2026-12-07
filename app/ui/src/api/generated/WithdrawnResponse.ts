@@ -7,6 +7,10 @@ import type { WithdrawnFromCode } from "./WithdrawnFromCode";
  */
 export type WithdrawnResponse = { member: ResultMemberResponse, withdrawnFrom: WithdrawnFromCode, 
 /**
+ * 포기한 때. UTC, ISO 8601.
+ */
+withdrawnAt: string, 
+/**
  * 추첨 때 받은 대기 순번. 당첨에서 바로 포기했으면 `null`.
  */
 waitlistNumber: number | null, };

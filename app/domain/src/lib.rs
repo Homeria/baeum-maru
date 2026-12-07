@@ -30,7 +30,7 @@ pub use course::{
     Capacity, ClassTime, CourseError, CourseInput, LevelName, NewCourse, Schedule, ScheduleInput,
     SectionName, weekday_from_number,
 };
-pub use device::{APPROVAL_WINDOW, ApprovalCode, DeviceError, DeviceName, is_approval_open};
+pub use device::{APPROVAL_WINDOW, ApprovalCode, DeviceError, DeviceName, approval_time_left};
 pub use handover::{DataBundleId, DataBundleIdError, HostCheck, HostIdentity, check_host};
 pub use instructor::{
     InstructorError, InstructorInput, InstructorMemo, InstructorName, NewInstructor,

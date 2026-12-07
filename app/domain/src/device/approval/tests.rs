@@ -3,18 +3,31 @@ use time::macros::datetime;
 use super::*;
 
 #[test]
-fn approval_closes_at_five_minutes() {
+fn br_k15_approval_closes_at_five_minutes() {
     let requested = datetime!(2026-11-24 01:00 UTC);
 
-    assert!(is_approval_open(requested, requested));
-    assert!(is_approval_open(
-        requested,
-        datetime!(2026-11-24 01:04:59 UTC)
-    ));
-    assert!(!is_approval_open(
-        requested,
-        datetime!(2026-11-24 01:05 UTC)
-    ));
+    assert_eq!(
+        approval_time_left(requested, requested),
+        Some(Duration::minutes(5))
+    );
+    assert_eq!(
+        approval_time_left(requested, datetime!(2026-11-24 01:04:59 UTC)),
+        Some(Duration::SECOND)
+    );
+    assert_eq!(
+        approval_time_left(requested, datetime!(2026-11-24 01:05 UTC)),
+        None
+    );
+}
+
+#[test]
+fn approval_time_left_stays_in_window_when_clock_goes_back() {
+    let requested = datetime!(2026-11-24 01:00 UTC);
+
+    assert_eq!(
+        approval_time_left(requested, datetime!(2026-11-24 00:30 UTC)),
+        Some(APPROVAL_WINDOW)
+    );
 }
 
 #[test]

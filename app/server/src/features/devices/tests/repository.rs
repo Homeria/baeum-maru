@@ -38,7 +38,9 @@ async fn approved_request_becomes_device() {
     let id = request_as(&pool, 1, NOW).await;
     assert_eq!(
         request_status(&pool, &hash_of(1), NOW).await.unwrap(),
-        Some(RequestStatus::Pending)
+        Some(RequestStatus::Pending {
+            left: Duration::minutes(5)
+        })
     );
     assert_eq!(find_approved(&pool, &hash_of(1)).await.unwrap(), None);
 

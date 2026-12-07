@@ -6,8 +6,11 @@ use utoipa::{IntoParams, ToSchema};
 
 use super::repository::{ApplicationRecord, CourseCount};
 use super::service::Submitted;
+use super::service::statuses::CourseStatus;
+use crate::features::lotteries::dto::SelectionStageCode;
 use crate::features::members::dto::MemberRequest;
 use crate::features::selection_results::dto::AdditionalOutcomeResponse;
+use crate::features::selection_results::repository::ClosedCourse;
 use crate::http::error::ApplicationRuleCode;
 use crate::infra::db::timestamp_text;
 
@@ -198,6 +201,78 @@ impl From<CourseCount> for ApplicationCountResponse {
         ApplicationCountResponse {
             course_id: count.course_id,
             count: count.count,
+        }
+    }
+}
+
+/// `GET /api/terms/{termId}/course-statuses` 응답. 학기의 모든 강좌.
+#[derive(Debug, Serialize, TS, ToSchema)]
+#[ts(export)]
+pub struct CourseStatusListResponse {
+    pub items: Vec<CourseStatusResponse>,
+}
+
+/// 강좌 하나의 신청·선발 현황. 우선 배정 사유 이름은 담지 않는다(BR-S15).
+#[derive(Debug, Serialize, TS, ToSchema)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CourseStatusResponse {
+    #[ts(type = "number")]
+    pub course_id: i64,
+    /// 유효한 신청 인원. 탈락과 포기는 빠진다.
+    #[ts(type = "number")]
+    pub application_count: i64,
+    /// 유효한 신청 중 자리 보장 인원(BR-S4).
+    #[ts(type = "number")]
+    pub guaranteed_count: i64,
+    pub selection_stage: SelectionStageCode,
+    /// 선발 마감한 강좌의 결과 인원. 마감 전이면 `null`.
+    pub selection_summary: Option<SelectionSummaryResponse>,
+}
+
+/// 선발 마감한 강좌 하나의 결과 인원.
+#[derive(Debug, Serialize, TS, ToSchema)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SelectionSummaryResponse {
+    /// 당첨자 수. 확정한 사람도 센다.
+    #[ts(type = "number")]
+    pub selected: usize,
+    /// 당첨자 중 아직 확정하지 않은 사람(BR-C2). 확정 받기를 끈 학기면 0.
+    #[ts(type = "number")]
+    pub unconfirmed: usize,
+    #[ts(type = "number")]
+    pub waitlisted: usize,
+    #[ts(type = "number")]
+    pub withdrawn: usize,
+    /// 빈자리(BR-W1).
+    #[ts(type = "number")]
+    pub open_seats: usize,
+    /// 지금 추가 신청을 하나 받으면 어떻게 되는지(BR-X2).
+    pub next_additional: AdditionalOutcomeResponse,
+}
+
+impl From<CourseStatus> for CourseStatusResponse {
+    fn from(status: CourseStatus) -> Self {
+        CourseStatusResponse {
+            course_id: status.course_id,
+            application_count: status.applications,
+            guaranteed_count: status.guaranteed,
+            selection_stage: status.stage.into(),
+            selection_summary: status.closed.map(SelectionSummaryResponse::from),
+        }
+    }
+}
+
+impl From<ClosedCourse> for SelectionSummaryResponse {
+    fn from(course: ClosedCourse) -> Self {
+        SelectionSummaryResponse {
+            selected: course.selected,
+            unconfirmed: course.unconfirmed,
+            waitlisted: course.waitlisted,
+            withdrawn: course.withdrawn,
+            open_seats: course.open_seats,
+            next_additional: course.next_additional.into(),
         }
     }
 }

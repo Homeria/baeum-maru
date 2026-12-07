@@ -34,6 +34,7 @@ const SAMPLE_STAFF: StaffResponse[] = [
     validUntil: null,
     disabled: false,
     locked: false,
+    lastLoginAt: null,
   },
   {
     id: 2,
@@ -42,6 +43,7 @@ const SAMPLE_STAFF: StaffResponse[] = [
     validUntil: null,
     disabled: false,
     locked: true,
+    lastLoginAt: null,
   },
   {
     id: 3,
@@ -50,6 +52,7 @@ const SAMPLE_STAFF: StaffResponse[] = [
     validUntil: "2026-12-31",
     disabled: true,
     locked: false,
+    lastLoginAt: null,
   },
 ];
 

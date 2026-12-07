@@ -17,6 +17,7 @@ const STAFF: StaffResponse = {
   validUntil: "2027-02-28",
   disabled: false,
   locked: false,
+  lastLoginAt: null,
 };
 
 describe("요청 본문", () => {

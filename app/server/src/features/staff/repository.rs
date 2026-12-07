@@ -9,6 +9,15 @@ use super::error::SaveStaffError;
 use crate::features::auth::repository::decode_role;
 use crate::infra::db::timestamp_text;
 
+/// [`StaffRow`]로 읽는 칸.
+macro_rules! staff_columns {
+    () => {
+        "id, name, role, valid_until, disabled, locked_until,
+         (SELECT MAX(l.occurred_at) FROM access_logs l
+          WHERE l.staff_id = staff.id AND l.event = 'login') AS last_login_at"
+    };
+}
+
 /// 직원 관리 화면에 보여 주는 직원 하나. PIN 해시는 담지 않는다.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StaffRecord {
@@ -18,6 +27,8 @@ pub struct StaffRecord {
     pub valid_until: Option<Date>,
     pub disabled: bool,
     pub locked_until: Option<OffsetDateTime>,
+    /// 마지막으로 로그인에 성공한 때. 접속 기록에서 찾는다. 로그인한 적이 없으면 `None`.
+    pub last_login_at: Option<OffsetDateTime>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -28,6 +39,7 @@ pub(super) struct StaffRow {
     valid_until: Option<Date>,
     disabled: bool,
     locked_until: Option<OffsetDateTime>,
+    last_login_at: Option<OffsetDateTime>,
 }
 
 impl TryFrom<StaffRow> for StaffRecord {
@@ -41,16 +53,18 @@ impl TryFrom<StaffRow> for StaffRecord {
             valid_until: row.valid_until,
             disabled: row.disabled,
             locked_until: row.locked_until,
+            last_login_at: row.last_login_at,
         })
     }
 }
 
 /// 직원을 모두 읽는다. 사용 중인 직원 먼저, 이름 순서.
 pub async fn list(pool: &SqlitePool) -> Result<Vec<StaffRecord>, sqlx::Error> {
-    let rows: Vec<StaffRow> = sqlx::query_as(
-        "SELECT id, name, role, valid_until, disabled, locked_until FROM staff
-         ORDER BY disabled, name, id",
-    )
+    let rows: Vec<StaffRow> = sqlx::query_as(concat!(
+        "SELECT ",
+        staff_columns!(),
+        " FROM staff ORDER BY disabled, name, id"
+    ))
     .fetch_all(pool)
     .await?;
     rows.into_iter().map(StaffRecord::try_from).collect()
@@ -58,9 +72,11 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<StaffRecord>, sqlx::Error> {
 
 /// `id`인 직원을 읽는다. 없으면 `None`.
 pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<StaffRecord>, sqlx::Error> {
-    let row: Option<StaffRow> = sqlx::query_as(
-        "SELECT id, name, role, valid_until, disabled, locked_until FROM staff WHERE id = ?",
-    )
+    let row: Option<StaffRow> = sqlx::query_as(concat!(
+        "SELECT ",
+        staff_columns!(),
+        " FROM staff WHERE id = ?"
+    ))
     .bind(id)
     .fetch_optional(pool)
     .await?;
@@ -101,12 +117,13 @@ pub(super) async fn update_row(
     disabled: bool,
     now: OffsetDateTime,
 ) -> Result<Option<StaffRow>, sqlx::Error> {
-    sqlx::query_as(
+    sqlx::query_as(concat!(
         "UPDATE staff SET name = ?, name_key = ?, role = ?, valid_until = ?, disabled = ?,
                           updated_at = ?
          WHERE id = ?
-         RETURNING id, name, role, valid_until, disabled, locked_until",
-    )
+         RETURNING ",
+        staff_columns!()
+    ))
     .bind(profile.name().as_str())
     .bind(profile.name().key())
     .bind(profile.role().code())

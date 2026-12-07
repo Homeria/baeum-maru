@@ -7,12 +7,28 @@ use time::OffsetDateTime;
 use super::error::SavePriorityReasonError;
 use crate::infra::db::{DeleteError, timestamp_text};
 
+/// [`PriorityReasonRow`]로 읽는 칸.
+///
+/// BR-S10: 붙은 적 있는 신청은 지우기를 막는 변경 기록으로 센다. 지운 신청의 id는 다시 쓰일 수 있어
+/// 회원과 강좌까지 봐서 신청을 구분한다.
+macro_rules! reason_columns {
+    () => {
+        "id, name, method,
+         (SELECT COUNT(*) FROM (
+              SELECT DISTINCT c.application_id, c.member_id, c.course_id
+              FROM priority_changes c WHERE c.reason_id = priority_reasons.id
+          )) AS usage_count"
+    };
+}
+
 /// DB에 저장된 사유 하나.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PriorityReasonRecord {
     pub id: i64,
     pub name: String,
     pub method: PriorityMethod,
+    /// 이 사유가 한 번이라도 붙은 신청 수. 뗐거나 지운 신청도 센다.
+    pub usage_count: i64,
 }
 
 #[derive(sqlx::FromRow)]
@@ -20,6 +36,7 @@ struct PriorityReasonRow {
     id: i64,
     name: String,
     method: String,
+    usage_count: i64,
 }
 
 impl TryFrom<PriorityReasonRow> for PriorityReasonRecord {
@@ -34,6 +51,7 @@ impl TryFrom<PriorityReasonRow> for PriorityReasonRecord {
             id: row.id,
             name: row.name,
             method,
+            usage_count: row.usage_count,
         })
     }
 }
@@ -61,10 +79,13 @@ pub async fn insert(
 
 /// 사유를 모두 읽는다. 이름 순서.
 pub async fn list(pool: &SqlitePool) -> Result<Vec<PriorityReasonRecord>, sqlx::Error> {
-    let rows: Vec<PriorityReasonRow> =
-        sqlx::query_as("SELECT id, name, method FROM priority_reasons ORDER BY name")
-            .fetch_all(pool)
-            .await?;
+    let rows: Vec<PriorityReasonRow> = sqlx::query_as(concat!(
+        "SELECT ",
+        reason_columns!(),
+        " FROM priority_reasons ORDER BY name"
+    ))
+    .fetch_all(pool)
+    .await?;
     rows.into_iter()
         .map(PriorityReasonRecord::try_from)
         .collect()
@@ -77,11 +98,12 @@ pub async fn update(
     reason: &NewPriorityReason,
     now: OffsetDateTime,
 ) -> Result<Option<PriorityReasonRecord>, SavePriorityReasonError> {
-    let row: Option<PriorityReasonRow> = sqlx::query_as(
+    let row: Option<PriorityReasonRow> = sqlx::query_as(concat!(
         "UPDATE priority_reasons SET name = ?, name_key = ?, method = ?, updated_at = ?
          WHERE id = ?
-         RETURNING id, name, method",
-    )
+         RETURNING ",
+        reason_columns!()
+    ))
     .bind(reason.name().as_str())
     .bind(reason.name().key())
     .bind(reason.method().code())

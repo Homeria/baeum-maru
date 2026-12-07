@@ -10,10 +10,31 @@ use baeum_domain::{
     additional_outcome, contact_turns, open_seats,
 };
 use sqlx::{SqliteConnection, SqlitePool};
+use time::OffsetDateTime;
 
 use super::error::CourseResultError;
 use crate::features::lotteries::repository::active_run;
 use crate::infra::db::decode_error;
+
+/// 신청 `a`의 변경 기록(BR-W7)에서 읽는 칸. 마지막 연락, 연락 안 됨 횟수, 마지막 포기.
+macro_rules! change_columns {
+    () => {
+        "(SELECT h.kind FROM selection_changes h
+          WHERE h.application_id = a.id AND h.kind IN ('accepted', 'declined', 'unreachable')
+          ORDER BY h.id DESC LIMIT 1) AS last_contact,
+         (SELECT h.changed_at FROM selection_changes h
+          WHERE h.application_id = a.id AND h.kind IN ('accepted', 'declined', 'unreachable')
+          ORDER BY h.id DESC LIMIT 1) AS last_contact_at,
+         (SELECT COUNT(*) FROM selection_changes h
+          WHERE h.application_id = a.id AND h.kind = 'unreachable') AS unreachable_count,
+         (SELECT h.from_status FROM selection_changes h
+          WHERE h.application_id = a.id AND h.to_status = 'withdrawn'
+          ORDER BY h.id DESC LIMIT 1) AS withdrawn_from,
+         (SELECT h.changed_at FROM selection_changes h
+          WHERE h.application_id = a.id AND h.to_status = 'withdrawn'
+          ORDER BY h.id DESC LIMIT 1) AS withdrawn_at"
+    };
+}
 
 /// 마감한 강좌 하나의 인원.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,7 +42,10 @@ pub struct ClosedCourse {
     pub course_id: i64,
     pub capacity: Capacity,
     pub selected: usize,
+    /// 당첨자 중 아직 확정하지 않은 사람(BR-C2). 확정 받기를 끈 학기면 0.
+    pub unconfirmed: usize,
     pub waitlisted: usize,
+    pub withdrawn: usize,
     pub open_seats: usize,
     /// 지금 추가 신청을 하나 받으면 어떻게 되는지(BR-X2). 화면이 미리 보여 준다.
     pub next_additional: AdditionalOutcome,
@@ -39,6 +63,8 @@ pub struct ResultMember {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SelectedEntry {
     pub member: ResultMember,
+    /// 확정할지 묻는 데 쓴다(BR-C2). 누구에게 보여 줄지는 서버가 정한다.
+    pub phone_number: Personal<String>,
     /// 자리 보장으로 당첨됐다(BR-S4).
     pub guaranteed: bool,
     /// 대기에서 승격했으면 그때의 대기 순번.
@@ -56,6 +82,10 @@ pub struct WaitingEntry {
     /// 추첨이나 추가 신청 때 받은 대기 순번. 1부터(BR-W6).
     pub waitlist_number: usize,
     pub last_contact: Option<ContactResult>,
+    /// 마지막으로 연락한 때.
+    pub last_contact_at: Option<OffsetDateTime>,
+    /// 연락 안 됨을 남긴 횟수.
+    pub unreachable_count: i64,
     /// 지금 연락할 차례(BR-W1).
     pub contact_turn: bool,
 }
@@ -66,6 +96,8 @@ pub struct WithdrawnEntry {
     pub member: ResultMember,
     /// 포기 전 상태. 잘못 처리 바로잡기가 이 상태로 되돌린다(BR-W8).
     pub withdrawn_from: WithdrawnFrom,
+    /// 포기한 때.
+    pub withdrawn_at: OffsetDateTime,
     /// 추첨 때 받은 대기 순번. 당첨에서 바로 포기했으면 없다.
     pub waitlist_number: Option<usize>,
 }
@@ -75,6 +107,8 @@ pub struct WithdrawnEntry {
 pub struct CourseResult {
     /// 지금 정원.
     pub capacity: Capacity,
+    /// 이 강좌의 학기가 확정 받기를 켰다(BR-C1).
+    pub confirmation_required: bool,
     pub open_seats: usize,
     /// 자리 보장(id 순), 뽑힌 순서, 추가 신청(받은 순서).
     pub selected: Vec<SelectedEntry>,
@@ -97,6 +131,18 @@ pub(super) async fn closed_course_ids(
     .bind(term_id)
     .fetch_all(conn)
     .await
+}
+
+/// 확정 받기를 켠 학기에서 아직 확정하지 않은 당첨자 수(BR-C2). 끈 학기면 0.
+pub(super) fn unconfirmed_count(result: &CourseResult) -> usize {
+    if !result.confirmation_required {
+        return 0;
+    }
+    result
+        .selected
+        .iter()
+        .filter(|entry| !entry.confirmed)
+        .count()
 }
 
 /// 이 선발 결과에 추가 신청을 하나 더 받으면 어떻게 되는지(BR-X2).
@@ -141,14 +187,16 @@ pub(crate) async fn course_result_in(
     conn: &mut SqliteConnection,
     course_id: i64,
 ) -> Result<CourseResult, CourseResultError> {
-    let course: Option<(i64, bool)> = sqlx::query_as(
-        "SELECT c.capacity, EXISTS (SELECT 1 FROM selection_closures s WHERE s.course_id = c.id)
-         FROM courses c WHERE c.id = ?",
+    let course: Option<(i64, bool, bool)> = sqlx::query_as(
+        "SELECT c.capacity, t.confirmation_required,
+                EXISTS (SELECT 1 FROM selection_closures s WHERE s.course_id = c.id)
+         FROM courses c JOIN terms t ON t.id = c.term_id
+         WHERE c.id = ?",
     )
     .bind(course_id)
     .fetch_optional(&mut *conn)
     .await?;
-    let Some((capacity, closed)) = course else {
+    let Some((capacity, confirmation_required, closed)) = course else {
         return Err(CourseResultError::CourseNotFound);
     };
     // 마감은 추첨 기록이 있어야 할 수 있다(lotteries::close)
@@ -159,51 +207,33 @@ pub(crate) async fn course_result_in(
     let capacity = course_capacity(capacity)?;
 
     // 자리 보장(id 순, 순서 없음), 추첨 대상(뽑힌 순서), 추가 신청(받은 순서. 대기 순번도 이 순서다)
-    let rows: Vec<ResultRow> = sqlx::query_as(
+    let rows: Vec<ResultRow> = sqlx::query_as(concat!(
         "SELECT a.id AS application_id, m.name, m.member_no, m.phone_number, a.status,
-                NULL AS position, NULL AS additional_number, 0 AS additional,
-                (SELECT x.kind FROM selection_changes x
-                 WHERE x.application_id = a.id
-                   AND x.kind IN ('accepted', 'declined', 'unreachable')
-                 ORDER BY x.id DESC LIMIT 1) AS last_contact,
-                (SELECT x.from_status FROM selection_changes x
-                 WHERE x.application_id = a.id AND x.to_status = 'withdrawn'
-                 ORDER BY x.id DESC LIMIT 1) AS withdrawn_from,
-                0 AS sort_group, a.id AS sort_key
+                NULL AS position, NULL AS additional_number, 0 AS additional, ",
+        change_columns!(),
+        ", 0 AS sort_group, a.id AS sort_key
          FROM lottery_guaranteed_entries g
          JOIN applications a ON a.id = g.application_id
          JOIN members m ON m.id = a.member_id
          WHERE g.lottery_run_id = ?1
          UNION ALL
-         SELECT a.id, m.name, m.member_no, m.phone_number, a.status, e.position, NULL, 0,
-                (SELECT x.kind FROM selection_changes x
-                 WHERE x.application_id = a.id
-                   AND x.kind IN ('accepted', 'declined', 'unreachable')
-                 ORDER BY x.id DESC LIMIT 1),
-                (SELECT x.from_status FROM selection_changes x
-                 WHERE x.application_id = a.id AND x.to_status = 'withdrawn'
-                 ORDER BY x.id DESC LIMIT 1),
-                1, e.position
+         SELECT a.id, m.name, m.member_no, m.phone_number, a.status, e.position, NULL, 0, ",
+        change_columns!(),
+        ", 1, e.position
          FROM lottery_entries e
          JOIN applications a ON a.id = e.application_id
          JOIN members m ON m.id = a.member_id
          WHERE e.lottery_run_id = ?1
          UNION ALL
-         SELECT a.id, m.name, m.member_no, m.phone_number, a.status, NULL, x.waitlist_number, 1,
-                (SELECT c.kind FROM selection_changes c
-                 WHERE c.application_id = a.id
-                   AND c.kind IN ('accepted', 'declined', 'unreachable')
-                 ORDER BY c.id DESC LIMIT 1),
-                (SELECT c.from_status FROM selection_changes c
-                 WHERE c.application_id = a.id AND c.to_status = 'withdrawn'
-                 ORDER BY c.id DESC LIMIT 1),
-                2, a.id
+         SELECT a.id, m.name, m.member_no, m.phone_number, a.status, NULL, x.waitlist_number, 1, ",
+        change_columns!(),
+        ", 2, a.id
          FROM additional_applications x
          JOIN applications a ON a.id = x.application_id
          JOIN members m ON m.id = a.member_id
          WHERE a.course_id = ?2
-         ORDER BY sort_group, sort_key",
-    )
+         ORDER BY sort_group, sort_key"
+    ))
     .bind(run.id)
     .bind(course_id)
     .fetch_all(&mut *conn)
@@ -256,6 +286,7 @@ pub(crate) async fn course_result_in(
         match row.status.as_str() {
             status @ ("selected" | "confirmed") => selected.push(SelectedEntry {
                 member,
+                phone_number: Personal::new(row.phone_number),
                 guaranteed,
                 waitlist_number: number,
                 confirmed: status == "confirmed",
@@ -265,11 +296,16 @@ pub(crate) async fn course_result_in(
                 phone_number: Personal::new(row.phone_number),
                 waitlist_number: number.ok_or_else(|| decode_error("대기 순번이 없습니다"))?,
                 last_contact,
+                last_contact_at: row.last_contact_at,
+                unreachable_count: row.unreachable_count,
                 contact_turn: false,
             }),
             "withdrawn" => withdrawn.push(WithdrawnEntry {
                 member,
                 withdrawn_from: withdrawn_from
+                    .ok_or_else(|| decode_error("포기 기록이 없습니다"))?,
+                withdrawn_at: row
+                    .withdrawn_at
                     .ok_or_else(|| decode_error("포기 기록이 없습니다"))?,
                 waitlist_number: number,
             }),
@@ -294,6 +330,7 @@ pub(crate) async fn course_result_in(
 
     Ok(CourseResult {
         capacity,
+        confirmation_required,
         open_seats: open,
         selected,
         waitlisted: waiting,
@@ -315,7 +352,10 @@ struct ResultRow {
     /// 추가 신청이다(BR-X2).
     additional: bool,
     last_contact: Option<String>,
+    last_contact_at: Option<OffsetDateTime>,
+    unreachable_count: i64,
     withdrawn_from: Option<String>,
+    withdrawn_at: Option<OffsetDateTime>,
 }
 
 impl ResultRow {

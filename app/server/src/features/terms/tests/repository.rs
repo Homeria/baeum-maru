@@ -46,6 +46,7 @@ async fn saves_and_lists_term() {
             time_overlap_rule: true,
             same_subject_rule: true,
             max_applications: None,
+            course_count: 0,
         }]
     );
 }

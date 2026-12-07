@@ -56,6 +56,7 @@ const SAMPLE_TERM: TermResponse = {
   timeOverlapRule: true,
   sameSubjectRule: true,
   maxApplications: null,
+  courseCount: 0,
 };
 
 const SAMPLE_COURSE: CourseResponse = {
@@ -79,6 +80,7 @@ const SAMPLE_RESULT: CourseResultResponse = {
   selected: [
     {
       member: { applicationId: 1, memberName: "김당첨", memberNo: "M001" },
+      phoneNumber: null,
       guaranteed: true,
       waitlistNumber: null,
       confirmed: false,
@@ -90,6 +92,8 @@ const SAMPLE_RESULT: CourseResultResponse = {
       phoneNumber: "01022223333",
       waitlistNumber: 1,
       lastContact: null,
+      lastContactAt: null,
+      unreachableCount: 0,
       contactTurn: true,
     },
   ],
@@ -97,6 +101,7 @@ const SAMPLE_RESULT: CourseResultResponse = {
     {
       member: { applicationId: 3, memberName: "박포기", memberNo: "M003" },
       withdrawnFrom: "selected",
+      withdrawnAt: "2027-01-01T00:00:00.000Z",
       waitlistNumber: null,
     },
   ],
@@ -296,6 +301,7 @@ test("확정 받기가 켜진 학기에서 진행률·미확정 필터·바로 �
       ...SAMPLE_RESULT.selected,
       {
         member: { applicationId: 4, memberName: "최확정", memberNo: "M004" },
+        phoneNumber: null,
         guaranteed: false,
         waitlistNumber: null,
         confirmed: true,
@@ -383,6 +389,7 @@ test("확정 받기를 끈 학기라도 이미 확정한 당첨자에게는 포�
       ...SAMPLE_RESULT.selected,
       {
         member: { applicationId: 4, memberName: "최확정", memberNo: "M004" },
+        phoneNumber: null,
         guaranteed: false,
         waitlistNumber: null,
         confirmed: true,
@@ -430,6 +437,7 @@ test("일반 직원은 확정은 할 수 있지만 확정 바로잡기 버튼은
       ...SAMPLE_RESULT.selected,
       {
         member: { applicationId: 4, memberName: "최확정", memberNo: "M004" },
+        phoneNumber: null,
         guaranteed: false,
         waitlistNumber: null,
         confirmed: true,

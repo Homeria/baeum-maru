@@ -11,4 +11,8 @@ token: string,
 /**
  * 승인 번호 6자리. 이 PC 화면에 보여 준다.
  */
-code: string, };
+code: string, 
+/**
+ * 관리자가 허락할 수 있는 남은 시간(초). BR-K15: 5분.
+ */
+remainingSeconds: number, };

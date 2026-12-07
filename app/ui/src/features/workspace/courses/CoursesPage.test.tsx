@@ -56,6 +56,7 @@ const SAMPLE_TERM: TermResponse = {
   timeOverlapRule: true,
   sameSubjectRule: true,
   maxApplications: null,
+  courseCount: 0,
 };
 
 const SAMPLE_SUBJECT: SubjectResponse = {
@@ -227,6 +228,7 @@ test("새 학기 준비에서 최근 학기 설정과 강좌를 가져오고 학
     timeOverlapRule: false,
     sameSubjectRule: true,
     maxApplications: 3,
+    courseCount: 0,
   };
   const recentTerm: TermResponse = {
     ...SAMPLE_TERM,

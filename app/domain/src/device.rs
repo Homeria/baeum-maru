@@ -3,5 +3,5 @@
 mod approval;
 mod name;
 
-pub use approval::{APPROVAL_WINDOW, ApprovalCode, is_approval_open};
+pub use approval::{APPROVAL_WINDOW, ApprovalCode, approval_time_left};
 pub use name::{DeviceError, DeviceName};

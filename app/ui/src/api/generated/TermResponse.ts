@@ -27,4 +27,8 @@ sameSubjectRule: boolean,
 /**
  * BR-A3: 최대 신청 개수. `null`이면 제한 없음.
  */
-maxApplications: number | null, };
+maxApplications: number | null, 
+/**
+ * 이 학기의 강좌 수. BR-T5: 0이면 지울 수 있다.
+ */
+courseCount: number, };

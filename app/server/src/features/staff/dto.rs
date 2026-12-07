@@ -10,6 +10,7 @@ use utoipa::ToSchema;
 
 use super::repository::StaffRecord;
 use crate::features::auth::dto::RoleCode;
+use crate::infra::db::timestamp_text;
 use baeum_domain::StaffError;
 
 /// `POST /api/staff` 본문. 확인 전이라 글자 그대로다.
@@ -109,6 +110,8 @@ pub struct StaffResponse {
     pub disabled: bool,
     /// BR-K7: PIN을 여러 번 틀려 지금 잠겨 있는지. PIN을 새로 정해 주면 풀린다.
     pub locked: bool,
+    /// 마지막으로 로그인한 때. UTC, ISO 8601. 로그인한 적이 없으면 `null`.
+    pub last_login_at: Option<String>,
 }
 
 impl StaffResponse {
@@ -121,6 +124,7 @@ impl StaffResponse {
             valid_until: record.valid_until,
             disabled: record.disabled,
             locked: is_account_locked(record.locked_until, now),
+            last_login_at: record.last_login_at.map(timestamp_text),
         }
     }
 }

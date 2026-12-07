@@ -142,6 +142,9 @@ impl From<ResultMember> for ResultMemberResponse {
 #[ts(export)]
 pub struct SelectedResponse {
     pub member: ResultMemberResponse,
+    /// 확정할지 묻는 데 쓰는 연락처(BR-C2). 숫자만. 확정 받기를 켠 학기의 아직 확정하지 않은
+    /// 당첨자만, 관리자·직원에게만 준다. 아니면 `null`.
+    pub phone_number: Option<String>,
     /// 자리 보장으로 당첨(BR-S4).
     pub guaranteed: bool,
     /// 대기에서 승격했으면 그때의 대기 순번, 아니면 `null`.
@@ -163,6 +166,11 @@ pub struct WaitingResponse {
     pub waitlist_number: usize,
     /// 마지막 연락 결과. 연락한 적이 없으면 `null`.
     pub last_contact: Option<ContactResultCode>,
+    /// 마지막으로 연락한 때. UTC, ISO 8601. 연락한 적이 없으면 `null`.
+    pub last_contact_at: Option<String>,
+    /// 연락 안 됨을 남긴 횟수.
+    #[ts(type = "number")]
+    pub unreachable_count: i64,
     /// 지금 연락할 차례(BR-W1).
     pub contact_turn: bool,
 }
@@ -174,6 +182,8 @@ pub struct WaitingResponse {
 pub struct WithdrawnResponse {
     pub member: ResultMemberResponse,
     pub withdrawn_from: WithdrawnFromCode,
+    /// 포기한 때. UTC, ISO 8601.
+    pub withdrawn_at: String,
     /// 추첨 때 받은 대기 순번. 당첨에서 바로 포기했으면 `null`.
     #[ts(type = "number | null")]
     pub waitlist_number: Option<usize>,

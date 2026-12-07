@@ -29,6 +29,7 @@ describe("입력 칸과 요청", () => {
         id: 1,
         name: "반장",
         method: "guaranteed",
+        usageCount: 0,
       }),
     ).toEqual({ name: "반장", method: "guaranteed" });
   });

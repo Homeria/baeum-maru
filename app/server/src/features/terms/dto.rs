@@ -130,6 +130,9 @@ pub struct TermResponse {
     pub same_subject_rule: bool,
     /// BR-A3: 최대 신청 개수. `null`이면 제한 없음.
     pub max_applications: Option<u8>,
+    /// 이 학기의 강좌 수. BR-T5: 0이면 지울 수 있다.
+    #[ts(type = "number")]
+    pub course_count: i64,
 }
 
 impl From<TermRecord> for TermResponse {
@@ -143,6 +146,7 @@ impl From<TermRecord> for TermResponse {
             time_overlap_rule: record.time_overlap_rule,
             same_subject_rule: record.same_subject_rule,
             max_applications: record.max_applications,
+            course_count: record.course_count,
         }
     }
 }

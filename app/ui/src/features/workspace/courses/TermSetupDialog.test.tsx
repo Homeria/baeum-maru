@@ -22,6 +22,7 @@ const TERM_RECENT: TermResponse = {
   timeOverlapRule: true,
   sameSubjectRule: true,
   maxApplications: null,
+  courseCount: 0,
 };
 
 const TERM_OLD: TermResponse = {
@@ -33,6 +34,7 @@ const TERM_OLD: TermResponse = {
   timeOverlapRule: true,
   sameSubjectRule: true,
   maxApplications: null,
+  courseCount: 0,
 };
 
 const COURSE_A: CourseResponse = {

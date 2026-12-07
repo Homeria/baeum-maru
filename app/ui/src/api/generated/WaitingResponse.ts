@@ -15,6 +15,14 @@ phoneNumber: string | null, waitlistNumber: number,
  */
 lastContact: ContactResultCode | null, 
 /**
+ * 마지막으로 연락한 때. UTC, ISO 8601. 연락한 적이 없으면 `null`.
+ */
+lastContactAt: string | null, 
+/**
+ * 연락 안 됨을 남긴 횟수.
+ */
+unreachableCount: number, 
+/**
  * 지금 연락할 차례(BR-W1).
  */
 contactTurn: boolean, };

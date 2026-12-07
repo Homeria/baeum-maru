@@ -65,6 +65,7 @@ async fn creates_and_lists_staff() {
             "validUntil": "2027-02-28",
             "disabled": false,
             "locked": false,
+            "lastLoginAt": null,
         })
     );
     assert_eq!(items[1]["name"], "시험직원");
@@ -236,4 +237,27 @@ async fn admin_pin_needs_six_digits() {
         body["fields"][0]["message"],
         "관리자 PIN은 6자리 이상입니다"
     );
+}
+
+#[tokio::test]
+async fn login_shows_as_last_login() {
+    let (_dir, _db, router) = app().await;
+    let id = create(
+        router.clone(),
+        "/api/staff",
+        &new_staff("직원1", "staff", None, "1234"),
+    )
+    .await;
+    let login = json!({ "staffId": id, "pin": "1234" }).to_string();
+    let response = post(router.clone(), "/api/login", &login).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let staff_uri = format!("/api/staff/{id}");
+    let body = json!({ "name": "직원1", "role": "staff", "validUntil": null, "disabled": false });
+    let one = json_body(get(router.clone(), &staff_uri).await).await;
+    let updated = json_body(patch(router, &staff_uri, &body.to_string()).await).await;
+
+    let at = one["lastLoginAt"].as_str().unwrap();
+    assert!(at.ends_with('Z'), "{at}");
+    assert_eq!(updated["lastLoginAt"], at);
 }

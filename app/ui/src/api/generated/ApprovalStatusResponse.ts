@@ -4,4 +4,8 @@ import type { ApprovalStatusCode } from "./ApprovalStatusCode";
 /**
  * `GET /api/approval/status` 응답.
  */
-export type ApprovalStatusResponse = { status: ApprovalStatusCode, };
+export type ApprovalStatusResponse = { status: ApprovalStatusCode, 
+/**
+ * 관리자가 허락할 수 있는 남은 시간(초). 기다리는 중(`pending`)이 아니면 `null`.
+ */
+remainingSeconds: number | null, };

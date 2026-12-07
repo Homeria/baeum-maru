@@ -45,26 +45,43 @@ describe("글자", () => {
 describe("restoreLabel", () => {
   test("당첨에서 포기했으면 당첨으로", () => {
     expect(
-      restoreLabel({ member, withdrawnFrom: "selected", waitlistNumber: null }),
+      restoreLabel({
+        member,
+        withdrawnFrom: "selected",
+        withdrawnAt: "2027-01-01T00:00:00.000Z",
+        waitlistNumber: null,
+      }),
     ).toBe("당첨");
   });
 
   test("대기에서 포기했으면 원래 순번으로", () => {
     expect(
-      restoreLabel({ member, withdrawnFrom: "waitlisted", waitlistNumber: 2 }),
+      restoreLabel({
+        member,
+        withdrawnFrom: "waitlisted",
+        withdrawnAt: "2027-01-01T00:00:00.000Z",
+        waitlistNumber: 2,
+      }),
     ).toBe("대기 2번");
   });
 });
 
 describe("확정 받기 계산", () => {
   const selected = [
-    { member, guaranteed: true, waitlistNumber: null, confirmed: true },
+    {
+      member,
+      phoneNumber: null,
+      guaranteed: true,
+      waitlistNumber: null,
+      confirmed: true,
+    },
     {
       member: {
         applicationId: 2,
         memberName: "박미확정",
         memberNo: "12-00035",
       },
+      phoneNumber: null,
       guaranteed: false,
       waitlistNumber: null,
       confirmed: false,

@@ -34,7 +34,8 @@ async fn creates_and_lists_term() {
             "confirmationRequired": false,
             "timeOverlapRule": true,
             "sameSubjectRule": true,
-            "maxApplications": null
+            "maxApplications": null,
+            "courseCount": 0
         }]})
     );
 }
@@ -233,4 +234,28 @@ async fn br_a3_max_applications_out_of_range_is_invalid_with_other_fields() {
         .await
         .unwrap();
     assert_eq!(count, 0);
+}
+
+#[tokio::test]
+async fn term_tells_its_course_count() {
+    let (_dir, _db, router) = app().await;
+    let id = create(router.clone(), "/api/terms", &spring()).await;
+    let autumn = term("2027년 2학기", Some("2027-09-01"), Some("2027-12-31"));
+    let other_id = create(router.clone(), "/api/terms", &autumn).await;
+    for name in ["요가", "서예"] {
+        let subject_id = create_subject(router.clone(), name).await;
+        create_course(router.clone(), id, subject_id, None).await;
+    }
+    let uri = format!("/api/terms/{id}");
+
+    let list = json_body(get(router.clone(), "/api/terms").await).await;
+    let one = json_body(get(router.clone(), &uri).await).await;
+    let updated = json_body(patch(router, &uri, &spring()).await).await;
+
+    // 시작일이 늦은 학기부터. 다른 학기의 강좌는 세지 않는다
+    assert_eq!(list["items"][0]["id"], other_id);
+    assert_eq!(list["items"][0]["courseCount"], 0);
+    assert_eq!(list["items"][1]["courseCount"], 2);
+    assert_eq!(one["courseCount"], 2);
+    assert_eq!(updated["courseCount"], 2);
 }

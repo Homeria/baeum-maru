@@ -255,3 +255,54 @@ async fn br_c4_only_admin_corrects_confirmation_with_reason() {
         false
     );
 }
+
+#[tokio::test]
+async fn br_c2_unconfirmed_phone_is_shown_only_when_confirmation_required() {
+    let (_dir, db, router) = app_as("staff").await;
+    let course = drawn(&db, true).await;
+
+    let off = result(router.clone(), &course).await;
+    require_confirmation(&db).await;
+    let selected = id(&off["selected"][0]);
+    confirm(router.clone(), selected).await;
+    let on = result(router, &course).await;
+
+    assert_eq!(off["selected"][0]["phoneNumber"], Value::Null);
+    assert_eq!(on["selected"][0]["confirmed"], true);
+    assert_eq!(on["selected"][0]["phoneNumber"], Value::Null);
+    assert_eq!(on["selected"][1]["confirmed"], false);
+    assert!(on["selected"][1]["phoneNumber"].is_string());
+}
+
+#[tokio::test]
+async fn br_c2_temp_staff_and_read_only_do_not_see_unconfirmed_phone() {
+    for role in ["temp_staff", "read_only"] {
+        let (_dir, db, router) = app_as(role).await;
+        let course = drawn(&db, true).await;
+        require_confirmation(&db).await;
+
+        let shown = result(router, &course).await;
+
+        assert_eq!(shown["selected"][0]["phoneNumber"], Value::Null, "{role}");
+    }
+}
+
+#[tokio::test]
+async fn result_shows_contact_and_withdrawal_times_without_phone_of_withdrawn() {
+    let (_dir, db, router) = app().await;
+    let course = drawn(&db, true).await;
+    let before = result(router.clone(), &course).await;
+    contact(router.clone(), id(&before["waitlisted"][0]), "unreachable").await;
+    withdraw(router.clone(), id(&before["waitlisted"][1])).await;
+
+    let after = result(router, &course).await;
+
+    let waiting = &after["waitlisted"][0];
+    assert_eq!(waiting["unreachableCount"], 1);
+    assert!(waiting["lastContactAt"].as_str().unwrap().ends_with('Z'));
+    assert_eq!(after["waitlisted"][1]["unreachableCount"], 0);
+    assert_eq!(after["waitlisted"][1]["lastContactAt"], Value::Null);
+    let withdrawn = &after["withdrawn"][0];
+    assert!(withdrawn["withdrawnAt"].as_str().unwrap().ends_with('Z'));
+    assert!(withdrawn.get("phoneNumber").is_none());
+}

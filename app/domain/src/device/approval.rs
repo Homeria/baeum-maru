@@ -5,9 +5,12 @@ use time::{Duration, OffsetDateTime};
 /// BR-K15: 승인 요청을 허락할 수 있는 시간.
 pub const APPROVAL_WINDOW: Duration = Duration::minutes(5);
 
-/// BR-K15: `requested_at`에 온 승인 요청이 `now`에도 허락할 수 있는지. 5분이 되면 끝난다.
-pub fn is_approval_open(requested_at: OffsetDateTime, now: OffsetDateTime) -> bool {
-    now - requested_at < APPROVAL_WINDOW
+/// BR-K15: `requested_at`에 온 승인 요청을 `now`부터 허락할 수 있는 남은 시간. 5분이 되면 `None`.
+///
+/// 시계를 뒤로 돌려 `now`가 더 이르더라도 5분을 넘지 않는다.
+pub fn approval_time_left(requested_at: OffsetDateTime, now: OffsetDateTime) -> Option<Duration> {
+    let left = APPROVAL_WINDOW - (now - requested_at);
+    left.is_positive().then(|| left.min(APPROVAL_WINDOW))
 }
 
 /// 승인 번호(BR-K15). 숫자 6자리라 두 화면에서 눈으로 견주기 쉽다.

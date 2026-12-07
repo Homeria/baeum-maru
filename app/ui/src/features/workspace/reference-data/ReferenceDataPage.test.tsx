@@ -113,13 +113,16 @@ beforeEach(() => {
   vi.mocked(deleteInstructor).mockResolvedValue(undefined);
 
   vi.mocked(listPriorityReasons).mockResolvedValue({
-    items: [{ id: 20, name: "지난 학기 반장", method: "guaranteed" }],
+    items: [
+      { id: 20, name: "지난 학기 반장", method: "guaranteed", usageCount: 0 },
+    ],
   });
   vi.mocked(createPriorityReason).mockResolvedValue({ id: 21 });
   vi.mocked(updatePriorityReason).mockResolvedValue({
     id: 20,
     name: "지난 학기 반장",
     method: "guaranteed",
+    usageCount: 0,
   });
   vi.mocked(deletePriorityReason).mockResolvedValue(undefined);
 });

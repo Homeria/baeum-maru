@@ -1,6 +1,7 @@
 //! 기기 승인 API의 요청·응답 JSON 모양.
 
 use serde::{Deserialize, Serialize};
+use time::Duration;
 use ts_rs::TS;
 use utoipa::ToSchema;
 
@@ -25,6 +26,9 @@ pub struct ApprovalRequestResponse {
     pub token: String,
     /// 승인 번호 6자리. 이 PC 화면에 보여 준다.
     pub code: String,
+    /// 관리자가 허락할 수 있는 남은 시간(초). BR-K15: 5분.
+    #[ts(type = "number")]
+    pub remaining_seconds: i64,
 }
 
 /// 승인 요청의 상태.
@@ -38,23 +42,37 @@ pub enum ApprovalStatusCode {
     Expired,
 }
 
-impl From<RequestStatus> for ApprovalStatusCode {
-    fn from(status: RequestStatus) -> Self {
-        match status {
-            RequestStatus::Pending => ApprovalStatusCode::Pending,
-            RequestStatus::Approved => ApprovalStatusCode::Approved,
-            RequestStatus::Rejected => ApprovalStatusCode::Rejected,
-            RequestStatus::Expired => ApprovalStatusCode::Expired,
-        }
-    }
-}
-
 /// `GET /api/approval/status` 응답.
 #[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ApprovalStatusResponse {
     pub status: ApprovalStatusCode,
+    /// 관리자가 허락할 수 있는 남은 시간(초). 기다리는 중(`pending`)이 아니면 `null`.
+    #[ts(type = "number | null")]
+    pub remaining_seconds: Option<i64>,
+}
+
+impl From<RequestStatus> for ApprovalStatusResponse {
+    fn from(status: RequestStatus) -> Self {
+        let (status, remaining_seconds) = match status {
+            RequestStatus::Pending { left } => {
+                (ApprovalStatusCode::Pending, Some(seconds_rounded_up(left)))
+            }
+            RequestStatus::Approved => (ApprovalStatusCode::Approved, None),
+            RequestStatus::Rejected => (ApprovalStatusCode::Rejected, None),
+            RequestStatus::Expired => (ApprovalStatusCode::Expired, None),
+        };
+        ApprovalStatusResponse {
+            status,
+            remaining_seconds,
+        }
+    }
+}
+
+/// 초로 올린다. 아직 기다리는 중인데 0초로 보이지 않게 한다.
+pub(super) fn seconds_rounded_up(left: Duration) -> i64 {
+    left.whole_seconds() + i64::from(left.subsec_nanoseconds() > 0)
 }
 
 /// 호스트 화면의 기다리는 승인 요청 한 줄.

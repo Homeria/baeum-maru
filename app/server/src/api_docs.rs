@@ -67,6 +67,7 @@ use crate::http::version;
         courses::handler::setup_term,
         applications::handler::list_applications,
         applications::handler::list_application_counts,
+        applications::handler::list_course_statuses,
         applications::handler::submit_applications,
         applications::handler::take_intake,
         applications::handler::delete_application,

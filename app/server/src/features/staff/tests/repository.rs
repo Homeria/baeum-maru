@@ -9,7 +9,7 @@ use crate::features::auth::service::add_failed_pin;
 use crate::features::staff::error::SaveStaffError;
 use crate::features::staff::repository::{StaffRecord, get, insert, list, reset_pin};
 use crate::features::staff::service::*;
-use crate::infra::access_log::AccessEvent;
+use crate::infra::access_log::{self, AccessEvent};
 use crate::infra::db::open_temp;
 use crate::test_support::data::insert_staff;
 
@@ -68,6 +68,7 @@ async fn saves_and_lists_staff_active_first() {
             valid_until: None,
             disabled: true,
             locked_until: None,
+            last_login_at: None,
         })
     );
 }
@@ -162,4 +163,30 @@ async fn reset_pin_replaces_hash_and_unlocks() {
     assert_eq!(account.pin_hash, "new-hash");
     assert_eq!(account.locked_until, None);
     assert!(!reset_pin(&pool, 999, "h", now()).await.unwrap());
+}
+
+#[tokio::test]
+async fn last_login_is_latest_login_only() {
+    let (_dir, pool) = open_temp().await;
+    let id = insert_staff(&pool, "직원1", "staff", None).await.unwrap();
+    let other = insert_staff(&pool, "직원2", "staff", None).await.unwrap();
+    let first = datetime!(2026-11-15 01:00:00 UTC);
+    let second = datetime!(2026-11-16 01:00:00 UTC);
+    let later = datetime!(2026-11-17 01:00:00 UTC);
+    for (event, at) in [
+        (AccessEvent::Login, first),
+        (AccessEvent::Login, second),
+        (AccessEvent::LoginFailed, later),
+        (AccessEvent::Logout, later),
+    ] {
+        access_log::record(&pool, Some(id), event, at)
+            .await
+            .unwrap();
+    }
+
+    let record = get(&pool, id).await.unwrap().unwrap();
+    let never = get(&pool, other).await.unwrap().unwrap();
+
+    assert_eq!(record.last_login_at, Some(second));
+    assert_eq!(never.last_login_at, None);
 }

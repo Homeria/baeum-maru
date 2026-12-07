@@ -42,6 +42,15 @@ pub struct CourseCount {
     pub count: i64,
 }
 
+/// 강좌 하나의 유효한 신청 인원과 그중 자리 보장 인원.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::FromRow)]
+pub(super) struct CourseCounts {
+    pub course_id: i64,
+    pub applications: i64,
+    /// 자리 보장 사유가 붙은 신청(BR-S4).
+    pub guaranteed: i64,
+}
+
 /// 회원이 `term_id` 학기에 낸 유효한 신청. 접수한 순서.
 pub async fn list_for_member(
     pool: &SqlitePool,
@@ -132,6 +141,28 @@ pub async fn count_by_course(
     ))
     .bind(term_id)
     .fetch_all(pool)
+    .await
+}
+
+/// `term_id` 학기의 모든 강좌의 인원. 신청이 없는 강좌는 0명. 강좌 id 순서.
+pub(super) async fn counts_in_term(
+    conn: &mut SqliteConnection,
+    term_id: i64,
+) -> Result<Vec<CourseCounts>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT c.id AS course_id, COUNT(a.id) AS applications,
+                COUNT(CASE WHEN EXISTS (
+                    SELECT 1 FROM application_priorities p
+                    JOIN priority_reasons r ON r.id = p.reason_id
+                    WHERE p.application_id = a.id AND r.method = 'guaranteed'
+                ) THEN 1 END) AS guaranteed
+         FROM courses c
+         LEFT JOIN applications a ON a.course_id = c.id AND a.status IN ",
+        valid_statuses!(),
+        " WHERE c.term_id = ? GROUP BY c.id ORDER BY c.id"
+    ))
+    .bind(term_id)
+    .fetch_all(conn)
     .await
 }
 
