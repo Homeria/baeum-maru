@@ -262,3 +262,95 @@ test("공개 참관 모드에서는 신청자 우선 배지와 다시 추첨을 
     screen.queryByRole("region", { name: "공개 참관 추첨" }),
   ).not.toBeInTheDocument();
 });
+
+test("참관 모드에서 강좌를 추첨·마감해도 마감 탭으로 넘어가지 않고 다음 미마감 강좌로 이어진다", async () => {
+  const user = userEvent.setup();
+  const thirdCourse: CourseResponse = {
+    id: 102,
+    termId: 1,
+    subjectId: 3,
+    subjectName: "탁구",
+    level: "중급",
+    section: null,
+    capacity: 10,
+    instructorId: null,
+    instructorName: null,
+    schedules: [],
+  };
+  vi.mocked(listCourses).mockResolvedValue({
+    items: [SAMPLE_COURSES[0]!, thirdCourse, SAMPLE_COURSES[1]!],
+  });
+  let closedFirst = false;
+  vi.mocked(listCourseStatuses).mockImplementation(async () => ({
+    items: [
+      {
+        courseId: 100,
+        applicationCount: 3,
+        guaranteedCount: 1,
+        selectionStage: closedFirst ? "closed" : "drawn",
+        selectionSummary: null,
+      },
+      {
+        courseId: 102,
+        applicationCount: 15,
+        guaranteedCount: 0,
+        selectionStage: "not_drawn",
+        selectionSummary: null,
+      },
+      {
+        courseId: 101,
+        applicationCount: 12,
+        guaranteedCount: 0,
+        selectionStage: "closed",
+        selectionSummary: null,
+      },
+    ],
+  }));
+  vi.mocked(getLottery).mockImplementation(async (courseId) => {
+    if (courseId === 100) {
+      return { ...AFTER_DRAW, stage: closedFirst ? "closed" : "drawn" };
+    }
+    return { ...BEFORE_DRAW, stage: "not_drawn" };
+  });
+  vi.mocked(closeSelection).mockImplementation(async () => {
+    closedFirst = true;
+  });
+
+  renderPage(true);
+
+  await user.click(
+    await screen.findByRole("button", { name: "참관 모드로 크게 보기" }),
+  );
+  const audience = screen.getByRole("region", { name: "공개 참관 추첨" });
+
+  await user.click(within(audience).getByRole("button", { name: "선발 마감" }));
+  const confirmDialog = screen.getByRole("dialog", {
+    name: "서예 초급 1반의 선발을 마감할까요?",
+  });
+  await user.click(
+    within(confirmDialog).getByRole("button", { name: "선발 마감" }),
+  );
+
+  // 방금 마감한 강좌 결과를 유지한 채 다음 강좌는 이미 마감된 '노래교실 A반'이 아니라 남은 '탁구 중급'을 가리킨다
+  expect(
+    await within(audience).findByRole("heading", {
+      level: 2,
+      name: "서예 초급 1반",
+    }),
+  ).toBeInTheDocument();
+  const nextButton = await within(audience).findByRole("button", {
+    name: "다음 강좌: 탁구 중급 >",
+  });
+  expect(nextButton).toBeEnabled();
+
+  await user.click(nextButton);
+  const nextAudience = await screen.findByRole("region", {
+    name: "공개 참관 추첨",
+  });
+  expect(
+    await within(nextAudience).findByRole("heading", {
+      level: 2,
+      name: "탁구 중급",
+    }),
+  ).toBeInTheDocument();
+});

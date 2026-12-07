@@ -16,6 +16,8 @@ export interface AudienceLotteryViewProps {
   course: CourseResponse;
   prevCourse: CourseResponse | null;
   nextCourse: CourseResponse | null;
+  /** 아직 선발 마감하지 않은 남은 강좌 수. */
+  remainingCount: number;
   onSelectCourse: (id: number) => void;
   onExit: () => void;
   onClosed: () => void;
@@ -38,6 +40,7 @@ export function AudienceLotteryView({
   course,
   prevCourse,
   nextCourse,
+  remainingCount,
   onSelectCourse,
   onExit,
   onClosed,
@@ -108,7 +111,11 @@ export function AudienceLotteryView({
   const bottomMessage = shuffling
     ? "신청자들이 당첨자·대기자 칸을 실시간으로 오가며 섞이고 있습니다. '멈춤'을 누르면 결과가 정해집니다."
     : data.stage === "closed"
-      ? "선발이 마감되었습니다."
+      ? nextCourse && remainingCount > 0
+        ? "선발이 마감되었습니다. '다음 강좌'를 눌러 남은 강좌 추첨을 이어가세요."
+        : remainingCount === 0
+          ? "선발이 마감되었습니다. 모든 강좌의 추첨과 마감이 끝났습니다."
+          : "선발이 마감되었습니다."
       : data.stage === "drawn"
         ? lastDrawnAt
           ? `추첨 시각: ${formatDrawTimestamp(lastDrawnAt)} · 결과 자동 저장됨`
@@ -254,7 +261,9 @@ export function AudienceLotteryView({
 
             <Button
               type="button"
-              variant="secondary"
+              variant={
+                data.stage === "closed" && nextCourse ? "primary" : "secondary"
+              }
               disabled={!nextCourse || shuffling || busy}
               onClick={() => {
                 if (nextCourse) {

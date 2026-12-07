@@ -1,4 +1,5 @@
 import type { CourseLotteryResponse } from "../../../api/generated/CourseLotteryResponse";
+import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { CourseStatusResponse } from "../../../api/generated/CourseStatusResponse";
 import type { EntrantResponse } from "../../../api/generated/EntrantResponse";
 import type { SelectionStageCode } from "../../../api/generated/SelectionStageCode";
@@ -162,4 +163,61 @@ export function lotteryCourseBadge(
     return { label: "추첨 완료", tone: "primary" };
   }
   return { label: "추첨 전", tone: "turn" };
+}
+
+/**
+ * 현재 강좌를 기준으로 현재 탭 목록(`visibleCourses`) 안의 이전·다음 강좌를 구한다.
+ *
+ * 방금 선발 마감해 `visibleCourses`에서 빠진 강좌를 보고 있을 때도 전체 강좌 순서(`allCourses`)를
+ * 기준으로 남아 있는 다음 강좌를 가리킨다. 뒤쪽에 남은 강좌가 없고 앞쪽에 남은 강좌가 있으면
+ * 첫 번째 남은 강좌를 다음 강좌로 연결한다.
+ */
+export function adjacentCourses(
+  allCourses: readonly CourseResponse[],
+  visibleCourses: readonly CourseResponse[],
+  selectedCourse: CourseResponse | null,
+): {
+  prevCourse: CourseResponse | null;
+  nextCourse: CourseResponse | null;
+} {
+  if (!selectedCourse || visibleCourses.length === 0) {
+    return { prevCourse: null, nextCourse: null };
+  }
+
+  const visibleIndex = visibleCourses.findIndex(
+    (course) => course.id === selectedCourse.id,
+  );
+  if (visibleIndex >= 0) {
+    return {
+      prevCourse: visibleIndex > 0 ? visibleCourses[visibleIndex - 1] : null,
+      nextCourse:
+        visibleIndex + 1 < visibleCourses.length
+          ? visibleCourses[visibleIndex + 1]
+          : null,
+    };
+  }
+
+  const orderById = new Map(
+    allCourses.map((course, index) => [course.id, index]),
+  );
+  const currentOrder = orderById.get(selectedCourse.id);
+  if (currentOrder === undefined) {
+    return { prevCourse: null, nextCourse: visibleCourses[0] ?? null };
+  }
+
+  let prevCourse: CourseResponse | null = null;
+  let nextCourse: CourseResponse | null = null;
+  for (const candidate of visibleCourses) {
+    const candidateOrder = orderById.get(candidate.id) ?? -1;
+    if (candidateOrder < currentOrder) {
+      prevCourse = candidate;
+    } else if (candidateOrder > currentOrder && nextCourse === null) {
+      nextCourse = candidate;
+    }
+  }
+
+  return {
+    prevCourse,
+    nextCourse: nextCourse ?? visibleCourses[0] ?? null,
+  };
 }

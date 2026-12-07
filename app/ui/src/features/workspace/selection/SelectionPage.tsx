@@ -14,6 +14,7 @@ import { currentTerm, listTerms, TermBar } from "../terms";
 import { AudienceLotteryView } from "./AudienceLotteryView";
 import { LotteryBoard } from "./LotteryBoard";
 import {
+  adjacentCourses,
   isCourseDone,
   lotteryCourseBadge,
   type LotteryListTab,
@@ -111,18 +112,19 @@ export function SelectionPage({
   const visibleCourses =
     activeTab === "remaining" ? remainingCourses : doneCourses;
   const selectedCourse =
-    visibleCourses.find((course) => course.id === selectedCourseId) ??
+    (selectedCourseId !== null
+      ? courseItems.find((course) => course.id === selectedCourseId)
+      : undefined) ??
     visibleCourses[0] ??
     null;
   const selectedIndex = selectedCourse
     ? visibleCourses.findIndex((course) => course.id === selectedCourse.id)
     : -1;
-  const prevCourse =
-    selectedIndex > 0 ? visibleCourses[selectedIndex - 1] : null;
-  const nextCourse =
-    selectedIndex >= 0 && selectedIndex + 1 < visibleCourses.length
-      ? visibleCourses[selectedIndex + 1]
-      : null;
+  const { prevCourse, nextCourse } = adjacentCourses(
+    courseItems,
+    visibleCourses,
+    selectedCourse,
+  );
 
   const canOpenAudience = isHost && canRunLottery && selectedCourse !== null;
   const isShuffling = shufflingCourseId !== null;
@@ -311,7 +313,7 @@ export function SelectionPage({
                   }
                   onClosed={() => {
                     setShufflingCourseId(null);
-                    setTab("done");
+                    setTab(activeTab);
                     setSelectedCourseId(selectedCourse.id);
                   }}
                 />
@@ -335,10 +337,11 @@ export function SelectionPage({
           course={selectedCourse}
           prevCourse={prevCourse}
           nextCourse={nextCourse}
+          remainingCount={remainingCourses.length}
           onSelectCourse={(id) => setSelectedCourseId(id)}
           onExit={() => setAudienceOpen(false)}
           onClosed={() => {
-            setTab("done");
+            setTab(activeTab);
             setSelectedCourseId(selectedCourse.id);
           }}
         />

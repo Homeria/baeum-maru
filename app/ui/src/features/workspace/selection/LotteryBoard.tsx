@@ -119,7 +119,9 @@ export function LotteryBoard({
   const progressText =
     data.stage === "closed" && !isReadOnlyView
       ? "마감 완료"
-      : `${totalInTab}개 중 ${position}번째`;
+      : position > 0
+        ? `${totalInTab}개 중 ${position}번째`
+        : "마감 완료";
 
   return (
     <Card padding="none" className={styles.boardCard}>
@@ -133,7 +135,18 @@ export function LotteryBoard({
           {!isReadOnlyView && (
             <div className={styles.boardActions}>
               {data.stage === "closed" ? (
-                <StatusPill tone="ok">선발 마감</StatusPill>
+                <>
+                  <StatusPill tone="ok">선발 마감</StatusPill>
+                  {nextCourse && (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      onClick={() => onSelectCourse(nextCourse.id)}
+                    >
+                      {`다음 강좌: ${courseName(nextCourse)} >`}
+                    </Button>
+                  )}
+                </>
               ) : buttons === "overCapacity" ? null : (
                 <>
                   {shuffling ? (

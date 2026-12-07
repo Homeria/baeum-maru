@@ -3,6 +3,7 @@ import type { CourseLotteryResponse } from "../../../api/generated/CourseLottery
 import type { EntrantResponse } from "../../../api/generated/EntrantResponse";
 import {
   SHUFFLE_INTERVAL_MS,
+  adjacentCourses,
   drawPool,
   entrantLabel,
   guaranteedOf,
@@ -238,6 +239,50 @@ describe("강좌 목록 버킷과 상태 배지", () => {
     expect(lotteryCourseBadge(undefined, 15, true)).toEqual({
       label: "섞는 중",
       tone: "primary",
+    });
+  });
+});
+
+describe("adjacentCourses", () => {
+  const course = (id: number, subjectName: string) => ({
+    id,
+    termId: 1,
+    subjectId: id,
+    subjectName,
+    level: null,
+    section: null,
+    capacity: 10,
+    instructorId: null,
+    instructorName: null,
+    schedules: [],
+  });
+  const all = [
+    course(1, "서예"),
+    course(2, "요가"),
+    course(3, "탁구"),
+    course(4, "노래"),
+  ];
+
+  test("방금 마감해 남은 목록에서 빠진 강좌에서도 다음 미마감 강좌를 가리킨다", () => {
+    const remaining = [all[1]!, all[2]!];
+    expect(adjacentCourses(all, remaining, all[0]!)).toEqual({
+      prevCourse: null,
+      nextCourse: all[1],
+    });
+  });
+
+  test("뒤쪽 강좌를 먼저 마감했을 때 앞쪽에 남은 강좌가 있으면 첫 남은 강좌로 이어 준다", () => {
+    const remaining = [all[0]!, all[1]!];
+    expect(adjacentCourses(all, remaining, all[2]!)).toEqual({
+      prevCourse: all[1],
+      nextCourse: all[0],
+    });
+  });
+
+  test("남은 강좌가 모두 끝나면 이미 마감된 강좌로 넘어가지 않는다", () => {
+    expect(adjacentCourses(all, [], all[2]!)).toEqual({
+      prevCourse: null,
+      nextCourse: null,
     });
   });
 });
