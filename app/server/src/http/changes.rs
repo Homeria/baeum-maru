@@ -20,6 +20,7 @@ use utoipa::ToSchema;
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum ChangeKind {
+    Organization,
     Member,
     Room,
     PriorityReason,

@@ -90,7 +90,7 @@ pub fn router(state: AppState) -> Router {
     // BR-K1: 로그인한 요청만 받는다. 데이터를 바꾸는 주소에는 변경 알림을 붙인다 (ADR 0008)
     let signed_in = Router::new()
         .merge(auth::handler::routes())
-        .merge(organization::handler::routes())
+        .merge(organization::handler::routes(&notices))
         .merge(members::handler::routes(&notices))
         .merge(rooms::handler::routes(&notices))
         .merge(priority_reasons::handler::routes(&notices))
