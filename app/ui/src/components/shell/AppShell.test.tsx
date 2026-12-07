@@ -121,3 +121,36 @@ test("메뉴 접기를 누르면 왼쪽 메뉴가 숨겨지고 메뉴 열기 버
   expect(collapseButton).toHaveAttribute("aria-expanded", "true");
   await waitFor(() => expect(collapseButton).toHaveFocus());
 });
+
+test("기관 이름이 있으면 왼쪽 메뉴 상단에 함께 보여 주고 없으면 배움마루만 보여 준다", () => {
+  const { rerender } = render(
+    <AppShell
+      sections={SECTIONS}
+      selected="members"
+      onSelect={() => {}}
+      pageTitle="회원"
+      organizationName="배움 문화센터"
+    >
+      <p>본문</p>
+    </AppShell>,
+  );
+
+  const sidebar = screen.getByRole("complementary", { name: "주 메뉴" });
+  expect(within(sidebar).getByText("배움마루")).toBeInTheDocument();
+  expect(within(sidebar).getByText("배움 문화센터")).toBeInTheDocument();
+
+  rerender(
+    <AppShell
+      sections={SECTIONS}
+      selected="members"
+      onSelect={() => {}}
+      pageTitle="회원"
+      organizationName={null}
+    >
+      <p>본문</p>
+    </AppShell>,
+  );
+
+  expect(within(sidebar).getByText("배움마루")).toBeInTheDocument();
+  expect(within(sidebar).queryByText("배움 문화센터")).not.toBeInTheDocument();
+});

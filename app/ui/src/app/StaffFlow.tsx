@@ -128,7 +128,10 @@ export function StaffFlow() {
   }
   return (
     <>
-      <MainScreen session={session} />
+      <MainScreen
+        session={session}
+        organizationName={status.data.organizationName}
+      />
       {session.locked && <LockScreen session={session} />}
     </>
   );

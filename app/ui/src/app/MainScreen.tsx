@@ -29,6 +29,7 @@ import {
   StaffAdminPage,
   type StaffAdminTab,
 } from "../features/workspace/staff";
+import { SystemPage, type SystemTab } from "./SystemPage";
 
 type MenuKey =
   | "members"
@@ -38,7 +39,8 @@ type MenuKey =
   | "selection"
   | "selectionResults"
   | "referenceData"
-  | "staff";
+  | "staff"
+  | "system";
 
 const MENU_TITLES: Record<MenuKey, string> = {
   members: "회원",
@@ -49,6 +51,7 @@ const MENU_TITLES: Record<MenuKey, string> = {
   selectionResults: "선발 결과",
   referenceData: "기초 정보",
   staff: "직원 관리",
+  system: "기기·백업",
 };
 
 /** 탭별 주 편집 권한. 권한이 없으면 머리줄에 조회 전용 꼬리표를 띄운다. */
@@ -64,12 +67,15 @@ const MENU_EDIT_ACTION: Partial<Record<MenuKey, Action>> = {
 /** {@link MainScreen}의 속성. */
 export interface MainScreenProps {
   session: Session;
+  /** 왼쪽 메뉴 위쪽에 보여 줄 기관 이름. 없으면 배움마루만 보여 준다. */
+  organizationName?: string | null;
 }
 
 /** 로그인한 뒤의 메인 화면: 왼쪽 남색 메뉴, 작업 영역, 하단 고정 알림 띠. */
-export function MainScreen({ session }: MainScreenProps) {
+export function MainScreen({ session, organizationName }: MainScreenProps) {
   const [menu, setMenu] = useState<MenuKey>("members");
   const [staffTab, setStaffTab] = useState<StaffAdminTab>("staff");
+  const [systemTab, setSystemTab] = useState<SystemTab>("devices");
   const [dismissedRequestCount, setDismissedRequestCount] = useState<
     number | null
   >(null);
@@ -80,10 +86,12 @@ export function MainScreen({ session }: MainScreenProps) {
   const role = session.staff.role;
   const canIntake = can(role, "editMembers") && can(role, "takeApplications");
   const manageStaff = can(role, "manageStaff");
+  const manageDevices = can(role, "manageDevices");
   const manageBackups = can(role, "manageBackups");
+  const manageSystem = manageDevices || manageBackups;
   const host = useIsHostPc();
   // BR-K15: 새 기기 승인은 관리자가 호스트 PC에서 한다
-  const approvesDevices = host && can(role, "manageDevices") && !session.locked;
+  const approvesDevices = host && manageDevices && !session.locked;
   // ADR 0008: 다른 PC가 바꾼 내용을 바로 다시 받는다. 잠긴 동안에는 받지 않는다
   const connection = useChangeNotices(!session.locked);
   const openRequests = useOpenRequestCount(approvesDevices);
@@ -109,19 +117,22 @@ export function MainScreen({ session }: MainScreenProps) {
     },
     {
       label: "기관 운영",
-      items: manageStaff
-        ? [
-            { key: "referenceData", label: "기초 정보" },
-            {
-              key: "staff",
-              label: "직원 관리",
-              badge:
-                openRequests > 0 ? (
-                  <StatusPill tone="primary">{openRequests}</StatusPill>
-                ) : undefined,
-            },
-          ]
-        : [{ key: "referenceData", label: "기초 정보" }],
+      items: [
+        { key: "referenceData", label: "기초 정보" },
+        ...(manageStaff ? [{ key: "staff" as const, label: "직원 관리" }] : []),
+        ...(manageSystem
+          ? [
+              {
+                key: "system" as const,
+                label: "기기·백업",
+                badge:
+                  openRequests > 0 ? (
+                    <StatusPill tone="primary">{openRequests}</StatusPill>
+                  ) : undefined,
+              },
+            ]
+          : []),
+      ],
     },
   ];
 
@@ -130,6 +141,7 @@ export function MainScreen({ session }: MainScreenProps) {
     alerts.push({
       id: "connection-lost",
       tone: "danger",
+      badge: "연결 끊김",
       message:
         "호스트와 연결이 끊겼습니다. 다시 연결하는 중입니다. 그동안 다른 PC가 바꾼 내용은 화면에 보이지 않습니다.",
     });
@@ -142,11 +154,12 @@ export function MainScreen({ session }: MainScreenProps) {
     alerts.push({
       id: "device-requests",
       tone: "info",
+      badge: "기기 승인 요청",
       message: `승인을 기다리는 기기가 ${openRequests}대 있습니다.`,
       actionLabel: "확인하기",
       onAction: () => {
-        setMenu("staff");
-        setStaffTab("devices");
+        setMenu("system");
+        setSystemTab("devices");
       },
       onDismiss: () => setDismissedRequestCount(openRequests),
     });
@@ -161,11 +174,12 @@ export function MainScreen({ session }: MainScreenProps) {
     alerts.push({
       id: "backup-failure",
       tone: "danger",
+      badge: "백업 오류",
       message: `최근 ${BACKUP_KIND_LABELS[lastFailure.kind]}에 실패했습니다. 백업 상태를 확인해 주세요.`,
       actionLabel: "확인하기",
       onAction: () => {
-        setMenu("staff");
-        setStaffTab("backups");
+        setMenu("system");
+        setSystemTab("backups");
       },
       onDismiss: () => setDismissedBackupAt(lastFailure.at),
     });
@@ -181,7 +195,8 @@ export function MainScreen({ session }: MainScreenProps) {
       onSelect={setMenu}
       pageTitle={MENU_TITLES[menu]}
       headerStatus={isViewOnly ? <ViewOnlyNotice /> : undefined}
-      hostStatus={<HostStatus />}
+      organizationName={organizationName}
+      hostStatus={<HostStatus connection={connection} />}
       sidebarFooter={<SignedInStaff session={session} />}
       alerts={alerts}
       locked={session.locked}
@@ -202,6 +217,8 @@ export function MainScreen({ session }: MainScreenProps) {
         <ReferenceDataPage />
       ) : menu === "staff" && manageStaff ? (
         <StaffAdminPage activeTab={staffTab} onTabChange={setStaffTab} />
+      ) : menu === "system" && manageSystem ? (
+        <SystemPage activeTab={systemTab} onTabChange={setSystemTab} />
       ) : null}
     </AppShell>
   );

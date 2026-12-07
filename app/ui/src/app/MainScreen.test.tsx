@@ -44,19 +44,24 @@ vi.mock("../features/workspace/staff/StaffAdminPage", () => ({
     <p>직원 관리 화면: {activeTab}</p>
   ),
 }));
+vi.mock("./SystemPage", () => ({
+  SystemPage: ({ activeTab }: { activeTab?: string }) => (
+    <p>기기·백업 화면: {activeTab}</p>
+  ),
+}));
 
-function renderMain(session: Session) {
+function renderMain(session: Session, organizationName?: string | null) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <MainScreen session={session} />
+      <MainScreen session={session} organizationName={organizationName} />
     </QueryClientProvider>,
   );
 }
 
-test("관리자 메뉴·연결 끊김·기기 승인 요청 하단 알림을 표시하고 확인하기로 기기 탭에 들어간다", async () => {
+test("관리자 메뉴·기관 이름·연결 끊김·기기 승인 요청 하단 알림을 표시하고 확인하기로 기기·백업에 들어간다", async () => {
   const user = userEvent.setup();
   vi.mocked(useIsHostPc).mockReturnValue(true);
   vi.mocked(useChangeNotices).mockReturnValue("lost");
@@ -78,16 +83,23 @@ test("관리자 메뉴·연결 끊김·기기 승인 요청 하단 알림을 표
     },
   });
 
-  renderMain({
-    token: "tok",
-    staff: { id: 1, name: "관리자1", role: "admin" },
-    locked: false,
-  });
+  renderMain(
+    {
+      token: "tok",
+      staff: { id: 1, name: "관리자1", role: "admin" },
+      locked: false,
+    },
+    "배움 문화센터",
+  );
 
   const nav = screen.getByRole("navigation", { name: "업무 메뉴" });
   expect(within(nav).getByText("수강 사무")).toBeInTheDocument();
   expect(within(nav).getByText("기관 운영")).toBeInTheDocument();
-  expect(screen.getByText("호스트 연결됨")).toBeInTheDocument();
+  expect(
+    within(nav).getByRole("button", { name: /기기·백업/ }),
+  ).toHaveTextContent("2");
+  expect(screen.getByText("배움 문화센터")).toBeInTheDocument();
+  expect(screen.getByText("호스트 연결 끊김")).toBeInTheDocument();
 
   expect(screen.getByRole("alert")).toHaveTextContent(
     "그동안 다른 PC가 바꾼 내용은 화면에 보이지 않습니다",
@@ -100,10 +112,10 @@ test("관리자 메뉴·연결 끊김·기기 승인 요청 하단 알림을 표
   expect(screen.getByText("신규 접수 화면")).toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "확인하기" }));
-  expect(screen.getByText("직원 관리 화면: devices")).toBeInTheDocument();
+  expect(screen.getByText("기기·백업 화면: devices")).toBeInTheDocument();
 });
 
-test("조회 전용 역할에게는 직원 관리와 신규 접수 메뉴를 숨기고 머리줄에 조회 전용 꼬리표를 띄운다", () => {
+test("조회 전용 역할에게는 직원 관리·기기·백업·신규 접수 메뉴를 숨기고 호스트 상태와 조회 전용 꼬리표를 띄운다", () => {
   vi.mocked(useIsHostPc).mockReturnValue(true);
   vi.mocked(useChangeNotices).mockReturnValue("open");
   vi.mocked(useOpenRequestCount).mockReturnValue(0);
@@ -124,8 +136,12 @@ test("조회 전용 역할에게는 직원 관리와 신규 접수 메뉴를 숨
     within(nav).queryByRole("button", { name: "직원 관리" }),
   ).not.toBeInTheDocument();
   expect(
+    within(nav).queryByRole("button", { name: /기기·백업/ }),
+  ).not.toBeInTheDocument();
+  expect(
     within(nav).queryByRole("button", { name: "신규 접수" }),
   ).not.toBeInTheDocument();
+  expect(screen.getByText("호스트 PC · 0.1.0")).toBeInTheDocument();
   expect(
     screen.getByText("지금 역할로는 보기만 할 수 있습니다"),
   ).toBeInTheDocument();

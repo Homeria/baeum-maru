@@ -32,6 +32,7 @@ export type Action =
   | "exportRawRoster"
   | "exportAttendanceSheet"
   | "managePriorityReasons"
+  | "editOrganization"
   | "manageStaff"
   | "viewAccessLog"
   | "manageBackups"
@@ -50,6 +51,7 @@ export function can(role: RoleCode, action: Action): boolean {
       return (
         action !== "correctWithdrawals" &&
         action !== "managePriorityReasons" &&
+        action !== "editOrganization" &&
         action !== "manageStaff" &&
         action !== "viewAccessLog" &&
         action !== "manageBackups" &&

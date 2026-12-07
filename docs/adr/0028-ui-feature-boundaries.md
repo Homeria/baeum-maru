@@ -53,7 +53,7 @@ app → features → components, api, lib
 | `workspace/selection-results` | `workspace/courses` (강좌 목록·이름), `workspace/terms` (학기 바·조회) |
 | `workspace/courses` | `workspace/terms` (학기 바·학기 폼·규칙 칸), `workspace/subjects` (과목 목록), `workspace/rooms` (강의실 목록·동 표시), `workspace/instructors` (강사 목록·이름 표기) |
 | `workspace/reference-data` | `workspace/subjects`, `workspace/rooms`, `workspace/instructors`, `workspace/priority-reasons` (기초 정보 하위 탭 묶기) |
-| `workspace/staff` | `gate/auth` (역할 이름, PIN 확인 계산), `workspace/access-logs`, `workspace/backups`, `workspace/devices` (직원 관리 하위 탭 묶기) |
+| `workspace/staff` | `gate/auth` (역할 이름, PIN 확인 계산), `workspace/access-logs` (직원 관리 하위 탭 묶기) |
 | `workspace/backups` | `gate/handover` (호스트 넘기기 대화상자) |
 | `workspace/devices` | `gate/run-mode` (호스트 PC 여부 훅) |
 | 나머지(`gate/auth`, `members`, `terms`, `subjects`, `rooms`, `instructors`, `priority-reasons`, `access-logs`) | 없음 |

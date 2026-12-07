@@ -41,6 +41,8 @@
   --color-bar: #1a2b45;
   --color-bar-hover: #243859;
   --color-bar-muted: #c5cfdd;
+  --color-bar-ok: #22c55e;
+  --color-bar-bad: #ef4444;
 
   /* 상호작용·비활성·오버레이 */
   --color-control-hover: #f3f6fa;

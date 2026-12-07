@@ -2,6 +2,25 @@ import { useId, type ReactNode, type RefObject } from "react";
 import { useModalDialog } from "./useModalDialog";
 import styles from "./ModalDialog.module.css";
 
+function CloseIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M5.5 5.5L14.5 14.5M14.5 5.5L5.5 14.5"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 /** {@link ModalDialog}의 속성. */
 export interface ModalDialogProps {
   /** 대화상자 열림 여부. */
@@ -10,7 +29,7 @@ export interface ModalDialogProps {
   title: string;
   /** 닫기 요청 시 호출된다(Esc, 닫기 버튼, 바깥 클릭). */
   onClose: () => void;
-  /** 작업 처리 중 여부. 참이면 Esc·바깥 클릭으로 닫히지 않는다. */
+  /** 작업 처리 중 여부. 참이면 Esc·바깥 클릭·닫기 버튼으로 닫히지 않는다. */
   busy?: boolean;
   /** 바깥 어두운 영역을 눌러 닫을 수 있는지 여부. 기본값은 `false`. */
   lightDismiss?: boolean;
@@ -18,6 +37,8 @@ export interface ModalDialogProps {
   size?: "sm" | "md" | "lg";
   /** 열릴 때 처음 초점을 둘 요소 참조(예: 안전한 "그만두기" 버튼). */
   initialFocusRef?: RefObject<HTMLElement | null>;
+  /** 바닥 왼쪽에 배치할 위험·보조 동작 영역(예: 삭제 버튼). */
+  footerLeft?: ReactNode;
   /** 바닥 오른쪽에 배치할 버튼 영역. */
   footer?: ReactNode;
   children: ReactNode;
@@ -37,6 +58,7 @@ export function ModalDialog({
   lightDismiss = false,
   size = "md",
   initialFocusRef,
+  footerLeft,
   footer,
   children,
   className,
@@ -98,9 +120,32 @@ export function ModalDialog({
         <h1 id={titleId} className={styles.title}>
           {title}
         </h1>
+        <button
+          type="button"
+          className={styles.closeButton}
+          aria-label="대화상자 닫기"
+          title="닫기"
+          disabled={busy}
+          onClick={() => {
+            if (!busy) {
+              onClose();
+            }
+          }}
+        >
+          <CloseIcon />
+        </button>
       </div>
       <div className={styles.body}>{children}</div>
-      {footer && <div className={styles.footer}>{footer}</div>}
+      {(footerLeft || footer) && (
+        <div
+          className={[styles.footer, footerLeft ? styles.footerSplit : ""]
+            .filter(Boolean)
+            .join(" ")}
+        >
+          {footerLeft && <div className={styles.footerLeft}>{footerLeft}</div>}
+          {footer && <div className={styles.footerRight}>{footer}</div>}
+        </div>
+      )}
     </dialog>
   );
 }
