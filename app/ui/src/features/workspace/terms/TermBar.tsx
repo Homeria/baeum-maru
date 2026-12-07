@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
@@ -43,8 +43,10 @@ export interface TermBarProps {
   showActions?: boolean;
   /** 학기 상태 배지와 짧은 기간·규칙 요약 문구로 보여 줄지 여부. */
   compactMeta?: boolean;
-  /** 막대 오른쪽에 보여 줄 짧은 요약(예: `총 12개 강좌 · 신청 184건`). */
-  summary?: string;
+  /** 막대 오른쪽에 보여 줄 짧은 요약(예: `총 12개 강좌 · 신청 184건` 또는 상태 꼬리표). */
+  summary?: ReactNode;
+  /** 막대 오른쪽 끝에 둘 추가 동작 버튼. */
+  actions?: ReactNode;
 }
 
 /**
@@ -61,6 +63,7 @@ export function TermBar({
   showActions = true,
   compactMeta = false,
   summary,
+  actions,
 }: TermBarProps) {
   const [dialog, setDialog] = useState<"new" | "edit" | null>(null);
   const selectId = useId();
@@ -124,31 +127,37 @@ export function TermBar({
             )}
           </div>
 
-          {summary && <p className={styles.summary}>{summary}</p>}
+          {(summary || actions || (showActions && canEdit)) && (
+            <div className={styles.trailing}>
+              {summary && <div className={styles.summary}>{summary}</div>}
 
-          {showActions && canEdit && (
-            <div className={styles.actions}>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => open("edit")}
-              >
-                학기 고치기
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  if (onStartSetup) {
-                    onNotice(null);
-                    onStartSetup();
-                    return;
-                  }
-                  open("new");
-                }}
-              >
-                {onStartSetup ? "새 학기 준비" : "새 학기"}
-              </Button>
+              {actions && <div className={styles.actions}>{actions}</div>}
+
+              {showActions && canEdit && (
+                <div className={styles.actions}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => open("edit")}
+                  >
+                    학기 고치기
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      if (onStartSetup) {
+                        onNotice(null);
+                        onStartSetup();
+                        return;
+                      }
+                      open("new");
+                    }}
+                  >
+                    {onStartSetup ? "새 학기 준비" : "새 학기"}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </div>

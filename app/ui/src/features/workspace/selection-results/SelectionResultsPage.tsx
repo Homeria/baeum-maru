@@ -5,23 +5,31 @@ import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { StatusPill } from "../../../components/ui/StatusPill";
 import { useCan } from "../../gate/auth";
-import { listCourses, courseName } from "../courses";
-import { listTerms, TermBar, currentTerm } from "../terms";
-import { listClosedCourses } from "./api";
+import { courseName, listCourses, listCourseStatuses } from "../courses";
+import { currentTerm, listTerms, TermBar } from "../terms";
 import { CourseResultBoard } from "./CourseResultBoard";
-import { openSeatsLabel } from "./resultsData";
+import {
+  closedCoursesFrom,
+  courseResultBadge,
+  courseResultMeta,
+  courseScheduleSubtitle,
+  filterClosedCourses,
+  totalOpenSeats,
+  type ResultFilter,
+} from "./resultsData";
 import { RosterExportDialog } from "./RosterExportDialog";
 import styles from "./SelectionResultsPage.module.css";
 
 /**
- * 선발 결과 탭. 선발을 마감한 강좌에서 포기와 대기자 승격을 처리한다(BR-C3, BR-W).
+ * 선발 결과 탭. 선발을 마감한 강좌에서 확정·포기·대기자 승격을 처리한다(BR-C2, BR-C3, BR-W).
  *
- * 왼쪽은 세로 스크롤 마감 강좌 목록, 오른쪽은 고른 강좌의 당첨자·대기자·포기 보드다.
- * 학기를 바꾸면 고른 강좌를 비운다. 위쪽 버튼으로 결과 명단을 Excel로 내보낸다(BR-P1).
+ * 왼쪽은 필터 칩과 마감 강좌 목록, 오른쪽은 고른 강좌의 당첨자·대기자·(접이식)포기 보드다.
+ * 학기를 바꾸면 필터와 고른 강좌를 초기화한다. 위쪽 버튼으로 명단·출석부를 내보낸다(BR-P1).
  */
 export function SelectionResultsPage() {
   const terms = useQuery({ queryKey: ["terms"], queryFn: listTerms });
   const [selectedTermId, setSelectedTermId] = useState<number | null>(null);
+  const [filter, setFilter] = useState<ResultFilter>("all");
   const [courseId, setCourseId] = useState<number | null>(null);
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -38,9 +46,9 @@ export function SelectionResultsPage() {
     queryFn: () => listCourses(termId ?? 0),
     enabled: termId !== null,
   });
-  const closed = useQuery({
-    queryKey: ["closed-courses", termId],
-    queryFn: () => listClosedCourses(termId ?? 0),
+  const statuses = useQuery({
+    queryKey: ["course-statuses", termId],
+    queryFn: () => listCourseStatuses(termId ?? 0),
     enabled: termId !== null,
   });
 
@@ -59,48 +67,77 @@ export function SelectionResultsPage() {
   }
   if (!current) {
     return (
-      <NoticeBanner message="아직 등록된 학기가 없습니다. 강좌 탭에서 학기와 강좌를 먼저 등록해 주세요." />
+      <NoticeBanner message="아직 등록된 학기가 없습니다. 학기 탭에서 학기를 먼저 등록해 주세요." />
     );
   }
 
-  const failure = courses.error ?? closed.error;
-  const nameOf = (id: number) => {
-    const course = courses.data?.items.find((candidate) => candidate.id === id);
-    return course ? courseName(course) : "지워진 강좌";
-  };
-  const chosen = closed.data?.items.find((item) => item.courseId === courseId);
+  const failure = courses.error ?? statuses.error;
+  const courseItems = courses.data?.items ?? [];
+  const closedCourses =
+    courses.data && statuses.data
+      ? closedCoursesFrom(courses.data.items, statuses.data.items)
+      : [];
+  const openSeatsTotal = totalOpenSeats(closedCourses);
+  const openSeatsCourseCount = closedCourses.filter(
+    (item) => item.summary.openSeats > 0,
+  ).length;
+  const unconfirmedCourseCount = closedCourses.filter(
+    (item) => item.summary.unconfirmed > 0,
+  ).length;
+  const activeFilter: ResultFilter =
+    !current.confirmationRequired && filter === "unconfirmed" ? "all" : filter;
+  const visibleCourses = filterClosedCourses(closedCourses, activeFilter);
+  const chosen =
+    visibleCourses.find((item) => item.course.id === courseId) ??
+    visibleCourses[0] ??
+    null;
+
+  const buildings = new Set(
+    courseItems.flatMap((course) =>
+      course.schedules
+        .map((schedule) => schedule.room?.building)
+        .filter((building): building is string => Boolean(building)),
+    ),
+  );
+  const showBuilding = buildings.size > 1;
 
   return (
     <div className={styles.page}>
-      <div className={styles.topRow}>
-        <div className={styles.termSlot}>
-          <TermBar
-            terms={terms.data.items}
-            current={current}
-            onSelect={(id) => {
-              setSelectedTermId(id);
-              setCourseId(null);
-              setNotice(null);
-            }}
-            notice={null}
-            onNotice={() => undefined}
-            canEdit={false}
-          />
-        </div>
-        <div className={styles.exportAction}>
+      <TermBar
+        terms={terms.data.items}
+        current={current}
+        onSelect={(id) => {
+          setSelectedTermId(id);
+          setFilter("all");
+          setCourseId(null);
+          setNotice(null);
+        }}
+        notice={null}
+        onNotice={() => undefined}
+        canEdit={false}
+        showActions={false}
+        compactMeta
+        summary={
+          closedCourses.length > 0 ? (
+            <StatusPill tone="primary">
+              선발 마감 {closedCourses.length}개 · 빈자리 {openSeatsTotal}개
+            </StatusPill>
+          ) : undefined
+        }
+        actions={
           <Button
             variant="primary"
             // 마감한 강좌가 없으면 만들 명단이 없음(BR-P1)
-            disabled={!closed.data || closed.data.items.length === 0}
+            disabled={closedCourses.length === 0}
             onClick={() => {
               setNotice(null);
               setExporting(true);
             }}
           >
-            결과 명단 내보내기
+            명단·출석부 내보내기
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {notice && <NoticeBanner message={notice} />}
 
@@ -126,45 +163,109 @@ export function SelectionResultsPage() {
           actionLabel="다시 해 보기"
           onAction={() => {
             void courses.refetch();
-            void closed.refetch();
+            void statuses.refetch();
           }}
         />
-      ) : courses.data && closed.data ? (
+      ) : courses.data && statuses.data ? (
         <div className={styles.content}>
-          <Card
-            title="마감한 강좌"
-            subtitle={`모두 ${closed.data.items.length}개`}
-            padding="none"
-          >
-            {closed.data.items.length === 0 ? (
+          <Card padding="none">
+            <div
+              className={styles.filterBar}
+              role="group"
+              aria-label="강좌 필터"
+            >
+              <button
+                type="button"
+                className={[
+                  styles.filterChip,
+                  activeFilter === "all" ? styles.filterChipActive : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                aria-pressed={activeFilter === "all"}
+                onClick={() => setFilter("all")}
+              >
+                전체
+              </button>
+              <button
+                type="button"
+                className={[
+                  styles.filterChip,
+                  styles.filterChipTurn,
+                  activeFilter === "open_seats"
+                    ? styles.filterChipTurnActive
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                aria-pressed={activeFilter === "open_seats"}
+                onClick={() => setFilter("open_seats")}
+              >
+                빈자리 {openSeatsCourseCount}
+              </button>
+              {current.confirmationRequired && (
+                <button
+                  type="button"
+                  className={[
+                    styles.filterChip,
+                    activeFilter === "unconfirmed"
+                      ? styles.filterChipActive
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  aria-pressed={activeFilter === "unconfirmed"}
+                  onClick={() => setFilter("unconfirmed")}
+                >
+                  미확정 {unconfirmedCourseCount}
+                </button>
+              )}
+            </div>
+
+            {closedCourses.length === 0 ? (
               <div className={styles.emptyWrap}>
                 <NoticeBanner message="선발을 마감한 강좌가 없습니다. 추첨 탭에서 추첨하고 마감하면 여기에 나옵니다." />
               </div>
+            ) : visibleCourses.length === 0 ? (
+              <p className={styles.listEmpty}>조건에 맞는 강좌가 없습니다.</p>
             ) : (
               <ul className={styles.courseList} aria-label="마감한 강좌 목록">
-                {closed.data.items.map((item) => {
-                  const active = item.courseId === courseId;
+                {visibleCourses.map(({ course, summary }) => {
+                  const active = chosen?.course.id === course.id;
+                  const badge = courseResultBadge(
+                    summary,
+                    current.confirmationRequired,
+                  );
                   return (
-                    <li key={item.courseId} className={styles.courseItem}>
+                    <li key={course.id}>
                       <button
                         type="button"
-                        className={styles.courseButton}
+                        className={[
+                          styles.courseButton,
+                          active ? styles.courseButtonSelected : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
                         aria-current={active ? "true" : undefined}
-                        onClick={() => setCourseId(item.courseId)}
+                        onClick={() => setCourseId(course.id)}
                       >
                         <div className={styles.courseButtonTop}>
-                          <span className={styles.courseButtonName}>
-                            {nameOf(item.courseId)}
-                          </span>
-                          <StatusPill
-                            tone={item.openSeats > 0 ? "primary" : "neutral"}
+                          <span
+                            className={[
+                              styles.courseButtonName,
+                              active ? styles.courseButtonNameSelected : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" ")}
                           >
-                            {openSeatsLabel(item.openSeats)}
+                            {courseName(course)}
+                          </span>
+                          <StatusPill tone={badge.tone}>
+                            {badge.label}
                           </StatusPill>
                         </div>
                         <span className={styles.courseButtonMeta}>
-                          당첨 {item.selected}/{item.capacity} · 대기{" "}
-                          {item.waitlisted}명
+                          {courseResultMeta(course.capacity, summary)}
                         </span>
                       </button>
                     </li>
@@ -176,15 +277,25 @@ export function SelectionResultsPage() {
 
           {chosen ? (
             <CourseResultBoard
-              // 강좌를 바꾸면 검색 칸과 미확정 필터를 새로 시작
-              key={chosen.courseId}
-              courseId={chosen.courseId}
-              courseName={nameOf(chosen.courseId)}
+              // 강좌를 바꾸면 검색 칸과 필터·포기 열 상태를 새로 시작
+              key={chosen.course.id}
+              courseId={chosen.course.id}
+              courseName={courseName(chosen.course)}
+              courseSubtitle={courseScheduleSubtitle(
+                chosen.course,
+                showBuilding,
+              )}
               confirmationRequired={current.confirmationRequired}
             />
           ) : (
             <Card>
-              <NoticeBanner message="왼쪽에서 강좌를 고르면 당첨자, 대기자, 포기한 사람이 나옵니다. 포기와 대기자 연락 결과를 여기서 남깁니다." />
+              <NoticeBanner
+                message={
+                  closedCourses.length === 0
+                    ? "선발을 마감한 강좌가 생기면 여기서 확정, 포기, 대기자 승격을 처리합니다."
+                    : "다른 필터를 고르거나 왼쪽에서 강좌를 선택해 주세요."
+                }
+              />
             </Card>
           )}
         </div>

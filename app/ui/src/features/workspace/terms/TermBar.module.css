@@ -47,6 +47,13 @@
   font-size: var(--font-size-sm);
 }
 
+.trailing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .summary {
   margin: 0;
   color: var(--color-text-muted);

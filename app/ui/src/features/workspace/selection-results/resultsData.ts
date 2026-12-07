@@ -1,8 +1,13 @@
 import type { ContactResultCode } from "../../../api/generated/ContactResultCode";
+import type { CourseResponse } from "../../../api/generated/CourseResponse";
+import type { CourseStatusResponse } from "../../../api/generated/CourseStatusResponse";
 import type { ResultMemberResponse } from "../../../api/generated/ResultMemberResponse";
 import type { SelectedResponse } from "../../../api/generated/SelectedResponse";
-import type { WithdrawnResponse } from "../../../api/generated/WithdrawnResponse";
+import type { SelectionSummaryResponse } from "../../../api/generated/SelectionSummaryResponse";
 import type { WithdrawnFromCode } from "../../../api/generated/WithdrawnFromCode";
+import type { WithdrawnResponse } from "../../../api/generated/WithdrawnResponse";
+import type { StatusPillTone } from "../../../components/ui/StatusPill";
+import { courseStatusesById, scheduleSummary } from "../courses";
 
 /** 연락 결과의 화면 이름. 용어집의 이름과 같다(BR-W2). */
 export const CONTACT_LABELS: Record<ContactResultCode, string> = {
@@ -16,6 +21,91 @@ export const WITHDRAWN_FROM_LABELS: Record<WithdrawnFromCode, string> = {
   selected: "당첨에서 포기",
   waitlisted: "대기에서 포기",
 };
+
+/** 왼쪽 목록에 보여 줄 선발 마감 강좌 하나. */
+export interface ClosedCourseItem {
+  course: CourseResponse;
+  summary: SelectionSummaryResponse;
+}
+
+/** 왼쪽 강좌 목록 필터. */
+export type ResultFilter = "all" | "open_seats" | "unconfirmed";
+
+/** 강좌 목록과 현황에서 선발 마감 강좌만 추려 원래 강좌 순서대로 묶는다. */
+export function closedCoursesFrom(
+  courses: readonly CourseResponse[],
+  statuses: readonly CourseStatusResponse[],
+): ClosedCourseItem[] {
+  const byId = courseStatusesById(statuses);
+  const items: ClosedCourseItem[] = [];
+  for (const course of courses) {
+    const status = byId.get(course.id);
+    if (status?.selectionStage === "closed" && status.selectionSummary) {
+      items.push({ course, summary: status.selectionSummary });
+    }
+  }
+  return items;
+}
+
+/** 강좌 목록 필터를 적용한다. */
+export function filterClosedCourses(
+  items: readonly ClosedCourseItem[],
+  filter: ResultFilter,
+): ClosedCourseItem[] {
+  if (filter === "open_seats") {
+    return items.filter((item) => item.summary.openSeats > 0);
+  }
+  if (filter === "unconfirmed") {
+    return items.filter((item) => item.summary.unconfirmed > 0);
+  }
+  return [...items];
+}
+
+/** 마감 강좌 전체의 빈자리 합계. */
+export function totalOpenSeats(items: readonly ClosedCourseItem[]): number {
+  return items.reduce((sum, item) => sum + item.summary.openSeats, 0);
+}
+
+/** 왼쪽 강좌 카드 오른쪽에 붙일 상태 꼬리표. */
+export function courseResultBadge(
+  summary: SelectionSummaryResponse,
+  confirmationRequired: boolean,
+): { tone: StatusPillTone; label: string } {
+  if (summary.openSeats > 0) {
+    return { tone: "turn", label: `빈자리 ${summary.openSeats}` };
+  }
+  if (confirmationRequired && summary.unconfirmed > 0) {
+    return { tone: "primary", label: `미확정 ${summary.unconfirmed}` };
+  }
+  if (confirmationRequired) {
+    return { tone: "ok", label: "확정 완료" };
+  }
+  return { tone: "neutral", label: "빈자리 없음" };
+}
+
+/** 왼쪽 강좌 카드 아래 줄 요약. 예: `당첨 14/15 · 대기 7 · 포기 1` */
+export function courseResultMeta(
+  capacity: number,
+  summary: SelectionSummaryResponse,
+): string {
+  const base = `당첨 ${summary.selected}/${capacity} · 대기 ${summary.waitlisted}`;
+  return summary.withdrawn > 0 ? `${base} · 포기 ${summary.withdrawn}` : base;
+}
+
+/** 강좌 보드 부제목. 수업 시간과 강의실이 있으면 묶고, 없으면 정원만 보여 준다. */
+export function courseScheduleSubtitle(
+  course: CourseResponse,
+  showBuilding: boolean,
+): string {
+  if (course.schedules.length === 0) {
+    return `정원 ${course.capacity}명`;
+  }
+  const { times, room } = scheduleSummary(course.schedules, showBuilding);
+  if (room !== "" && room !== "요일마다 다름") {
+    return `${times} · ${room}`;
+  }
+  return times;
+}
 
 /** 결과 목록의 한 줄. 예: `회원1 (12-12345)` */
 export function memberLabel(member: ResultMemberResponse): string {
@@ -67,11 +157,13 @@ export function confirmedCount(selected: readonly SelectedResponse[]): number {
   return selected.filter((entry) => entry.confirmed).length;
 }
 
-/** 확정 받기 진행 문구. 예: `확정 3 / 당첨 14` */
+/** 확정 받기 진행 문구. 예: `확정 12 · 미확정 2` */
 export function confirmationProgressLabel(
   selected: readonly SelectedResponse[],
 ): string {
-  return `확정 ${confirmedCount(selected)} / 당첨 ${selected.length}`;
+  const confirmed = confirmedCount(selected);
+  const unconfirmed = selected.length - confirmed;
+  return `확정 ${confirmed} · 미확정 ${unconfirmed}`;
 }
 
 /** 미확정만 보기 필터를 적용한 당첨자 목록. */
@@ -82,4 +174,27 @@ export function filterSelected(
   return unconfirmedOnly
     ? selected.filter((entry) => !entry.confirmed)
     : selected;
+}
+
+/** 당첨자를 미확정 우선 -> 확정(우선 배정) -> 확정(일반) 순으로 정렬한다. */
+export function orderSelected(
+  selected: readonly SelectedResponse[],
+): SelectedResponse[] {
+  const rank = (entry: SelectedResponse) => {
+    if (!entry.confirmed) {
+      return 0;
+    }
+    return entry.guaranteed ? 1 : 2;
+  };
+  return [...selected].sort((a, b) => rank(a) - rank(b));
+}
+
+/** 포기 시각 ISO 문자열을 `MM-DD HH:mm`으로 바꾼다. */
+export function formatWithdrawnAt(iso: string): string {
+  const time = new Date(iso);
+  if (Number.isNaN(time.getTime())) {
+    return "";
+  }
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(time.getMonth() + 1)}-${pad(time.getDate())} ${pad(time.getHours())}:${pad(time.getMinutes())}`;
 }

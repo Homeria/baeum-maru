@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ContactResultCode } from "../../../api/generated/ContactResultCode";
 import type { ResultMemberResponse } from "../../../api/generated/ResultMemberResponse";
 import {
   NO_FORM_ERRORS,
@@ -20,6 +21,12 @@ import type { ChangeChoice, ChangeRequest } from "./ChangeDialog";
 interface Change {
   member: ResultMemberResponse;
   choice: ChangeChoice;
+}
+
+/** 카드에서 바로 보내는 연락 결과 하나. */
+interface DirectContact {
+  member: ResultMemberResponse;
+  result: ContactResultCode;
 }
 
 /** 창에서 고른 것을 호스트에 보낸다. */
@@ -87,6 +94,7 @@ export function useCourseResultActions(courseId: number) {
     void queryClient.invalidateQueries({
       queryKey: ["selection-result", courseId],
     });
+    void queryClient.invalidateQueries({ queryKey: ["course-statuses"] });
     void queryClient.invalidateQueries({ queryKey: ["closed-courses"] });
     // 신청 탭의 신청 상태와 인원, 추첨 탭의 결과가 바뀐다
     void queryClient.invalidateQueries({ queryKey: ["applications"] });
@@ -125,6 +133,23 @@ export function useCourseResultActions(courseId: number) {
     onSettled: invalidateAfterChange,
   });
 
+  const directContact = useMutation({
+    mutationFn: ({ member, result: contactResult }: DirectContact) =>
+      recordContact(member.applicationId, contactResult),
+    onSuccess: (_, { member, result: contactResult }) => {
+      setActionError(null);
+      setNotice(`${member.memberName}${DONE[contactResult]}`);
+    },
+    onError: (failure) => {
+      setActionError(
+        failure instanceof Error
+          ? failure.message
+          : "연락 결과를 기록하지 못했습니다. 다시 해 주세요.",
+      );
+    },
+    onSettled: invalidateAfterChange,
+  });
+
   const choose = (member: ResultMemberResponse, choice: ChangeChoice) => {
     setNotice(null);
     change.mutate({ member, choice });
@@ -136,6 +161,18 @@ export function useCourseResultActions(courseId: number) {
     confirm.mutate(member);
   };
 
+  const recordDirectContact = (
+    member: ResultMemberResponse,
+    contactResult: ContactResultCode,
+  ) => {
+    setNotice(null);
+    setActionError(null);
+    directContact.mutate({ member, result: contactResult });
+  };
+
+  const busyAny =
+    change.isPending || confirm.isPending || directContact.isPending;
+
   return {
     result,
     asking,
@@ -146,10 +183,19 @@ export function useCourseResultActions(courseId: number) {
     close,
     choose,
     confirmMember,
+    recordDirectContact,
     changing: change.isPending,
     confirming: confirm.isPending,
     confirmingId: confirm.isPending
       ? (confirm.variables?.applicationId ?? null)
       : null,
+    contacting: directContact.isPending,
+    contactingId: directContact.isPending
+      ? (directContact.variables?.member.applicationId ?? null)
+      : null,
+    contactingResult: directContact.isPending
+      ? (directContact.variables?.result ?? null)
+      : null,
+    busyAny,
   };
 }
