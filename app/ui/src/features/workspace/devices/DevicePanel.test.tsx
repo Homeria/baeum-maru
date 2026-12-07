@@ -70,27 +70,34 @@ beforeEach(() => {
   vi.mocked(revokeDevice).mockResolvedValue(undefined);
 });
 
-test("기기 탭에서 승인 요청 허락과 승인한 기기 취소 확인 대화상자가 동작한다", async () => {
+test("기기 탭에서 주소 복사, 승인 대기 기기 승인, 승인 취소 확인 대화상자가 동작한다", async () => {
   const user = userEvent.setup();
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText },
+    configurable: true,
+  });
   renderWithQuery(<DevicePanel />);
 
   expect(await screen.findByText("192.168.0.10:41234")).toBeInTheDocument();
-  expect(screen.getByText("123456")).toBeInTheDocument();
+  expect(screen.getByText("123 456")).toBeInTheDocument();
+  expect(screen.getByText("승인 대기 1대")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "주소 복사" }));
+  expect(writeText).toHaveBeenCalledWith("192.168.0.10:41234");
 
   await user.type(screen.getByLabelText("관리자 PIN"), "123456");
-  await user.click(screen.getByRole("button", { name: "허락" }));
+  await user.click(screen.getByRole("button", { name: "기기 승인" }));
   expect(approveDevice).toHaveBeenCalledWith(5, "123456");
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "접수 노트북을(를) 허락했습니다",
+    "접수 노트북을(를) 승인했습니다",
   );
 
   await user.click(screen.getByRole("button", { name: "승인 취소" }));
   const confirm = screen.getByRole("dialog", {
     name: "상담실 PC의 승인을 취소할까요?",
   });
-  expect(
-    within(confirm).getByRole("button", { name: "그만두기" }),
-  ).toHaveFocus();
+  expect(within(confirm).getByRole("button", { name: "취소" })).toHaveFocus();
   await user.click(within(confirm).getByRole("button", { name: "승인 취소" }));
 
   expect(revokeDevice).toHaveBeenCalledWith(8);

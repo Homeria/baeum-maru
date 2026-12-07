@@ -3,12 +3,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { RoleCode } from "../../../api/generated/RoleCode";
 import type { StaffResponse } from "../../../api/generated/StaffResponse";
 import { NO_FORM_ERRORS } from "../../../api/formErrors";
-import { Drawer } from "../../../components/overlay/Drawer";
+import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import { Checkbox } from "../../../components/ui/Checkbox";
 import { DateField } from "../../../components/ui/DateField";
-import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
 import { pinConfirmError, ROLE_LABELS } from "../../gate/auth";
 import { createStaff, updateStaff } from "./api";
@@ -37,18 +35,18 @@ const ROLES: readonly RoleCode[] = [
 export interface StaffFormProps {
   /** 고칠 직원. 없으면 새 직원 등록. */
   editing?: StaffResponse;
-  /** 저장이나 등록을 끝낸 뒤 서랍을 닫으며 알림 문구를 넘긴다. */
+  /** 저장이나 등록을 끝낸 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
   onSaved: (notice: string) => void;
-  /** 저장하지 않고 서랍을 닫는다. */
+  /** 저장하지 않고 대화상자를 닫는다. */
   onClose: () => void;
-  /** 고치는 중인 직원의 PIN 새로 정하기 창을 연다. */
+  /** 고치는 중인 직원의 PIN 초기화 창을 연다. */
   onRequestPinReset?: () => void;
 }
 
 /**
- * 직원 등록과 고치기를 맡는 오른쪽 편집 서랍.
+ * 직원 등록과 고치기를 맡는 모달 대화상자.
  *
- * 등록할 때만 PIN을 넣는다. 고칠 때는 사용 중지를 정하고, 직원은 지우지 않는다(BR-K6).
+ * 등록할 때만 PIN을 넣는다. 고칠 때는 바닥 왼쪽에서 사용 중지·다시 사용을 정하고, 직원은 지우지 않는다(BR-K6).
  */
 export function StaffForm({
   editing,
@@ -57,21 +55,25 @@ export function StaffForm({
   onRequestPinReset,
 }: StaffFormProps) {
   const formId = useId();
+  const roleLabelId = useId();
+  const roleGroupName = useId();
   const queryClient = useQueryClient();
   const initialValues = editing
     ? staffFormValuesFrom(editing)
     : EMPTY_STAFF_FORM;
   const [values, setValues] = useState<StaffFormValues>(() => initialValues);
   const [errors, setErrors] = useState<StaffFormErrors>(NO_FORM_ERRORS);
-  const inputs = useRef<
-    Partial<Record<StaffField, HTMLInputElement | HTMLSelectElement | null>>
-  >({});
+  const [confirmingDisable, setConfirmingDisable] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const cancelDisableRef = useRef<HTMLButtonElement>(null);
+  const inputs = useRef<Partial<Record<StaffField, HTMLInputElement | null>>>(
+    {},
+  );
 
   const isDirty =
     values.name !== initialValues.name ||
     values.role !== initialValues.role ||
     values.validUntil !== initialValues.validUntil ||
-    values.disabled !== initialValues.disabled ||
     values.pin !== initialValues.pin ||
     values.pinConfirm !== initialValues.pinConfirm;
 
@@ -101,6 +103,38 @@ export function StaffForm({
     onError: (error) => showErrors(staffFormErrorsFrom(error)),
   });
 
+  const toggleDisabled = useMutation({
+    mutationFn: () => {
+      if (!editing) {
+        return Promise.reject(new Error("고칠 직원이 없습니다"));
+      }
+      const nextDisabled = !editing.disabled;
+      return updateStaff(
+        editing.id,
+        toUpdateStaffRequest({
+          ...staffFormValuesFrom(editing),
+          disabled: nextDisabled,
+        }),
+      );
+    },
+    onSuccess: (saved) => {
+      setConfirmingDisable(false);
+      void queryClient.invalidateQueries({ queryKey: ["staff"] });
+      void queryClient.invalidateQueries({ queryKey: ["loginStaff"] });
+      onSaved(
+        saved.disabled
+          ? `사용 중지했습니다: ${saved.name}`
+          : `다시 사용할 수 있게 했습니다: ${saved.name}`,
+      );
+    },
+    onError: (error) => {
+      setConfirmingDisable(false);
+      showErrors(staffFormErrorsFrom(error));
+    },
+  });
+
+  const busy = save.isPending || toggleDisabled.isPending;
+
   const change = <F extends StaffField>(
     field: F,
     value: StaffFormValues[F],
@@ -109,12 +143,13 @@ export function StaffForm({
     setErrors((current) => ({
       ...current,
       fields: { ...current.fields, [field]: undefined },
+      form: null,
     }));
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (save.isPending) {
+    if (busy) {
       return;
     }
     if (!editing) {
@@ -128,102 +163,164 @@ export function StaffForm({
   };
 
   return (
-    <Drawer
+    <ModalDialog
       open
+      size="md"
       title={editing ? "직원 고치기" : "새 직원 등록"}
-      subtitle={
-        editing
-          ? `${editing.name} · ${ROLE_LABELS[editing.role]}`
-          : "로그인 이름, 역할, 처음 PIN을 입력해 주세요"
-      }
       isDirty={isDirty}
-      busy={save.isPending}
+      busy={busy}
+      initialFocusRef={nameInputRef}
       onClose={onClose}
-      cancelLabel="그만두기"
+      cancelLabel="취소"
       footerLeft={
-        editing && onRequestPinReset ? (
+        editing ? (
           <Button
-            variant="secondary"
-            disabled={save.isPending}
-            onClick={onRequestPinReset}
+            variant={editing.disabled ? "secondary" : "danger"}
+            disabled={busy}
+            onClick={() => setConfirmingDisable(true)}
           >
-            PIN 새로 정하기
+            {editing.disabled ? "다시 사용" : "사용 중지"}
           </Button>
         ) : undefined
       }
-      footerRight={
+      footer={
         <Button
           type="submit"
           form={formId}
           variant="primary"
           busy={save.isPending}
           busyLabel={editing ? "저장하는 중…" : "등록하는 중…"}
+          disabled={toggleDisabled.isPending}
         >
-          {editing ? "저장" : "등록"}
+          {editing ? "직원 저장" : "직원 등록"}
         </Button>
       }
     >
       <form id={formId} className={styles.form} onSubmit={submit} noValidate>
-        <TextField
-          ref={(element) => {
-            inputs.current.name = element;
-          }}
-          label="이름"
-          required
-          hint="로그인할 때 이 이름을 고릅니다."
-          autoComplete="off"
-          value={values.name}
-          onChange={(event) => change("name", event.target.value)}
-          error={errors.fields.name}
-        />
+        {editing?.locked && (
+          <div className={styles.lockedBanner} role="alert">
+            <p className={styles.lockedTitle}>
+              PIN 5회 연속 틀림으로 잠긴 계정입니다.
+            </p>
+            <p className={styles.lockedDesc}>
+              아래 &lsquo;PIN 초기화&rsquo;로 새 PIN을 정하면 잠금이 풀립니다.
+            </p>
+          </div>
+        )}
 
-        <SelectField
-          ref={(element) => {
-            inputs.current.role = element;
-          }}
-          label="역할"
-          required
-          hint={ROLE_DESCRIPTIONS[values.role]}
-          value={values.role}
-          onChange={(event) => change("role", event.target.value as RoleCode)}
-          error={errors.fields.role}
+        <div className={styles.twoCol}>
+          <TextField
+            ref={(element) => {
+              inputs.current.name = element;
+              nameInputRef.current = element;
+            }}
+            label="이름"
+            required
+            autoComplete="off"
+            value={values.name}
+            onChange={(event) => change("name", event.target.value)}
+            error={errors.fields.name}
+          />
+
+          <DateField
+            ref={(element) => {
+              inputs.current.validUntil = element;
+            }}
+            label="유효기간"
+            required={values.role === "temp_staff"}
+            hint=""
+            placeholder="2027-06-30"
+            value={values.validUntil}
+            onChange={(value) => change("validUntil", value)}
+            error={errors.fields.validUntil}
+          />
+        </div>
+
+        <div
+          role="radiogroup"
+          aria-labelledby={roleLabelId}
+          className={styles.roleGroup}
         >
-          {ROLES.map((role) => (
-            <option key={role} value={role}>
-              {ROLE_LABELS[role]}
-            </option>
-          ))}
-        </SelectField>
-
-        <DateField
-          ref={(element) => {
-            inputs.current.validUntil = element;
-          }}
-          label="유효기간"
-          required={values.role === "temp_staff"}
-          placeholder="예: 2027-06-30"
-          hint="이날까지 로그인할 수 있습니다. 숫자 8자리 입력, 비우면 기한 없음."
-          value={values.validUntil}
-          onChange={(value) => change("validUntil", value)}
-          error={errors.fields.validUntil}
-        />
+          <div className={styles.roleHeader}>
+            <p id={roleLabelId} className={styles.roleLabel}>
+              역할
+            </p>
+            <span className={styles.requiredMark} aria-hidden="true">
+              *
+            </span>
+          </div>
+          <div className={styles.roleOptions}>
+            {ROLES.map((role, index) => {
+              const selected = values.role === role;
+              return (
+                <label
+                  key={role}
+                  className={[
+                    styles.roleOption,
+                    selected ? styles.roleOptionSelected : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  <input
+                    ref={
+                      index === 0
+                        ? (element) => {
+                            inputs.current.role = element;
+                          }
+                        : undefined
+                    }
+                    type="radio"
+                    name={roleGroupName}
+                    value={role}
+                    checked={selected}
+                    disabled={busy}
+                    className={styles.roleInput}
+                    onChange={() => change("role", role)}
+                  />
+                  {ROLE_LABELS[role]}
+                </label>
+              );
+            })}
+          </div>
+          <p className={styles.hint}>{ROLE_DESCRIPTIONS[values.role]}</p>
+          {errors.fields.role && (
+            <p className={styles.fieldError} role="alert">
+              {errors.fields.role}
+            </p>
+          )}
+        </div>
 
         {editing ? (
-          <Checkbox
-            label="사용 중지"
-            description="켜 두면 이 직원은 로그인할 수 없습니다. 기록 보존을 위해 직원은 지우지 않고 중지합니다."
-            checked={values.disabled}
-            onChange={(event) => change("disabled", event.target.checked)}
-          />
+          onRequestPinReset && (
+            <div className={styles.pinBox}>
+              <div className={styles.pinBoxText}>
+                <p className={styles.pinBoxTitle}>PIN 관리</p>
+                <p className={styles.pinBoxDesc}>
+                  임시 PIN을 새로 정해 직원에게 전달합니다.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className={styles.pinResetButton}
+                disabled={busy}
+                onClick={onRequestPinReset}
+              >
+                PIN 초기화
+              </Button>
+            </div>
+          )
         ) : (
-          <>
+          <div className={styles.twoCol}>
             <TextField
               ref={(element) => {
                 inputs.current.pin = element;
               }}
               label="PIN"
               required
-              hint="숫자 4~8자리. 관리자는 6자리 이상."
+              hint="숫자 4~8자리(관리자 6자리 이상)"
               type="password"
               inputMode="numeric"
               autoComplete="new-password"
@@ -239,6 +336,7 @@ export function StaffForm({
               }}
               label="PIN 한 번 더"
               required
+              hint="위 PIN을 다시 입력해 주세요"
               type="password"
               inputMode="numeric"
               autoComplete="new-password"
@@ -247,11 +345,50 @@ export function StaffForm({
               onChange={(event) => change("pinConfirm", event.target.value)}
               error={errors.fields.pinConfirm}
             />
-          </>
+          </div>
         )}
 
         {errors.form && <NoticeBanner tone="error" message={errors.form} />}
       </form>
-    </Drawer>
+
+      <ModalDialog
+        open={Boolean(editing && confirmingDisable)}
+        size="sm"
+        title={
+          editing?.disabled
+            ? `${editing.name} 계정을 다시 사용할까요?`
+            : `${editing?.name ?? ""} 계정을 사용 중지할까요?`
+        }
+        busy={toggleDisabled.isPending}
+        initialFocusRef={cancelDisableRef}
+        onClose={() => setConfirmingDisable(false)}
+        footer={
+          <>
+            <Button
+              ref={cancelDisableRef}
+              variant="secondary"
+              disabled={toggleDisabled.isPending}
+              onClick={() => setConfirmingDisable(false)}
+            >
+              취소
+            </Button>
+            <Button
+              variant={editing?.disabled ? "primary" : "dangerSolid"}
+              busy={toggleDisabled.isPending}
+              busyLabel="바꾸는 중…"
+              onClick={() => toggleDisabled.mutate()}
+            >
+              {editing?.disabled ? "다시 사용" : "사용 중지"}
+            </Button>
+          </>
+        }
+      >
+        <p className={styles.confirmText}>
+          {editing?.disabled
+            ? "다시 로그인할 수 있게 됩니다."
+            : "사용 중지하면 이 직원은 로그인할 수 없습니다. 기록 보존을 위해 계정은 삭제하지 않고 보관합니다."}
+        </p>
+      </ModalDialog>
+    </ModalDialog>
   );
 }

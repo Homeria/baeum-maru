@@ -5,6 +5,8 @@ import styles from "./Tabs.module.css";
 export interface TabItem<K extends string> {
   key: K;
   label: string;
+  /** 탭 이름 오른쪽에 붙일 짧은 숫자 배지(예: 승인 대기 대수). */
+  badge?: ReactNode;
 }
 
 /** {@link Tabs}의 속성. */
@@ -38,7 +40,10 @@ export function Tabs<K extends string>({
             className={styles.tab}
             onClick={() => onSelect(item.key)}
           >
-            {item.label}
+            <span>{item.label}</span>
+            {item.badge !== undefined && (
+              <span className={styles.badge}>{item.badge}</span>
+            )}
           </button>
         ))}
       </div>

@@ -23,3 +23,37 @@ export function formatLocalDateTime(iso: string): string {
 export function formatHostDateTime(local: string): string {
   return local.replace("T", " ").slice(0, 16);
 }
+
+/**
+ * 호스트의 UTC 시각을 목록용 상대·날짜 표기로 바꾼다.
+ *
+ * 2분 이내면 `방금 전`, 오늘이면 `오늘 HH:mm`, 어제면 `어제 HH:mm`, 그 이전은 `YYYY-MM-DD`.
+ */
+export function formatRelativeDateTime(
+  iso: string,
+  now: Date = new Date(),
+): string {
+  const time = new Date(iso);
+  if (Number.isNaN(time.getTime())) {
+    return "-";
+  }
+  const diffMs = now.getTime() - time.getTime();
+  if (diffMs >= 0 && diffMs < 2 * 60 * 1000) {
+    return "방금 전";
+  }
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const clock = `${pad(time.getHours())}:${pad(time.getMinutes())}`;
+  const targetDay = todayText(time);
+  if (targetDay === todayText(now)) {
+    return `오늘 ${clock}`;
+  }
+  const yesterday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - 1,
+  );
+  if (targetDay === todayText(yesterday)) {
+    return `어제 ${clock}`;
+  }
+  return targetDay;
+}

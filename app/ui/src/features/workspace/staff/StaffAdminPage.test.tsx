@@ -26,7 +26,7 @@ const SAMPLE_STAFF: StaffResponse[] = [
     validUntil: null,
     disabled: false,
     locked: false,
-    lastLoginAt: null,
+    lastLoginAt: "2026-05-20T01:00:00Z",
   },
   {
     id: 2,
@@ -82,32 +82,42 @@ beforeEach(() => {
   });
 });
 
-test("직원 목록 상태 꼬리표를 표시하고 직원 등록 서랍과 닫기 확인이 동작한다", async () => {
+test("직원 목록 검색·상태 배지·마지막 접속과 직원 등록 대화상자 닫기 확인이 동작한다", async () => {
   const user = userEvent.setup();
   renderPage();
 
   expect(await screen.findByText("사용 중")).toBeInTheDocument();
   expect(screen.getByText("잠김")).toBeInTheDocument();
   expect(screen.getByText("사용 중지")).toBeInTheDocument();
+  expect(screen.getByText("2026-05-20")).toBeInTheDocument();
+  expect(screen.getByText("총 3명")).toBeInTheDocument();
 
-  await user.click(screen.getByRole("button", { name: "직원 등록" }));
-  const drawer = screen.getByRole("dialog", { name: "새 직원 등록" });
+  const search = screen.getByLabelText("직원 이름 검색");
+  await user.type(search, "잠긴");
+  expect(screen.getByText("잠긴직원")).toBeInTheDocument();
+  expect(screen.queryByText("퇴사직원")).not.toBeInTheDocument();
+  await user.clear(search);
 
-  await user.type(within(drawer).getByLabelText("이름"), "새직원");
-  await user.type(within(drawer).getByLabelText("PIN"), "1234");
-  await user.type(within(drawer).getByLabelText("PIN 한 번 더"), "1234");
+  await user.click(screen.getByRole("button", { name: "+ 직원 추가" }));
+  const dialog = screen.getByRole("dialog", { name: "새 직원 등록" });
 
-  await user.click(within(drawer).getByRole("button", { name: "그만두기" }));
+  await user.type(within(dialog).getByLabelText("이름"), "새직원");
+  await user.click(within(dialog).getByRole("radio", { name: "임시 직원" }));
+  await user.type(within(dialog).getByLabelText("유효기간"), "20270630");
+  await user.type(within(dialog).getByLabelText("PIN"), "1234");
+  await user.type(within(dialog).getByLabelText("PIN 한 번 더"), "1234");
+
+  await user.click(within(dialog).getByRole("button", { name: "취소" }));
   expect(
     screen.getByRole("dialog", { name: "저장하지 않은 내용이 있습니다" }),
   ).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "계속 편집" }));
 
-  await user.click(within(drawer).getByRole("button", { name: "등록" }));
+  await user.click(within(dialog).getByRole("button", { name: "직원 등록" }));
   expect(createStaff).toHaveBeenCalledWith({
     name: "새직원",
-    role: "staff",
-    validUntil: null,
+    role: "temp_staff",
+    validUntil: "2027-06-30",
     pin: "1234",
   });
   expect(await screen.findByRole("status")).toHaveTextContent(
@@ -115,49 +125,75 @@ test("직원 목록 상태 꼬리표를 표시하고 직원 등록 서랍과 닫
   );
 });
 
-test("PIN 새로 정하기 모달에서 확인 불일치를 알리고 저장하면 알림을 띄운다", async () => {
+test("잠긴 직원 고치기에서 잠김 경고 배너와 PIN 초기화 모달이 동작하고 사용 중지 확인이 된다", async () => {
   const user = userEvent.setup();
+  vi.mocked(updateStaff).mockResolvedValue({
+    ...SAMPLE_STAFF[1],
+    disabled: true,
+  });
   renderPage();
 
   expect(await screen.findByText("잠긴직원")).toBeInTheDocument();
-  const resetButtons = screen.getAllByRole("button", {
-    name: "PIN 새로 정하기",
-  });
-  await user.click(resetButtons[1]);
+  const editButtons = screen.getAllByRole("button", { name: "고치기" });
+  await user.click(editButtons[1]);
 
-  const dialog = screen.getByRole("dialog", { name: "PIN 새로 정하기" });
+  const editDialog = screen.getByRole("dialog", { name: "직원 고치기" });
+  expect(
+    within(editDialog).getByText("PIN 5회 연속 틀림으로 잠긴 계정입니다."),
+  ).toBeInTheDocument();
+
+  await user.click(
+    within(editDialog).getByRole("button", { name: "PIN 초기화" }),
+  );
+
+  const dialog = screen.getByRole("dialog", { name: "PIN 초기화" });
   expect(within(dialog).getByLabelText("새 PIN")).toHaveFocus();
 
   await user.type(within(dialog).getByLabelText("새 PIN"), "5678");
   await user.type(within(dialog).getByLabelText("새 PIN 한 번 더"), "0000");
-  await user.click(
-    within(dialog).getByRole("button", { name: "PIN 새로 정하기" }),
-  );
+  await user.click(within(dialog).getByRole("button", { name: "PIN 초기화" }));
 
   expect(resetStaffPin).not.toHaveBeenCalled();
   expect(within(dialog).getByRole("alert")).toBeInTheDocument();
 
   await user.clear(within(dialog).getByLabelText("새 PIN 한 번 더"));
   await user.type(within(dialog).getByLabelText("새 PIN 한 번 더"), "5678");
-  await user.click(
-    within(dialog).getByRole("button", { name: "PIN 새로 정하기" }),
-  );
+  await user.click(within(dialog).getByRole("button", { name: "PIN 초기화" }));
 
   expect(resetStaffPin).toHaveBeenCalledWith(2, "5678");
   expect(await screen.findByRole("status")).toHaveTextContent(
     "잠긴직원의 PIN을 새로 정했습니다",
   );
+
+  // 사용 중지 확인 대화상자
+  await user.click(screen.getAllByRole("button", { name: "고치기" })[1]);
+  const secondEdit = screen.getByRole("dialog", { name: "직원 고치기" });
+  await user.click(
+    within(secondEdit).getByRole("button", { name: "사용 중지" }),
+  );
+  const confirm = screen.getByRole("dialog", {
+    name: "잠긴직원 계정을 사용 중지할까요?",
+  });
+  await user.click(within(confirm).getByRole("button", { name: "사용 중지" }));
+  expect(updateStaff).toHaveBeenCalledWith(2, {
+    name: "잠긴직원",
+    role: "staff",
+    validUntil: null,
+    disabled: true,
+  });
 });
 
-test("접속 기록 하위 탭에서 표와 실패 꼬리표를 보여 주고 새로 보기가 동작한다", async () => {
+test("접속 기록 하위 탭에서 표·사건 배지·쪽 이동 푸터를 보여 주고 새로고침이 동작한다", async () => {
   const user = userEvent.setup();
   renderPage();
 
   await user.click(screen.getByRole("tab", { name: "접속 기록" }));
   expect(await screen.findByText("로그인 실패")).toBeInTheDocument();
   expect(screen.getByText("호스트 PC")).toBeInTheDocument();
+  expect(screen.getByText("총 1건")).toBeInTheDocument();
+  expect(screen.getByText("1 / 1쪽 (최근 기록부터 표시)")).toBeInTheDocument();
 
-  await user.click(screen.getByRole("button", { name: "새로 보기" }));
+  await user.click(screen.getByRole("button", { name: "새로고침" }));
   expect(listAccessLogs).toHaveBeenCalledTimes(2);
   expect(screen.queryByRole("tab", { name: "기기" })).not.toBeInTheDocument();
   expect(screen.queryByRole("tab", { name: "백업" })).not.toBeInTheDocument();

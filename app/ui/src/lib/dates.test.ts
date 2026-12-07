@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { formatHostDateTime, formatLocalDateTime, todayText } from "./dates";
+import {
+  formatHostDateTime,
+  formatLocalDateTime,
+  formatRelativeDateTime,
+  todayText,
+} from "./dates";
 
 describe("todayText", () => {
   test("이 PC의 날짜를 YYYY-MM-DD로", () => {
@@ -19,5 +24,36 @@ describe("formatLocalDateTime", () => {
 describe("formatHostDateTime", () => {
   test("초를 떼고 날짜와 시각 사이를 띄운다", () => {
     expect(formatHostDateTime("2026-11-23T09:05:30")).toBe("2026-11-23 09:05");
+  });
+});
+
+describe("formatRelativeDateTime", () => {
+  const now = new Date(2026, 5, 10, 14, 30, 0);
+
+  test("방금 전·오늘·어제·이전 날짜를 알맞게 표기한다", () => {
+    expect(
+      formatRelativeDateTime(
+        new Date(2026, 5, 10, 14, 29, 0).toISOString(),
+        now,
+      ),
+    ).toBe("방금 전");
+    expect(
+      formatRelativeDateTime(
+        new Date(2026, 5, 10, 9, 42, 0).toISOString(),
+        now,
+      ),
+    ).toBe("오늘 09:42");
+    expect(
+      formatRelativeDateTime(
+        new Date(2026, 5, 9, 16, 15, 0).toISOString(),
+        now,
+      ),
+    ).toBe("어제 16:15");
+    expect(
+      formatRelativeDateTime(
+        new Date(2026, 4, 20, 11, 0, 0).toISOString(),
+        now,
+      ),
+    ).toBe("2026-05-20");
   });
 });
