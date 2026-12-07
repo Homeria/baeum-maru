@@ -28,7 +28,7 @@ flowchart TB
 | 곳 | 맡는 것 |
 |---|---|
 | `lib.rs` | launcher가 쓰는 것만 다시 내보낸다 |
-| `serve.rs`, `serve/` | 포트 47800(HTTP)과 47801(TLS, 다른 PC용)을 열고, 요청 보낸 PC의 주소를 붙여 라우터로 넘긴다 |
+| `serve.rs`, `serve/` | 포트 47800(HTTP, 이 PC만)과 47801(TLS, 다른 PC용)을 열고, 요청 보낸 PC의 주소를 붙여 라우터로 넘긴다 |
 | `router.rs` | 기능마다 `routes()`를 모으고 확인 층을 씌운다. CORS, 캐시 끄기. 개발 빌드의 `/docs` |
 | `api_docs.rs` | API 명세 묶음. 모든 주소와 공통 오류 응답, 증표 방식(테스트와 `api-docs` 기능일 때만) |
 | `features/` | 기능 하나의 요청 처리, SQL, 요청·응답 모양, 테스트 |

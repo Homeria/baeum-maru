@@ -15,31 +15,9 @@ use crate::infra::db::timestamp_text;
 /// 요청으로 덮이지 않게 한다.
 pub const MAX_OPEN_REQUESTS: i64 = 5;
 
-/// 승인 요청을 받는다. 요청한 기기는 증표를 이미 받았고, 허락되어야 쓸 수 있다.
-pub async fn request(
-    pool: &SqlitePool,
-    name: &DeviceName,
-    code: &ApprovalCode,
-    token_hash: &[u8; 32],
-    now: OffsetDateTime,
-) -> Result<i64, RequestError> {
-    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    require_room(&mut tx, now).await?;
-    let id = sqlx::query(
-        "INSERT INTO device_requests (name, code, token_hash, requested_at) VALUES (?, ?, ?, ?)",
-    )
-    .bind(name.as_str())
-    .bind(code.as_str())
-    .bind(token_hash.as_slice())
-    .bind(timestamp_text(now))
-    .execute(&mut *tx)
-    .await?
-    .last_insert_rowid();
-    tx.commit().await?;
-    Ok(id)
-}
-
-/// 승인 요청을 시작한다(BR-K18). 요청한 PC가 난수를 밝혀 번호가 정해져야 호스트 화면에 뜬다.
+/// 승인 요청을 시작한다(BR-K18). 요청한 기기는 증표를 미리 받고, 허락되어야 쓸 수 있다.
+///
+/// 요청한 PC가 난수를 밝혀 번호가 정해져야 호스트 화면에 뜬다.
 pub async fn start(
     pool: &SqlitePool,
     name: &DeviceName,

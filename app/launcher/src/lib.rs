@@ -42,7 +42,6 @@ pub fn run() {
             commands::remote::save_host_address,
             commands::remote::connect_host,
             commands::remote::request_device_approval,
-            commands::remote::save_device_request,
             commands::remote::clear_device_request,
             commands::remote::remember_approved,
             commands::remote::check_host_identity,

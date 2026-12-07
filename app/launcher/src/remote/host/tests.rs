@@ -36,6 +36,7 @@ fn remembering_host_keeps_device_token() {
         dir.path(),
         &Stored {
             device_token: Some("증표".to_owned()),
+            certificate_fingerprint: Some("지문".to_owned()),
             ..Stored::default()
         },
     )

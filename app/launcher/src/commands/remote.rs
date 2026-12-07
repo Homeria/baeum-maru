@@ -145,26 +145,6 @@ pub async fn request_device_approval(
     request_approval(&tunnel, remote_data_dir(&state)?, &name).await
 }
 
-/// 승인을 요청하며 받은 기기 증표와 승인 번호를 기억한다.
-///
-/// # Errors
-///
-/// 저장하지 못하면 화면에 보여 줄 문장.
-#[tauri::command]
-pub fn save_device_request(
-    state: State<'_, RunModeState>,
-    token: String,
-    code: String,
-) -> Result<(), String> {
-    let data_dir = remote_data_dir(&state)?;
-    let stored = Stored {
-        device_token: Some(token),
-        approval_code: Some(code),
-        ..read(data_dir)
-    };
-    write(data_dir, &stored).map_err(save_failed)
-}
-
 /// 기기 증표와 승인 번호, 호스트의 인증서 지문을 버린다. 거절·만료되었거나 승인을 취소당했을 때.
 ///
 /// # Errors

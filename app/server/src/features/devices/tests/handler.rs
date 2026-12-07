@@ -11,7 +11,6 @@ use tower_http::set_header::SetRequestHeaderLayer;
 
 use crate::features::auth::middleware::DEVICE_HEADER;
 use crate::features::devices::dto::seconds_rounded_up;
-use crate::features::devices::repository::{self};
 use crate::infra::access_log::list_for_test;
 use crate::infra::host_certificate;
 use crate::test_support::http::{
@@ -40,16 +39,14 @@ async fn host_admin() -> (tempfile::TempDir, SqlitePool, Router, Router) {
     (dir, db, router, admin)
 }
 
-/// 다른 PC에서 승인을 요청하고 (기기 증표를 실은 그 PC의 라우터, 승인 번호)를 돌려준다.
-async fn request_from_other_pc(router: Router) -> (Router, String) {
-    let other = from_other_pc(router);
-    let body = json!({ "name": "접수 노트북" }).to_string();
-    let response = post(other.clone(), "/api/approval/request", &body).await;
-    assert_eq!(response.status(), StatusCode::CREATED);
-    let body = json_body(response).await;
-    let token = body["token"].as_str().unwrap();
-    let code = body["code"].as_str().unwrap().to_owned();
-    (with_header(other, DEVICE_HEADER, token), code)
+/// 다른 PC에서 승인을 요청하고 번호까지 정한 뒤, 기기 증표를 실은 그 PC의 라우터를 돌려준다.
+async fn request_from_other_pc(router: Router) -> Router {
+    let (other, _) = start_from_other_pc(router, nonce(1)).await;
+    assert_eq!(
+        reveal(other.clone(), nonce(1)).await,
+        StatusCode::NO_CONTENT
+    );
+    other
 }
 
 async fn status_of(other: Router) -> Value {
@@ -85,12 +82,10 @@ async fn br_k14_unapproved_pc_gets_only_version_and_approval() {
 #[tokio::test]
 async fn br_k15_admin_approves_with_pin_on_host() {
     let (_dir, db, router, admin) = host_admin().await;
-    let (other, code) = request_from_other_pc(router).await;
-    assert_eq!(code.len(), 6);
+    let other = request_from_other_pc(router).await;
     assert_eq!(status_of(other.clone()).await, "pending");
 
     let list = json_body(get(admin.clone(), "/api/device-requests").await).await;
-    assert_eq!(list["items"][0]["code"], code.as_str());
     assert_eq!(list["items"][0]["name"], "접수 노트북");
     let id = list["items"][0]["id"].as_i64().unwrap();
     let uri = format!("/api/device-requests/{id}/approve");
@@ -112,7 +107,7 @@ async fn br_k15_admin_approves_with_pin_on_host() {
 #[tokio::test]
 async fn wrong_pin_does_not_approve() {
     let (_dir, db, router, admin) = host_admin().await;
-    let (other, _code) = request_from_other_pc(router).await;
+    let other = request_from_other_pc(router).await;
     let id = first_request_id(admin.clone()).await;
 
     let uri = format!("/api/device-requests/{id}/approve");
@@ -127,7 +122,7 @@ async fn wrong_pin_does_not_approve() {
 #[tokio::test]
 async fn rejected_pc_stays_blocked() {
     let (_dir, db, router, admin) = host_admin().await;
-    let (other, _code) = request_from_other_pc(router).await;
+    let other = request_from_other_pc(router).await;
     let id = first_request_id(admin.clone()).await;
 
     let uri = format!("/api/device-requests/{id}/reject");
@@ -153,7 +148,7 @@ async fn rejected_pc_stays_blocked() {
 #[tokio::test]
 async fn br_k16_revoked_pc_is_blocked_from_next_request() {
     let (_dir, _db, router, admin) = host_admin().await;
-    let (other, _code) = request_from_other_pc(router).await;
+    let other = request_from_other_pc(router).await;
     let id = first_request_id(admin.clone()).await;
     let uri = format!("/api/device-requests/{id}/approve");
     post(admin.clone(), &uri, r#"{"pin":"123456"}"#).await;
@@ -221,24 +216,16 @@ async fn device_name_is_checked() {
     let (_dir, _db, router, _admin) = host_admin().await;
     let other = from_other_pc(router);
 
-    let response = post(other, "/api/approval/request", r#"{"name":"  "}"#).await;
+    let response = post(
+        other,
+        "/api/approval/start",
+        &json!({ "name": "  ", "commitment": nonce(1).commitment().to_string() }).to_string(),
+    )
+    .await;
 
     assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
     let body = json_body(response).await;
     assert_eq!(body["fields"][0]["field"], "name");
-}
-
-#[tokio::test]
-async fn too_many_open_requests_are_refused() {
-    let (_dir, _db, router, _admin) = host_admin().await;
-    for _ in 0..repository::MAX_OPEN_REQUESTS {
-        let _requested = request_from_other_pc(router.clone()).await;
-    }
-    let other = from_other_pc(router);
-
-    let response = post(other, "/api/approval/request", r#"{"name":"하나 더"}"#).await;
-
-    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
 }
 
 #[tokio::test]
@@ -258,11 +245,7 @@ async fn status_needs_a_requested_token() {
 #[tokio::test]
 async fn br_k15_waiting_pc_sees_remaining_seconds() {
     let (_dir, _db, router, admin) = host_admin().await;
-    let other = from_other_pc(router);
-    let body = json!({ "name": "접수 노트북" }).to_string();
-    let requested = json_body(post(other.clone(), "/api/approval/request", &body).await).await;
-    let token = requested["token"].as_str().unwrap();
-    let other = with_header(other, DEVICE_HEADER, token);
+    let other = request_from_other_pc(router).await;
 
     let pending = json_body(get(other.clone(), "/api/approval/status").await).await;
     let id = first_request_id(admin.clone()).await;
@@ -270,7 +253,6 @@ async fn br_k15_waiting_pc_sees_remaining_seconds() {
     post(admin, &uri, r#"{"pin":"123456"}"#).await;
     let approved = json_body(get(other, "/api/approval/status").await).await;
 
-    assert_eq!(requested["remainingSeconds"], 300);
     let left = pending["remainingSeconds"].as_i64().unwrap();
     assert!((1..=300).contains(&left), "{left}");
     assert_eq!(approved["status"], "approved");
@@ -292,6 +274,7 @@ async fn start_from_other_pc(router: Router, nonce: ApprovalNonce) -> (Router, A
     assert_eq!(response.status(), StatusCode::CREATED);
     let body = json_body(response).await;
     assert!(body.get("code").is_none());
+    assert_eq!(body["remainingSeconds"], 300);
     let host_nonce = ApprovalNonce::parse(body["hostNonce"].as_str().unwrap())
         .unwrap_or_else(|error| panic!("{error}"));
     let token = body["token"].as_str().unwrap();

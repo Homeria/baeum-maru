@@ -1,6 +1,6 @@
 //! 기기 승인 SQL 테스트.
 
-use baeum_domain::{ApprovalCode, DeviceName};
+use baeum_domain::{ApprovalCode, ApprovalNonce, DeviceName};
 use sqlx::SqlitePool;
 use time::Duration;
 use time::OffsetDateTime;
@@ -19,16 +19,22 @@ fn hash_of(byte: u8) -> [u8; 32] {
     [byte; 32]
 }
 
+async fn start_as(pool: &SqlitePool, byte: u8, at: OffsetDateTime) -> Result<i64, RequestError> {
+    let exchange = Exchange {
+        commitment: ApprovalNonce::from_random([1; 32]).commitment(),
+        host_nonce: ApprovalNonce::from_random([2; 32]),
+    };
+    let name = DeviceName::parse("접수 노트북").unwrap();
+    start(pool, &name, exchange, &hash_of(byte), at).await
+}
+
+/// 승인 번호까지 정해진 요청을 만든다.
 async fn request_as(pool: &SqlitePool, byte: u8, at: OffsetDateTime) -> i64 {
-    request(
-        pool,
-        &DeviceName::parse("접수 노트북").unwrap(),
-        &ApprovalCode::from_random(123_456),
-        &hash_of(byte),
-        at,
-    )
-    .await
-    .unwrap()
+    let id = start_as(pool, byte, at).await.unwrap();
+    set_code(pool, &hash_of(byte), &ApprovalCode::from_random(123_456))
+        .await
+        .unwrap();
+    id
 }
 
 #[tokio::test]
@@ -117,14 +123,7 @@ async fn too_many_open_requests_are_refused() {
         request_as(&pool, byte, NOW).await;
     }
 
-    let refused = request(
-        &pool,
-        &DeviceName::parse("여섯째").unwrap(),
-        &ApprovalCode::from_random(1),
-        &hash_of(6),
-        NOW,
-    )
-    .await;
+    let refused = start_as(&pool, 6, NOW).await;
 
     assert!(matches!(refused, Err(RequestError::TooMany)));
     // 5분이 지난 요청은 세지 않는다

@@ -8,29 +8,6 @@ use utoipa::ToSchema;
 use super::repository::{DeviceRecord, OpenRequest, RequestStatus};
 use crate::infra::db::timestamp_text;
 
-/// `POST /api/approval/request` 본문.
-#[derive(Debug, Deserialize, TS, ToSchema)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct ApprovalRequest {
-    /// 이 PC의 이름. 호스트 화면에 보인다. 1~40자.
-    pub name: String,
-}
-
-/// `POST /api/approval/request` 응답.
-#[derive(Debug, Serialize, TS, ToSchema)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct ApprovalRequestResponse {
-    /// 기기 증표(16진수 64자). 허락받은 뒤에만 쓸 수 있다. 앱이 보관한다.
-    pub token: String,
-    /// 승인 번호 6자리. 이 PC 화면에 보여 준다.
-    pub code: String,
-    /// 관리자가 허락할 수 있는 남은 시간(초). BR-K15: 5분.
-    #[ts(type = "number")]
-    pub remaining_seconds: i64,
-}
-
 /// `POST /api/approval/start` 본문.
 #[derive(Debug, Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]

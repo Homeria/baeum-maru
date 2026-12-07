@@ -5,7 +5,7 @@
 mod tls;
 
 use std::io;
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 use axum::Router;
 use axum::serve::ListenerExt;
@@ -19,18 +19,20 @@ use crate::infra::host_certificate::{self, HostCertificate};
 use crate::infra::version::Version;
 use crate::router::{AppState, router};
 
-/// HTTP 포트(ADR 0004).
+/// 이 PC의 화면이 붙는 HTTP 포트(ADR 0029).
 pub const PORT: u16 = 47800;
 
 /// 다른 PC가 암호화해서(TLS) 붙는 포트(ADR 0029).
 pub const TLS_PORT: u16 = 47801;
 
-/// 요청을 받는 주소. 같은 네트워크의 다른 PC도 붙도록 모든 주소에서 받는다(ADR 0001).
+/// 암호화하지 않은 요청은 이 PC의 것만 받는다(BR-K18).
+const HTTP_ADDR: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), PORT);
+
+/// 암호화한 요청은 같은 네트워크의 다른 PC에서도 받는다(ADR 0001).
 ///
 /// 같은 Wi-Fi의 누구든 요청할 수 있으므로, 승인한 기기가 아니면 승인 요청과 버전 확인 말고는
 /// 받지 않는다(BR-K14, [`crate::features::auth::middleware::require_device`]).
-// TODO(#189): 화면이 암호화 통로로 옮기면 HTTP 포트는 이 PC의 요청만 받는다
-const LISTEN_ADDR: Ipv4Addr = Ipv4Addr::UNSPECIFIED;
+const TLS_ADDR: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), TLS_PORT);
 
 /// 서버를 띄워 끝날 때까지 돈다. 포트를 열지 못하면 로그만 남긴다.
 pub async fn serve(host: Version, db: SqlitePool, backups: Backups) {
@@ -50,9 +52,8 @@ pub async fn serve(host: Version, db: SqlitePool, backups: Backups) {
 }
 
 async fn listen(app: Router) -> io::Result<()> {
-    let addr = SocketAddr::from((LISTEN_ADDR, PORT));
-    let listener = TcpListener::bind(addr).await?;
-    tracing::info!(%addr, version = crate::infra::version::CURRENT, "서버 시작");
+    let listener = TcpListener::bind(HTTP_ADDR).await?;
+    tracing::info!(addr = %HTTP_ADDR, version = crate::infra::version::CURRENT, "서버 시작");
     // 처리 함수가 요청을 보낸 PC의 주소를 알게 한다 (BR-L6, auth::middleware::Client)
     axum::serve(
         listener,
@@ -65,9 +66,8 @@ async fn listen_tls(db: &SqlitePool, app: Router) -> io::Result<()> {
     let certificate = host_certificate::load_or_create(db, OffsetDateTime::now_utc())
         .await
         .map_err(io::Error::other)?;
-    let addr = SocketAddr::from((LISTEN_ADDR, TLS_PORT));
-    let listener = TcpListener::bind(addr).await?;
-    tracing::info!(%addr, "암호화 포트 열림");
+    let listener = TcpListener::bind(TLS_ADDR).await?;
+    tracing::info!(addr = %TLS_ADDR, "암호화 포트 열림");
     serve_tls(listener, certificate, app).await
 }
 

@@ -1,4 +1,4 @@
-//! 기기 승인 (BR-K14~K16, ADR 0003).
+//! 기기 승인 (BR-K14~K16, BR-K18, ADR 0003, ADR 0029).
 //!
 //! - `/api/approval/…`: 승인받지 않은 기기가 요청하고 결과를 본다. 기기 확인 없이 받는다.
 //! - `/api/device-requests/…`, `/api/devices/…`: 관리자가 허락·거절하고 승인한 기기를 관리한다.
@@ -17,9 +17,9 @@ use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
 use super::dto::{
-    ApprovalRequest, ApprovalRequestResponse, ApprovalStatusResponse, ApproveDeviceRequest,
-    DeviceListResponse, DeviceRequestListResponse, DeviceRequestResponse, DeviceResponse,
-    RevealApprovalRequest, StartApprovalRequest, StartApprovalResponse, seconds_rounded_up,
+    ApprovalStatusResponse, ApproveDeviceRequest, DeviceListResponse, DeviceRequestListResponse,
+    DeviceRequestResponse, DeviceResponse, RevealApprovalRequest, StartApprovalRequest,
+    StartApprovalResponse, seconds_rounded_up,
 };
 use super::error::{DecideError, RequestError};
 use super::repository::{self, Exchange};
@@ -39,7 +39,6 @@ where
     SqlitePool: FromRef<S>,
 {
     Router::new()
-        .route("/api/approval/request", post(request_approval))
         .route("/api/approval/start", post(start_approval))
         .route("/api/approval/reveal", post(reveal_approval))
         .route("/api/approval/status", get(approval_status))
@@ -68,46 +67,6 @@ where
         )
 }
 
-/// BR-K15: 이 PC의 승인을 요청한다. 기기 증표와 승인 번호를 돌려준다.
-///
-/// 증표는 관리자가 허락한 뒤에만 쓸 수 있다. 요청이 쏟아지지 않게 기다리는 요청 수를 제한한다.
-#[utoipa::path(
-    post,
-    path = "/api/approval/request",
-    tag = "devices",
-    request_body = ApprovalRequest,
-    security(()),
-    responses(
-        (status = 201, description = "기기 증표와 승인 번호를 줌", body = ApprovalRequestResponse),
-        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
-        (status = 422, description = "기기 이름이 틀림 (fields)", body = ErrorResponse),
-        (status = 429, description = "기다리는 승인 요청이 너무 많음", body = ErrorResponse),
-        (status = 500, description = "서버 오류", body = ErrorResponse),
-    ),
-)]
-async fn request_approval(
-    State(db): State<SqlitePool>,
-    body: Result<Json<ApprovalRequest>, JsonRejection>,
-) -> Result<(StatusCode, Json<ApprovalRequestResponse>), ApiError> {
-    let Json(request) = body?;
-    let name = DeviceName::parse(&request.name).map_err(|error| invalid("name", &error))?;
-    let token = DeviceToken::new().map_err(ApiError::internal)?;
-    let code = secret::new_approval_code().map_err(ApiError::internal)?;
-    let id = repository::request(&db, &name, &code, &token.hash(), OffsetDateTime::now_utc())
-        .await
-        .map_err(request_error)?;
-    // 기기 이름과 번호는 남기지 않는다
-    tracing::info!(request_id = id, "기기 승인 요청");
-    Ok((
-        StatusCode::CREATED,
-        Json(ApprovalRequestResponse {
-            token: token.to_hex(),
-            code: code.as_str().to_owned(),
-            remaining_seconds: seconds_rounded_up(APPROVAL_WINDOW),
-        }),
-    ))
-}
-
 fn invalid(field: &str, error: &impl ToString) -> ApiError {
     ApiError::InvalidInput(vec![FieldError {
         field: field.to_owned(),
@@ -124,7 +83,8 @@ fn request_error(error: RequestError) -> ApiError {
 
 /// BR-K15, BR-K18: 이 PC의 승인 요청을 시작한다. 기기 증표와 호스트의 난수를 돌려준다.
 ///
-/// 이어서 `reveal`로 난수를 밝혀야 승인 번호가 정해지고 호스트 화면에 뜬다(ADR 0029).
+/// 이어서 `reveal`로 난수를 밝혀야 승인 번호가 정해지고 호스트 화면에 뜬다(ADR 0029). 증표는 관리자가
+/// 허락한 뒤에만 쓸 수 있다. 요청이 쏟아지지 않게 기다리는 요청 수를 제한한다.
 #[utoipa::path(
     post,
     path = "/api/approval/start",
