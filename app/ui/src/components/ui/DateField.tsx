@@ -5,7 +5,6 @@ import {
   type Ref,
   type RefObject,
 } from "react";
-import { StatusPill } from "./StatusPill";
 import { formatDateInput } from "./dateInput";
 import styles from "./field.module.css";
 
@@ -92,7 +91,11 @@ export function DateField({
         <label htmlFor={inputId} className={styles.label}>
           {label}
         </label>
-        {required && <StatusPill tone="bad">필수</StatusPill>}
+        {required && (
+          <span className={styles.requiredMark} aria-hidden="true">
+            *
+          </span>
+        )}
       </div>
       {hint && (
         <p id={hintId} className={styles.hint}>

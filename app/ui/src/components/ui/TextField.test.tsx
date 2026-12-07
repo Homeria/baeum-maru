@@ -18,7 +18,7 @@ test("TextField는 라벨·필수 꼬리표·도움말을 입력 칸과 연결�
   expect(input).toBeRequired();
   expect(input).not.toHaveAttribute("aria-invalid");
   expect(input).toHaveAccessibleDescription("실명 2~20자");
-  expect(screen.getByText("필수")).toBeInTheDocument();
+  expect(screen.getByText("*")).toBeInTheDocument();
 });
 
 test("TextField에 오류가 있으면 aria-invalid와 오류 알림을 연결한다", () => {
