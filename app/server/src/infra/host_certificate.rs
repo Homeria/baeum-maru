@@ -19,32 +19,52 @@ pub enum HostCertificateError {
     Db(#[from] sqlx::Error),
 }
 
-/// 호스트 인증서가 없으면 만들어 저장한다. 이미 있으면 그대로 둔다.
+/// 호스트 인증서와 비밀 키.
+// 비밀 키가 담겨 Debug를 만들지 않는다 (로그에 찍히지 않게)
+#[derive(sqlx::FromRow)]
+pub struct HostCertificate {
+    /// DER. 접속하는 PC에 보낸다.
+    pub certificate: Vec<u8>,
+    /// PKCS#8 DER. 호스트 밖으로 내보내지 않는다.
+    pub private_key: Vec<u8>,
+}
+
+/// 호스트 인증서를 읽는다. 없으면 만들어 저장한다.
 ///
 /// 바뀌면 승인받은 PC가 모두 다시 승인받아야 해서, 있는 것을 덮어쓰지 않는다.
 ///
 /// # Errors
 ///
 /// 읽거나 만들거나 저장하지 못하면 오류.
-pub async fn ensure(pool: &SqlitePool, now: OffsetDateTime) -> Result<(), HostCertificateError> {
-    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM host_certificate)")
-        .fetch_one(pool)
-        .await?;
-    if exists {
-        return Ok(());
+pub async fn load_or_create(
+    pool: &SqlitePool,
+    now: OffsetDateTime,
+) -> Result<HostCertificate, HostCertificateError> {
+    if let Some(stored) = load(pool).await? {
+        return Ok(stored);
     }
     let created = rcgen::generate_simple_self_signed([NAME.to_owned()])?;
+    let created = HostCertificate {
+        certificate: created.cert.der().to_vec(),
+        private_key: created.signing_key.serialize_der(),
+    };
     sqlx::query(
         "INSERT INTO host_certificate (id, certificate, private_key, created_at)
-         VALUES (1, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
+         VALUES (1, ?, ?, ?)",
     )
-    .bind(created.cert.der().as_ref())
-    .bind(created.signing_key.serialize_der())
+    .bind(&created.certificate)
+    .bind(&created.private_key)
     .bind(timestamp_text(now))
     .execute(pool)
     .await?;
     tracing::info!("호스트 인증서 만듦");
-    Ok(())
+    Ok(created)
+}
+
+async fn load(pool: &SqlitePool) -> sqlx::Result<Option<HostCertificate>> {
+    sqlx::query_as("SELECT certificate, private_key FROM host_certificate")
+        .fetch_optional(pool)
+        .await
 }
 
 #[cfg(test)]
