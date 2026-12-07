@@ -5,46 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use utoipa::ToSchema;
 
-use super::repository::{ClosedCourse, ResultMember};
-
-/// `GET /api/terms/{termId}/selection-results` 응답. 선발을 마감한 강좌만, 강좌 id 순.
-#[derive(Debug, Serialize, TS, ToSchema)]
-#[ts(export)]
-pub struct ClosedCourseListResponse {
-    pub items: Vec<ClosedCourseResponse>,
-}
-
-/// 마감한 강좌 하나의 인원.
-#[derive(Debug, Serialize, TS, ToSchema)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct ClosedCourseResponse {
-    #[ts(type = "number")]
-    pub course_id: i64,
-    pub capacity: u16,
-    #[ts(type = "number")]
-    pub selected: usize,
-    #[ts(type = "number")]
-    pub waitlisted: usize,
-    /// 정원 - 당첨(BR-W1).
-    #[ts(type = "number")]
-    pub open_seats: usize,
-    /// 지금 추가 신청을 하나 받으면 어떻게 되는지(BR-X2). 신청 화면이 미리 보여 준다.
-    pub next_additional: AdditionalOutcomeResponse,
-}
-
-impl From<ClosedCourse> for ClosedCourseResponse {
-    fn from(course: ClosedCourse) -> Self {
-        ClosedCourseResponse {
-            course_id: course.course_id,
-            capacity: course.capacity.value(),
-            selected: course.selected,
-            waitlisted: course.waitlisted,
-            open_seats: course.open_seats,
-            next_additional: course.next_additional.into(),
-        }
-    }
-}
+use super::repository::ResultMember;
 
 /// 대기자에게 연락한 결과(BR-W2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, ToSchema)]

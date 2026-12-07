@@ -82,7 +82,7 @@ impl Setup {
 }
 
 #[tokio::test]
-async fn submits_and_lists_applications_and_counts() {
+async fn submits_and_lists_applications_and_statuses() {
     let (_dir, db, router) = app().await;
     let s = setup(&db).await;
 
@@ -111,14 +111,17 @@ async fn submits_and_lists_applications_and_counts() {
         list["items"][1]["overriddenRules"],
         json!(["no_same_subject"])
     );
-    let counts_uri = format!("/api/terms/{}/application-counts", s.term_id);
-    assert_eq!(
-        json_body(get(router, &counts_uri).await).await,
-        json!({ "items": [
-            { "courseId": s.yoga_basic, "count": 1 },
-            { "courseId": s.yoga_middle, "count": 1 },
-        ]})
-    );
+    let statuses_uri = format!("/api/terms/{}/course-statuses", s.term_id);
+    let statuses = json_body(get(router, &statuses_uri).await).await;
+    for course_id in [s.yoga_basic, s.yoga_middle] {
+        let status = statuses["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["courseId"] == course_id)
+            .unwrap();
+        assert_eq!(status["applicationCount"], 1);
+    }
 }
 
 #[tokio::test]

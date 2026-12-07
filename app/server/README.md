@@ -98,9 +98,7 @@ flowchart LR
     applications --> terms
     applications --> lotteries
     applications --> selection_results
-    selection_results --> terms
     selection_results --> lotteries
-    lotteries --> terms
     lotteries --> backups
     rosters --> terms
     rosters --> courses

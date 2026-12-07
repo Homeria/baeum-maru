@@ -261,7 +261,7 @@ async fn missing_member_is_not_found() {
 }
 
 #[tokio::test]
-async fn withdrawn_application_is_left_out_of_rules_and_counts() {
+async fn withdrawn_application_is_left_out_of_rules_and_list() {
     let f = fixture().await;
     insert_application(&f.pool, f.member_id, f.yoga_basic, "withdrawn", f.staff_id)
         .await
@@ -272,46 +272,6 @@ async fn withdrawn_application_is_left_out_of_rules_and_counts() {
         .unwrap();
 
     assert_eq!(f.list().await.len(), 1);
-    assert_eq!(
-        count_by_course(&f.pool, f.term_id).await.unwrap(),
-        [CourseCount {
-            course_id: f.yoga_basic,
-            count: 1,
-        }]
-    );
-}
-
-#[tokio::test]
-async fn counts_valid_applications_by_course_in_term() {
-    let f = fixture().await;
-    let other_member = insert_member(&f.pool, "00002").await.unwrap();
-    submit(
-        &f.pool,
-        f.applying(&[f.yoga_basic, f.kuksundo], None),
-        now(),
-    )
-    .await
-    .unwrap();
-    let course_ids = [f.yoga_basic];
-    let other = NewApplications {
-        member_id: other_member,
-        ..f.applying(&course_ids, None)
-    };
-    submit(&f.pool, other, now()).await.unwrap();
-
-    assert_eq!(
-        count_by_course(&f.pool, f.term_id).await.unwrap(),
-        [
-            CourseCount {
-                course_id: f.yoga_basic,
-                count: 2,
-            },
-            CourseCount {
-                course_id: f.kuksundo,
-                count: 1,
-            },
-        ]
-    );
 }
 
 #[tokio::test]

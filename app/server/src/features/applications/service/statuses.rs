@@ -32,12 +32,12 @@ pub async fn course_statuses(
 ) -> Result<Vec<CourseStatus>, sqlx::Error> {
     let mut tx = pool.begin().await?;
     let counts = repository::counts_in_term(&mut tx, term_id).await?;
-    let stages: HashMap<i64, SelectionStage> = lotteries::stages_in_term_in(&mut tx, term_id)
+    let stages: HashMap<i64, SelectionStage> = lotteries::stages_in_term(&mut tx, term_id)
         .await?
         .into_iter()
         .map(|course| (course.course_id, course.stage))
         .collect();
-    let closed: HashMap<i64, ClosedCourse> = selection_results::closed_courses_in(&mut tx, term_id)
+    let closed: HashMap<i64, ClosedCourse> = selection_results::closed_courses(&mut tx, term_id)
         .await?
         .into_iter()
         .map(|course| (course.course_id, course))

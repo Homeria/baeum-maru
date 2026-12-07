@@ -35,13 +35,6 @@ pub struct ApplicationRecord {
     pub priority_reason_ids: Vec<i64>,
 }
 
-/// 강좌 하나의 유효한 신청 인원.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::FromRow)]
-pub struct CourseCount {
-    pub course_id: i64,
-    pub count: i64,
-}
-
 /// 강좌 하나의 유효한 신청 인원과 그중 자리 보장 인원.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::FromRow)]
 pub(super) struct CourseCounts {
@@ -125,23 +118,6 @@ pub async fn list_for_member(
             }
         })
         .collect())
-}
-
-/// `term_id` 학기 강좌들의 유효한 신청 인원. 신청이 없는 강좌는 빠진다.
-pub async fn count_by_course(
-    pool: &SqlitePool,
-    term_id: i64,
-) -> Result<Vec<CourseCount>, sqlx::Error> {
-    sqlx::query_as(concat!(
-        "SELECT a.course_id, COUNT(*) AS count
-         FROM applications a JOIN courses c ON c.id = a.course_id
-         WHERE c.term_id = ? AND a.status IN ",
-        valid_statuses!(),
-        " GROUP BY a.course_id ORDER BY a.course_id"
-    ))
-    .bind(term_id)
-    .fetch_all(pool)
-    .await
 }
 
 /// `term_id` 학기의 모든 강좌의 인원. 신청이 없는 강좌는 0명. 강좌 id 순서.

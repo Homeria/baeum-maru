@@ -16,11 +16,6 @@ async fn statuses(router: Router, term_id: i64) -> Value {
     json_body(get(router, &uri).await).await
 }
 
-async fn list(router: Router, term_id: i64, name: &str) -> Value {
-    let uri = format!("/api/terms/{term_id}/{name}");
-    json_body(get(router, &uri).await).await["items"].clone()
-}
-
 async fn attach(db: &SqlitePool, application_id: i64, reason_id: i64) {
     sqlx::query("INSERT INTO application_priorities (application_id, reason_id) VALUES (?, ?)")
         .bind(application_id)
@@ -100,7 +95,7 @@ async fn drawn_course_has_no_summary_until_closed() {
 }
 
 #[tokio::test]
-async fn closed_course_summary_matches_older_lists() {
+async fn closed_course_has_summary() {
     let (_dir, db, router) = app().await;
     let course = insert_drawn_course(&db, 2, 5, true).await;
     let result_uri = format!("/api/courses/{}/selection-result", course.course_id);
@@ -110,7 +105,7 @@ async fn closed_course_summary_matches_older_lists() {
     let response = post(router.clone(), &uri, r#"{"reason":null}"#).await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
 
-    let shown = statuses(router.clone(), course.term_id).await;
+    let shown = statuses(router, course.term_id).await;
 
     let item = &shown["items"][0];
     assert_eq!(
@@ -125,14 +120,6 @@ async fn closed_course_summary_matches_older_lists() {
             }
         })
     );
-    let counts = list(router.clone(), course.term_id, "application-counts").await;
-    let stages = list(router.clone(), course.term_id, "selections").await;
-    let closed = list(router, course.term_id, "selection-results").await;
-    assert_eq!(counts[0]["count"], item["applicationCount"]);
-    assert_eq!(stages[0]["stage"], item["selectionStage"]);
-    for name in ["selected", "waitlisted", "openSeats", "nextAdditional"] {
-        assert_eq!(closed[0][name], item["selectionSummary"][name], "{name}");
-    }
 }
 
 #[tokio::test]

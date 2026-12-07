@@ -69,16 +69,7 @@ pub struct CourseLottery {
 }
 
 /// `term_id` 학기 강좌마다 선발 단계. 강좌 id 순.
-pub async fn stages_in_term(
-    pool: &SqlitePool,
-    term_id: i64,
-) -> Result<Vec<CourseStage>, sqlx::Error> {
-    let mut conn = pool.acquire().await?;
-    stages_in_term_in(&mut conn, term_id).await
-}
-
-/// [`stages_in_term`]을 주어진 연결에서 읽는다. 다른 읽기와 한 트랜잭션에서 읽을 때 쓴다.
-pub(crate) async fn stages_in_term_in(
+pub(crate) async fn stages_in_term(
     conn: &mut SqliteConnection,
     term_id: i64,
 ) -> Result<Vec<CourseStage>, sqlx::Error> {

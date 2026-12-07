@@ -28,8 +28,8 @@
 | 부르는 쪽 | 부르는 기능(무엇을) |
 |---|---|
 | `applications` | `members`(신규 접수의 회원 저장, 칸 이름), `terms`(있는지), `lotteries`(진행 중인 추첨 취소), `selection_results`(추가 신청 결과) |
-| `selection_results` | `terms`(있는지), `lotteries`(진행 중인 추첨) |
-| `lotteries` | `terms`(있는지), `backups`(추첨 직전·마감 직전 백업) |
+| `selection_results` | `lotteries`(진행 중인 추첨) |
+| `lotteries` | `backups`(추첨 직전·마감 직전 백업) |
 | `rosters` | `terms`, `courses`, `members`, `selection_results`(명단에 넣을 값 읽기) |
 | `courses` | `terms`(있는지, 새 학기 준비의 학기 입력 확인) |
 | `backups` | `courses`(추첨 직전 백업에 붙일 강좌 이름) |

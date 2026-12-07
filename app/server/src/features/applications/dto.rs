@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use utoipa::{IntoParams, ToSchema};
 
-use super::repository::{ApplicationRecord, CourseCount};
+use super::repository::ApplicationRecord;
 use super::service::Submitted;
 use super::service::statuses::CourseStatus;
 use crate::features::lotteries::dto::SelectionStageCode;
@@ -174,33 +174,6 @@ impl From<ApplicationRecord> for ApplicationResponse {
                 .map(ApplicationRuleCode::from)
                 .collect(),
             priority_reason_ids: record.priority_reason_ids,
-        }
-    }
-}
-
-/// `GET /api/terms/{termId}/application-counts` 응답. 신청이 없는 강좌는 빠진다.
-#[derive(Debug, Serialize, TS, ToSchema)]
-#[ts(export)]
-pub struct ApplicationCountListResponse {
-    pub items: Vec<ApplicationCountResponse>,
-}
-
-/// 강좌 하나의 유효한 신청 인원.
-#[derive(Debug, Serialize, TS, ToSchema)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct ApplicationCountResponse {
-    #[ts(type = "number")]
-    pub course_id: i64,
-    #[ts(type = "number")]
-    pub count: i64,
-}
-
-impl From<CourseCount> for ApplicationCountResponse {
-    fn from(count: CourseCount) -> Self {
-        ApplicationCountResponse {
-            course_id: count.course_id,
-            count: count.count,
         }
     }
 }
