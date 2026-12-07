@@ -10,13 +10,14 @@ use axum::extract::rejection::{JsonRejection, PathRejection};
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{delete, get, post};
-use baeum_domain::{Action, DeviceName};
+use baeum_domain::{APPROVAL_WINDOW, Action, DeviceName};
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
 use super::dto::{
     ApprovalRequest, ApprovalRequestResponse, ApprovalStatusResponse, ApproveDeviceRequest,
     DeviceListResponse, DeviceRequestListResponse, DeviceRequestResponse, DeviceResponse,
+    seconds_rounded_up,
 };
 use super::error::{DecideError, RequestError};
 use super::repository;
@@ -105,6 +106,7 @@ async fn request_approval(
         Json(ApprovalRequestResponse {
             token: token.to_hex(),
             code: code.as_str().to_owned(),
+            remaining_seconds: seconds_rounded_up(APPROVAL_WINDOW),
         }),
     ))
 }
@@ -134,9 +136,7 @@ async fn approval_status(
         .await
         .map_err(ApiError::internal)?
         .ok_or(ApiError::ApprovalRequestNotOpen)?;
-    Ok(Json(ApprovalStatusResponse {
-        status: status.into(),
-    }))
+    Ok(Json(status.into()))
 }
 
 /// 호스트 화면에 보여 줄 기다리는 승인 요청. 관리자가 호스트 PC에서만 본다.

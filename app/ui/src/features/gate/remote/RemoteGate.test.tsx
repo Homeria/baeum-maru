@@ -92,7 +92,10 @@ test("승인 대기 상태에서는 승인 번호를 보여 주고, 준비되면
     approvedOnce: false,
   });
   vi.mocked(checkConnection).mockResolvedValue({ kind: "waiting" });
-  vi.mocked(approvalStatus).mockResolvedValue({ status: "pending" });
+  vi.mocked(approvalStatus).mockResolvedValue({
+    status: "pending",
+    remainingSeconds: 300,
+  });
 
   const { unmount } = renderWithQuery(
     <RemoteGate leftoverData={false}>

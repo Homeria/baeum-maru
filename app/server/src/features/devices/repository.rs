@@ -1,8 +1,8 @@
 //! 기기 승인 요청과 승인한 기기 (BR-K14~K16). 증표 자체는 두지 않고 SHA-256 해시만 둔다.
 
-use baeum_domain::{APPROVAL_WINDOW, ApprovalCode, DeviceName, is_approval_open};
+use baeum_domain::{APPROVAL_WINDOW, ApprovalCode, DeviceName, approval_time_left};
 use sqlx::SqlitePool;
-use time::OffsetDateTime;
+use time::{Duration, OffsetDateTime};
 
 use super::error::{DecideError, RequestError};
 use crate::infra::access_log::{self, AccessEvent};
@@ -47,8 +47,8 @@ pub async fn request(
 /// 요청한 기기가 보는 승인 요청의 상태.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RequestStatus {
-    /// 관리자를 기다린다.
-    Pending,
+    /// 관리자를 기다린다. 허락할 수 있는 시간이 `left`만큼 남았다.
+    Pending { left: Duration },
     /// 허락했다. 증표를 쓸 수 있다.
     Approved,
     /// 거절했다.
@@ -71,8 +71,10 @@ pub async fn request_status(
     Ok(row.map(|(status, requested_at)| match status.as_str() {
         "approved" => RequestStatus::Approved,
         "rejected" => RequestStatus::Rejected,
-        _ if is_approval_open(requested_at, now) => RequestStatus::Pending,
-        _ => RequestStatus::Expired,
+        _ => match approval_time_left(requested_at, now) {
+            Some(left) => RequestStatus::Pending { left },
+            None => RequestStatus::Expired,
+        },
     }))
 }
 

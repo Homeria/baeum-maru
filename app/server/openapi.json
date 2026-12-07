@@ -6210,7 +6210,8 @@
         "description": "`POST /api/approval/request` 응답.",
         "required": [
           "token",
-          "code"
+          "code",
+          "remainingSeconds"
         ],
         "properties": {
           "token": {
@@ -6220,6 +6221,11 @@
           "code": {
             "type": "string",
             "description": "승인 번호 6자리. 이 PC 화면에 보여 준다."
+          },
+          "remainingSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "관리자가 허락할 수 있는 남은 시간(초). BR-K15: 5분."
           }
         }
       },
@@ -6242,6 +6248,14 @@
         "properties": {
           "status": {
             "$ref": "#/components/schemas/ApprovalStatusCode"
+          },
+          "remainingSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "관리자가 허락할 수 있는 남은 시간(초). 기다리는 중(`pending`)이 아니면 `null`."
           }
         }
       },

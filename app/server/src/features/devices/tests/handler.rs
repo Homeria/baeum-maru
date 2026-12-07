@@ -5,9 +5,11 @@ use axum::http::StatusCode;
 use axum::http::{HeaderName, HeaderValue};
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
+use time::Duration;
 use tower_http::set_header::SetRequestHeaderLayer;
 
 use crate::features::auth::middleware::DEVICE_HEADER;
+use crate::features::devices::dto::seconds_rounded_up;
 use crate::features::devices::repository::{self};
 use crate::infra::access_log::list_for_test;
 use crate::test_support::http::{
@@ -248,4 +250,33 @@ async fn status_needs_a_requested_token() {
         let body = json_body(get(router, "/api/approval/status").await).await;
         assert_eq!(body["code"], "APPROVAL_REQUEST_NOT_OPEN");
     }
+}
+
+#[tokio::test]
+async fn br_k15_waiting_pc_sees_remaining_seconds() {
+    let (_dir, _db, router, admin) = host_admin().await;
+    let other = from_other_pc(router);
+    let body = json!({ "name": "접수 노트북" }).to_string();
+    let requested = json_body(post(other.clone(), "/api/approval/request", &body).await).await;
+    let token = requested["token"].as_str().unwrap();
+    let other = with_header(other, DEVICE_HEADER, token);
+
+    let pending = json_body(get(other.clone(), "/api/approval/status").await).await;
+    let id = first_request_id(admin.clone()).await;
+    let uri = format!("/api/device-requests/{id}/approve");
+    post(admin, &uri, r#"{"pin":"123456"}"#).await;
+    let approved = json_body(get(other, "/api/approval/status").await).await;
+
+    assert_eq!(requested["remainingSeconds"], 300);
+    let left = pending["remainingSeconds"].as_i64().unwrap();
+    assert!((1..=300).contains(&left), "{left}");
+    assert_eq!(approved["status"], "approved");
+    assert_eq!(approved["remainingSeconds"], Value::Null);
+}
+
+#[test]
+fn remaining_seconds_round_up() {
+    assert_eq!(seconds_rounded_up(Duration::milliseconds(1)), 1);
+    assert_eq!(seconds_rounded_up(Duration::seconds(272)), 272);
+    assert_eq!(seconds_rounded_up(Duration::milliseconds(272_001)), 273);
 }
