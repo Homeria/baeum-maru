@@ -93,6 +93,8 @@ export function BrokenDbPage({ startup }: BrokenDbPageProps) {
       cardWidth="lg"
     >
       <div className={authStyles.stack}>
+        <NoticeBanner message="직원 계정과 PIN도 백업 때로 돌아갑니다. 되돌린 뒤 직원 목록을 확인해 주세요." />
+
         {chosen === null ? (
           <NoticeBanner
             tone="error"

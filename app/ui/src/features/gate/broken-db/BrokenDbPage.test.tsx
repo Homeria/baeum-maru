@@ -52,6 +52,11 @@ test("추천 백업이 있으면 미리보기를 보여 주고 되돌리기를 �
       name: "가장 최근 정상 백업",
     }),
   ).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      "직원 계정과 PIN도 백업 때로 돌아갑니다. 되돌린 뒤 직원 목록을 확인해 주세요.",
+    ),
+  ).toBeInTheDocument();
   expect(screen.getByText(/120명/)).toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "이 백업으로 복원" }));

@@ -104,6 +104,9 @@ test("백업 탭에서 지금 백업 만들기, 복원 확인 대화상자, 호�
   const restoreDialog = await screen.findByRole("dialog", {
     name: "이 백업으로 되돌릴까요?",
   });
+  expect(within(restoreDialog).getByRole("alert")).toHaveTextContent(
+    "직원 계정과 PIN도 백업 때로 돌아갑니다. 되돌린 뒤 직원 목록을 확인해 주세요.",
+  );
   expect(
     within(restoreDialog).getByRole("button", { name: "취소" }),
   ).toHaveFocus();

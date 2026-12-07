@@ -67,7 +67,7 @@ export function RestoreDialog({
       <div className={styles.dialogBody}>
         <NoticeBanner
           tone="error"
-          message="지금 데이터는 복원 직전 백업으로 남습니다. 앱이 다시 켜지고, 모두 다시 로그인합니다."
+          message="지금 데이터는 복원 직전 백업으로 남습니다. 앱이 다시 켜지고, 모두 다시 로그인합니다. 직원 계정과 PIN도 백업 때로 돌아갑니다. 되돌린 뒤 직원 목록을 확인해 주세요."
         />
 
         <ul className={styles.preview}>
