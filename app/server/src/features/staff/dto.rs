@@ -48,8 +48,8 @@ impl std::fmt::Debug for CreateStaffRequest {
     }
 }
 
-/// `PATCH /api/staff/{id}` 본문. 칸을 모두 보낸다. PIN은 따로 바꾼다.
-#[derive(Debug, Deserialize, TS, ToSchema)]
+/// `PATCH /api/staff/{id}` 본문. `pin` 말고는 모두 보낸다.
+#[derive(Deserialize, TS, ToSchema)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct UpdateStaffRequest {
@@ -59,6 +59,21 @@ pub struct UpdateStaffRequest {
     pub valid_until: Option<Date>,
     /// BR-K6: `true`면 사용 중지.
     pub disabled: bool,
+    /// BR-K4: 관리자로 바꿀 때 새로 정하는 PIN(숫자 6~8자리). 그 밖에는 보내지 않고, 보내도 쓰지 않는다.
+    #[ts(optional)]
+    pub pin: Option<String>,
+}
+
+impl std::fmt::Debug for UpdateStaffRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("UpdateStaffRequest")
+            .field("name", &self.name)
+            .field("role", &self.role)
+            .field("valid_until", &self.valid_until)
+            .field("disabled", &self.disabled)
+            .field("pin", &self.pin.as_ref().map(|_| "***"))
+            .finish()
+    }
 }
 
 impl UpdateStaffRequest {

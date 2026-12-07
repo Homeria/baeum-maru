@@ -109,6 +109,18 @@ pub async fn insert(
     Ok(result.last_insert_rowid())
 }
 
+/// `id`인 직원의 역할. 없으면 `None`.
+pub(super) async fn role(
+    conn: &mut SqliteConnection,
+    id: i64,
+) -> Result<Option<Role>, sqlx::Error> {
+    let code: Option<String> = sqlx::query_scalar("SELECT role FROM staff WHERE id = ?")
+        .bind(id)
+        .fetch_optional(conn)
+        .await?;
+    code.map(|code| decode_role(&code)).transpose()
+}
+
 /// `id`인 직원의 이름·역할·유효기간·사용 중지를 바꾸고 바꾼 뒤 줄을 돌려준다. 없으면 `None`.
 pub(super) async fn update_row(
     conn: &mut SqliteConnection,

@@ -310,3 +310,42 @@ async fn br_k10_changing_own_pin_keeps_only_this_login() {
     assert_eq!(members_status(router).await, StatusCode::OK);
     assert_eq!(members_status(elsewhere).await, StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn br_k4_becoming_admin_needs_new_long_pin() {
+    let (_dir, _db, router) = app().await;
+    let body = new_staff("직원1", "staff", None, "1234");
+    let created = json_body(post(router.clone(), "/api/staff", &body).await).await;
+    let id = created["id"].as_i64().unwrap();
+    let uri = format!("/api/staff/{id}");
+    let before = signed_in(router.clone(), id, "1234").await;
+    let promote = |pin: Option<&str>| {
+        let mut body =
+            json!({ "name": "직원1", "role": "admin", "validUntil": null, "disabled": false });
+        if let Some(pin) = pin {
+            body["pin"] = json!(pin);
+        }
+        body.to_string()
+    };
+
+    for refused in [promote(None), promote(Some("1234"))] {
+        let response = patch(router.clone(), &uri, &refused).await;
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(json_body(response).await["fields"][0]["field"], "pin");
+    }
+    assert_eq!(members_status(before.clone()).await, StatusCode::OK);
+
+    let response = patch(router.clone(), &uri, &promote(Some("567890"))).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(json_body(response).await["role"], "admin");
+    assert_eq!(members_status(before).await, StatusCode::UNAUTHORIZED);
+    let old_pin = json!({ "staffId": id, "pin": "1234" }).to_string();
+    let response = post(router.clone(), "/api/login", &old_pin).await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    let admin = signed_in(router.clone(), id, "567890").await;
+
+    // 이미 관리자면 PIN 없이 고친다
+    let response = patch(router, &uri, &promote(None)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(members_status(admin).await, StatusCode::OK);
+}

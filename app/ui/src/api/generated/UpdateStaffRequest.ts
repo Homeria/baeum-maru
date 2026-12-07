@@ -2,10 +2,14 @@
 import type { RoleCode } from "./RoleCode";
 
 /**
- * `PATCH /api/staff/{id}` 본문. 칸을 모두 보낸다. PIN은 따로 바꾼다.
+ * `PATCH /api/staff/{id}` 본문. `pin` 말고는 모두 보낸다.
  */
 export type UpdateStaffRequest = { name: string, role: RoleCode, validUntil: string | null, 
 /**
  * BR-K6: `true`면 사용 중지.
  */
-disabled: boolean, };
+disabled: boolean, 
+/**
+ * BR-K4: 관리자로 바꿀 때 새로 정하는 PIN(숫자 6~8자리). 그 밖에는 보내지 않고, 보내도 쓰지 않는다.
+ */
+pin?: string, };

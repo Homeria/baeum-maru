@@ -10,7 +10,7 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
-use baeum_domain::{Action, NewStaff, Pin, StaffProfile};
+use baeum_domain::{Action, NewStaff, Pin, Role, StaffProfile};
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
@@ -24,7 +24,7 @@ use super::repository;
 use super::service;
 use crate::features::auth::middleware::{CurrentStaff, bearer_token};
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
-use crate::http::error::{ApiError, ErrorResponse};
+use crate::http::error::{ApiError, ErrorResponse, FieldError};
 use crate::infra::clock::local_today;
 use crate::infra::secret;
 
@@ -158,6 +158,7 @@ async fn create_staff(
 
 /// `id`인 직원의 이름·역할·유효기간·사용 중지를 본문 값으로 바꾼다.
 ///
+/// BR-K4: 관리자로 바꿀 때는 6자리 이상의 새 PIN(`pin`)이 있어야 한다. 그 직원의 로그인은 끊긴다.
 /// BR-K9: 사용 중인 관리자가 하나도 남지 않게 되면 409.
 #[utoipa::path(
     patch,
@@ -171,7 +172,7 @@ async fn create_staff(
         (status = 403, description = "권한 없음", body = ErrorResponse),
         (status = 404, description = "직원이 없음", body = ErrorResponse),
         (status = 409, description = "같은 이름의 직원이 있음, 사용 중인 관리자가 남지 않음 (BR-K9)", body = ErrorResponse),
-        (status = 422, description = "입력 칸이 틀림 (fields)", body = ErrorResponse),
+        (status = 422, description = "입력 칸이 틀림, 관리자로 바꾸는데 새 PIN이 없음 (fields)", body = ErrorResponse),
         (status = 500, description = "서버 오류", body = ErrorResponse),
     ),
 )]
@@ -186,12 +187,31 @@ async fn update_staff(
     let Json(request) = body?;
     let profile = StaffProfile::parse(request.as_input())
         .map_err(|errors| ApiError::invalid_input(errors, field_name))?;
+    let admin_pin = match request.pin.as_deref() {
+        Some(pin) if profile.role() == Role::Admin => Some(
+            Pin::parse(pin, Role::Admin)
+                .map_err(|error| ApiError::invalid_input(vec![error], field_name))?,
+        ),
+        _ => None,
+    };
+    let admin_pin_hash = match admin_pin {
+        Some(pin) => Some(hash_pin(pin).await?),
+        None => None,
+    };
 
     let today = local_today();
     let now = OffsetDateTime::now_utc();
-    let record = service::update(&db, id, &profile, request.disabled, today, now)
-        .await?
-        .ok_or(ApiError::StaffNotFound)?;
+    let record = service::update(
+        &db,
+        id,
+        &profile,
+        request.disabled,
+        admin_pin_hash.as_deref(),
+        today,
+        now,
+    )
+    .await?
+    .ok_or(ApiError::StaffNotFound)?;
     tracing::info!(staff_id = current.id, target_staff_id = id, "직원 고침");
     Ok(Json(StaffResponse::new(record, now)))
 }
@@ -233,10 +253,7 @@ async fn reset_staff_pin(
     let pin = Pin::parse(&request.pin, target.role)
         .map_err(|error| ApiError::invalid_input(vec![error], field_name))?;
 
-    let pin_hash = tokio::task::spawn_blocking(move || secret::hash(pin.as_str()))
-        .await
-        .map_err(ApiError::internal)?
-        .map_err(ApiError::internal)?;
+    let pin_hash = hash_pin(pin).await?;
     let session = bearer_token(&headers).map(|token| token.hash());
     let now = OffsetDateTime::now_utc();
     let changed = service::reset_pin(&db, id, &pin_hash, session.as_ref(), now)
@@ -253,11 +270,23 @@ async fn reset_staff_pin(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// PIN의 해시. 일부러 느려서 따로 돌린다.
+async fn hash_pin(pin: Pin) -> Result<String, ApiError> {
+    tokio::task::spawn_blocking(move || secret::hash(pin.as_str()))
+        .await
+        .map_err(ApiError::internal)?
+        .map_err(ApiError::internal)
+}
+
 impl From<SaveStaffError> for ApiError {
     fn from(error: SaveStaffError) -> Self {
         match error {
             SaveStaffError::DuplicateName => ApiError::DuplicateStaffName,
             SaveStaffError::LastAdmin => ApiError::LastAdmin,
+            SaveStaffError::AdminPinRequired => ApiError::InvalidInput(vec![FieldError {
+                field: "pin".to_owned(),
+                message: error.to_string(),
+            }]),
             SaveStaffError::Db(error) => ApiError::internal(error),
         }
     }

@@ -49,6 +49,7 @@ async fn saves_and_lists_staff_active_first() {
         staff,
         &profile("가직원", Role::Staff, None),
         true,
+        None,
         date!(2026 - 11 - 15),
         now(),
     )
@@ -105,7 +106,7 @@ async fn last_usable_admin_cannot_be_disabled_demoted_or_expired() {
     ];
 
     for (change, disabled) in &changes {
-        let result = update(&pool, admin, change, *disabled, today, now()).await;
+        let result = update(&pool, admin, change, *disabled, None, today, now()).await;
         assert!(
             matches!(result, Err(SaveStaffError::LastAdmin)),
             "{result:?}"
@@ -119,7 +120,7 @@ async fn last_usable_admin_cannot_be_disabled_demoted_or_expired() {
         .await
         .unwrap();
     let (change, disabled) = &changes[0];
-    let record = update(&pool, admin, change, *disabled, today, now())
+    let record = update(&pool, admin, change, *disabled, None, today, now())
         .await
         .unwrap()
         .unwrap();
@@ -138,6 +139,7 @@ async fn update_of_missing_staff_is_none() {
         999,
         &profile("없음", Role::Staff, None),
         false,
+        None,
         date!(2026 - 11 - 15),
         now(),
     )
