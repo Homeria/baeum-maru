@@ -6,8 +6,10 @@
 use std::net::{Ipv4Addr, SocketAddr};
 
 use sqlx::SqlitePool;
+use time::OffsetDateTime;
 
 use crate::features::backups::service::Backups;
+use crate::infra::host_certificate;
 use crate::infra::version::Version;
 use crate::router::{AppState, router};
 
@@ -28,6 +30,10 @@ pub async fn serve(host: Version, db: SqlitePool, backups: Backups) {
 }
 
 async fn listen(host: Version, db: SqlitePool, backups: Backups) -> Result<(), std::io::Error> {
+    // BR-K18: 다른 PC와 암호화해서 주고받을 인증서. 처음 켤 때 만든다
+    if let Err(error) = host_certificate::ensure(&db, OffsetDateTime::now_utc()).await {
+        tracing::error!(%error, "호스트 인증서를 준비하지 못했습니다");
+    }
     let addr = SocketAddr::from((LISTEN_ADDR, PORT));
     let listener = tokio::net::TcpListener::bind(addr).await?;
     tracing::info!(%addr, version = crate::infra::version::CURRENT, "서버 시작");

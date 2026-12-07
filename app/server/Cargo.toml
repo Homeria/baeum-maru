@@ -24,6 +24,8 @@ argon2 = "0.6.0"
 axum = "0.8"
 baeum-domain = { version = "0.1.0", path = "../domain" }
 getrandom = "0.4.3"
+# ADR 0029: 호스트 인증서 만들기. rustls와 같은 ring을 쓴다
+rcgen = { version = "0.14.11", default-features = false, features = ["crypto", "ring"] }
 rust_xlsxwriter = "0.104.0"
 serde = { version = "1", features = ["derive"] }
 # 백업 설정 파일(backup-settings.json)
