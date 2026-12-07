@@ -36,8 +36,8 @@
 | `handover` | `auth`(PIN 확인, 계정 읽기), `backups`(넘기기 전 백업) |
 | `devices` | `auth`(PIN 확인, 계정 읽기) |
 | `staff` | `auth`(역할 코드, 계정 읽기) |
-| `setup` | `staff`(칸 이름) |
-| 나머지(`members`, `subjects`, `rooms`, `instructors`, `priority_reasons`, `terms`, `access_logs`, `auth`) | 없음 |
+| `setup` | `staff`(칸 이름), `organization`(기관 이름 읽기·저장, 칸 이름) |
+| 나머지(`members`, `subjects`, `rooms`, `instructors`, `priority_reasons`, `terms`, `access_logs`, `auth`, `organization`) | 없음 |
 
 ```text
 router → features → http, infra → domain

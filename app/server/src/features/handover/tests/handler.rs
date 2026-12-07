@@ -90,7 +90,9 @@ mod run_mode {
 
     /// 처음 설정으로 관리자(PIN 123456)를 만들고 id를 돌려준다.
     async fn setup_admin(router: Router) -> i64 {
-        let setup = json!({ "name": "관리자", "pin": "123456" }).to_string();
+        let setup =
+            json!({ "organizationName": "배움 문화센터", "name": "관리자", "pin": "123456" })
+                .to_string();
         post(router.clone(), "/api/setup", &setup).await;
         let list = json_body(get(router, "/api/login/staff").await).await;
         list["items"][0]["id"].as_i64().unwrap()

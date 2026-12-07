@@ -27,7 +27,8 @@ fn with_header(router: Router, name: &'static str, value: &str) -> Router {
 /// 처음 설정으로 관리자(PIN 123456)를 만들고, 호스트 PC에서 로그인한 라우터를 돌려준다.
 async fn host_admin() -> (tempfile::TempDir, SqlitePool, Router, Router) {
     let (dir, db, router) = app_without_staff().await;
-    let setup = json!({ "name": "관리자", "pin": "123456" }).to_string();
+    let setup = json!({ "organizationName": "배움 문화센터", "name": "관리자", "pin": "123456" })
+        .to_string();
     post(router.clone(), "/api/setup", &setup).await;
     let list = json_body(get(router.clone(), "/api/login/staff").await).await;
     let login = json!({ "staffId": list["items"][0]["id"], "pin": "123456" }).to_string();

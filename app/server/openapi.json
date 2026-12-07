@@ -4939,7 +4939,7 @@
         "tags": [
           "setup"
         ],
-        "summary": "처음 설정이 필요한지 알려 준다. 화면이 처음 설정과 로그인 중 무엇을 띄울지 정한다.",
+        "summary": "처음 설정이 필요한지와 기관 이름을 알려 준다. 화면이 처음 설정과 로그인 중 무엇을 띄울지 정한다.",
         "operationId": "get_setup_status",
         "responses": {
           "200": {
@@ -4972,7 +4972,7 @@
         "tags": [
           "setup"
         ],
-        "summary": "첫 관리자와 복구 코드를 만든다. 성공하면 201과 복구 코드를 돌려준다.",
+        "summary": "기관 이름을 저장하고 첫 관리자와 복구 코드를 만든다. 성공하면 201과 복구 코드를 돌려준다.",
         "description": "이미 직원이 있으면 409. 복구 코드는 이 응답에서만 보이고 DB에는 해시만 남는다.",
         "operationId": "setup",
         "requestBody": {
@@ -4987,7 +4987,7 @@
         },
         "responses": {
           "201": {
-            "description": "첫 관리자와 복구 코드를 만듦",
+            "description": "기관 이름을 저장하고 첫 관리자와 복구 코드를 만듦",
             "content": {
               "application/json": {
                 "schema": {
@@ -5042,6 +5042,76 @@
             "device": []
           }
         ]
+      }
+    },
+    "/api/organization": {
+      "patch": {
+        "tags": [
+          "organization"
+        ],
+        "summary": "기관 이름을 본문 값으로 바꾼다. 아직 이름이 없으면 새로 넣는다.",
+        "operationId": "update_organization",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/approval/request": {
@@ -7671,6 +7741,31 @@
           }
         }
       },
+      "OrganizationRequest": {
+        "type": "object",
+        "description": "`PATCH /api/organization` 본문. 확인 전이라 글자 그대로다.",
+        "required": [
+          "organizationName"
+        ],
+        "properties": {
+          "organizationName": {
+            "type": "string",
+            "description": "1~40자."
+          }
+        }
+      },
+      "OrganizationResponse": {
+        "type": "object",
+        "description": "`PATCH /api/organization` 응답. 저장한 값.",
+        "required": [
+          "organizationName"
+        ],
+        "properties": {
+          "organizationName": {
+            "type": "string"
+          }
+        }
+      },
       "PriorityMethodCode": {
         "type": "string",
         "description": "배정 방식(BR-S11). 지금은 자리 보장뿐이다.",
@@ -8341,14 +8436,22 @@
       },
       "SetupRequest": {
         "type": "object",
-        "description": "`POST /api/setup` 본문: 첫 관리자. 확인 전이라 글자 그대로다.",
+        "description": "`POST /api/setup` 본문: 기관 이름과 첫 관리자. 확인 전이라 글자 그대로다.",
         "required": [
           "name",
           "pin"
         ],
         "properties": {
+          "organizationName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "1~40자(BR-O1). 지금은 없어도 받는다."
+          },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "관리자 이름."
           },
           "pin": {
             "type": "string",
@@ -8379,6 +8482,13 @@
           "needed": {
             "type": "boolean",
             "description": "직원이 하나도 없어서 처음 설정을 해야 하면 `true`."
+          },
+          "organizationName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "기관 이름. 로그인 전에도 보인다(BR-O2). 아직 넣지 않았으면 `null`."
           }
         }
       },
@@ -9039,6 +9149,10 @@
     {
       "name": "setup",
       "description": "처음 설정 (BR-K11)"
+    },
+    {
+      "name": "organization",
+      "description": "기관 이름 (BR-O1)"
     },
     {
       "name": "devices",

@@ -9,7 +9,7 @@ mod handler {
     use crate::test_support::http::{app_without_staff, get, json_body, post};
 
     fn admin(name: &str, pin: &str) -> String {
-        json!({ "name": name, "pin": pin }).to_string()
+        json!({ "organizationName": "배움 문화센터", "name": name, "pin": pin }).to_string()
     }
 
     async fn setup_needed(router: axum::Router) -> bool {
@@ -88,6 +88,58 @@ mod handler {
     }
 
     #[tokio::test]
+    async fn br_o1_saves_organization_name_with_admin() {
+        let (_dir, _db, router) = app_without_staff().await;
+
+        post(router.clone(), "/api/setup", &admin("관리자", "123456")).await;
+
+        let status = json_body(get(router, "/api/setup").await).await;
+        assert_eq!(
+            status,
+            json!({ "needed": false, "organizationName": "배움 문화센터" })
+        );
+    }
+
+    #[tokio::test]
+    async fn setup_without_organization_name_is_accepted() {
+        let (_dir, _db, router) = app_without_staff().await;
+
+        let body = r#"{"name":"관리자","pin":"123456"}"#;
+        let response = post(router.clone(), "/api/setup", body).await;
+
+        assert_eq!(response.status(), StatusCode::CREATED);
+        let status = json_body(get(router, "/api/setup").await).await;
+        assert_eq!(status, json!({ "needed": false, "organizationName": null }));
+    }
+
+    #[tokio::test]
+    async fn br_o1_wrong_organization_name_saves_nothing() {
+        let (_dir, _db, router) = app_without_staff().await;
+        let body = json!({ "organizationName": " ", "name": " ", "pin": "123456" }).to_string();
+
+        let response = post(router.clone(), "/api/setup", &body).await;
+
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let fields = json_body(response).await["fields"].clone();
+        // 관리자 칸의 오류와 함께, 화면 순서대로
+        assert_eq!(fields[0]["field"], "organizationName");
+        assert_eq!(fields[1]["field"], "name");
+        let status = json_body(get(router, "/api/setup").await).await;
+        assert_eq!(status, json!({ "needed": true, "organizationName": null }));
+    }
+
+    #[tokio::test]
+    async fn br_o1_wrong_admin_saves_no_organization_name() {
+        let (_dir, _db, router) = app_without_staff().await;
+
+        let response = post(router.clone(), "/api/setup", &admin("관리자", "1234")).await;
+
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let status = json_body(get(router, "/api/setup").await).await;
+        assert_eq!(status["organizationName"], json!(null));
+    }
+
+    #[tokio::test]
     async fn rejects_malformed_body() {
         let (_dir, _db, router) = app_without_staff().await;
 
@@ -98,7 +150,7 @@ mod handler {
 }
 
 mod repository {
-    use baeum_domain::StaffName;
+    use baeum_domain::{OrganizationName, StaffName};
     use time::OffsetDateTime;
     use time::macros::datetime;
 
@@ -110,6 +162,10 @@ mod repository {
 
     fn now() -> OffsetDateTime {
         datetime!(2026-11-15 01:02:03 UTC)
+    }
+
+    fn organization(input: &str) -> OrganizationName {
+        OrganizationName::parse(input).unwrap()
     }
 
     fn name(input: &str) -> StaffName {
@@ -130,9 +186,16 @@ mod repository {
     async fn setup_saves_admin_and_recovery_code() {
         let (_dir, pool) = open_temp().await;
 
-        let id = setup(&pool, &name(" 관리 자 "), "pin-hash", "code-hash", now())
-            .await
-            .unwrap();
+        let id = setup(
+            &pool,
+            Some(&organization("배움 문화센터")),
+            &name(" 관리 자 "),
+            "pin-hash",
+            "code-hash",
+            now(),
+        )
+        .await
+        .unwrap();
 
         let (staff_name, name_key, pin_hash, role, valid_until): (
             String,
@@ -164,11 +227,26 @@ mod repository {
     #[tokio::test]
     async fn setup_runs_only_once() {
         let (_dir, pool) = open_temp().await;
-        setup(&pool, &name("관리자"), "pin-hash", "code-hash", now())
-            .await
-            .unwrap();
+        setup(
+            &pool,
+            Some(&organization("배움 문화센터")),
+            &name("관리자"),
+            "pin-hash",
+            "code-hash",
+            now(),
+        )
+        .await
+        .unwrap();
 
-        let result = setup(&pool, &name("다른관리자"), "pin-2", "code-2", now()).await;
+        let result = setup(
+            &pool,
+            Some(&organization("다른 기관")),
+            &name("다른관리자"),
+            "pin-2",
+            "code-2",
+            now(),
+        )
+        .await;
 
         assert!(matches!(result, Err(SetupError::AlreadyDone)), "{result:?}");
         let staff_count: i64 = sqlx::query_scalar("SELECT count(*) FROM staff")
@@ -176,6 +254,11 @@ mod repository {
             .await
             .unwrap();
         assert_eq!(staff_count, 1);
+        let organization_name: String = sqlx::query_scalar("SELECT name FROM organization")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(organization_name, "배움 문화센터");
         let code_hash: String = sqlx::query_scalar("SELECT code_hash FROM recovery_code")
             .fetch_one(&pool)
             .await

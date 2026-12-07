@@ -1153,3 +1153,18 @@ async fn br_w8_selection_changes_allow_only_matching_status_moves() {
         );
     }
 }
+
+#[tokio::test]
+async fn keeps_only_one_organization() {
+    let (_dir, pool) = open_temp().await;
+    let insert = |id: i64| {
+        sqlx::query("INSERT INTO organization (id, name, updated_at) VALUES (?, '기관', ?)")
+            .bind(id)
+            .bind(NOW)
+            .execute(&pool)
+    };
+
+    insert(1).await.unwrap();
+
+    assert!(insert(2).await.is_err());
+}

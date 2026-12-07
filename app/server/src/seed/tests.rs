@@ -50,6 +50,7 @@ async fn fills_staff_term_rooms_subjects_instructors_and_courses() {
         15
     );
     assert!(!report.recovery_code.is_empty());
+    assert_eq!(count(&pool, "SELECT COUNT(*) FROM organization").await, 1);
 }
 
 #[tokio::test]

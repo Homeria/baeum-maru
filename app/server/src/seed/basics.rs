@@ -4,7 +4,8 @@ use std::collections::HashMap;
 
 use baeum_domain::{
     CourseInput, InstructorInput, MaxApplications, NewCourse, NewInstructor, NewRoom, NewStaff,
-    NewSubject, NewTerm, Role, RoomInput, ScheduleInput, StaffInput, SubjectInput, TermInput,
+    NewSubject, NewTerm, OrganizationName, Role, RoomInput, ScheduleInput, StaffInput,
+    SubjectInput, TermInput,
 };
 use sqlx::SqlitePool;
 use time::Weekday::{Friday, Monday, Thursday, Tuesday, Wednesday};
@@ -18,6 +19,9 @@ use crate::features::staff::repository as staff;
 use crate::features::subjects::repository as subjects;
 use crate::features::terms::repository as terms;
 use crate::infra::secret::{self, AdminSecrets};
+
+/// 지어낸 기관 이름.
+const ORGANIZATION_NAME: &str = "배움 문화센터";
 
 /// 개발용 고정 PIN. `docs/development.md`에도 적는다.
 const ADMIN_PIN: &str = "123456";
@@ -237,7 +241,7 @@ pub async fn insert(
     })
 }
 
-/// 관리자(처음 설정과 같은 길)와 나머지 역할 직원 하나씩. 관리자 id와 복구 코드를 돌려준다.
+/// 기관 이름과 관리자(처음 설정과 같은 길), 나머지 역할 직원 하나씩. 관리자 id와 복구 코드를 돌려준다.
 async fn insert_staff(
     pool: &SqlitePool,
     today: Date,
@@ -253,8 +257,11 @@ async fn insert_staff(
     )
     .map_err(fail("관리자"))?;
     let secrets = AdminSecrets::new(admin.pin()).map_err(fail("관리자 PIN"))?;
+    let organization_name =
+        OrganizationName::parse(ORGANIZATION_NAME).map_err(fail("기관 이름"))?;
     let admin_id = crate::features::setup::service::setup(
         pool,
+        Some(&organization_name),
         admin.profile().name(),
         &secrets.pin_hash,
         &secrets.recovery_code_hash,
