@@ -5,9 +5,9 @@ import type { RosterKindCode } from "../../../api/generated/RosterKindCode";
 
 /** 명단 종류. 화면에 보여 줄 순서다(BR-P1). */
 export const ROSTER_KINDS: readonly RosterKindCode[] = [
+  "raw",
   "posted_by_course",
   "posted_by_member",
-  "raw",
   "attendance",
 ];
 
@@ -15,6 +15,14 @@ export const ROSTER_KIND_LABELS: Record<RosterKindCode, string> = {
   raw: "원본 명단",
   posted_by_course: "게시용 강좌별",
   posted_by_member: "게시용 회원별",
+  attendance: "출석부",
+};
+
+/** 내보내기 대화상자 카드에 보여 줄 명단 종류 이름. */
+export const ROSTER_KIND_CARD_TITLES: Record<RosterKindCode, string> = {
+  raw: "원본 명단",
+  posted_by_course: "게시용 명단 (강좌별)",
+  posted_by_member: "게시용 명단 (회원별)",
   attendance: "출석부",
 };
 

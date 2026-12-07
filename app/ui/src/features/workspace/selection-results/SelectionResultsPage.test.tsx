@@ -344,15 +344,24 @@ test("명단·출석부 내보내기 창은 조회 전용에게 원본 명단과
   await user.click(
     await screen.findByRole("button", { name: "명단·출석부 내보내기" }),
   );
-  const dialog = screen.getByRole("dialog", { name: "결과 명단 내보내기" });
+  const dialog = screen.getByRole("dialog", { name: "명단·출석부 내보내기" });
   expect(
-    within(dialog).queryByRole("radio", { name: "원본 명단" }),
+    within(dialog).getByText(
+      "2026년 2학기 기준 · 개인정보가 담긴 파일은 사용 후 안전하게 관리하세요.",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).queryByRole("radio", { name: /원본 명단/ }),
   ).not.toBeInTheDocument();
   expect(
-    within(dialog).queryByRole("radio", { name: "출석부" }),
+    within(dialog).queryByRole("radio", { name: /출석부/ }),
   ).not.toBeInTheDocument();
 
-  await user.click(within(dialog).getByRole("button", { name: "내보내기" }));
+  await user.click(
+    within(dialog).getByRole("button", {
+      name: "게시용 강좌별 내보내기 (.xlsx)",
+    }),
+  );
   expect(exportRoster).toHaveBeenCalledTimes(1);
   expect(saveFile).toHaveBeenCalledTimes(1);
   expect(
@@ -581,12 +590,12 @@ test("임시 직원에게는 원본 명단과 출석부를 숨긴다", async () 
   await user.click(
     await screen.findByRole("button", { name: "명단·출석부 내보내기" }),
   );
-  const dialog = screen.getByRole("dialog", { name: "결과 명단 내보내기" });
+  const dialog = screen.getByRole("dialog", { name: "명단·출석부 내보내기" });
   expect(
-    within(dialog).queryByRole("radio", { name: "원본 명단" }),
+    within(dialog).queryByRole("radio", { name: /원본 명단/ }),
   ).not.toBeInTheDocument();
   expect(
-    within(dialog).queryByRole("radio", { name: "출석부" }),
+    within(dialog).queryByRole("radio", { name: /출석부/ }),
   ).not.toBeInTheDocument();
 });
 
@@ -597,15 +606,22 @@ test("직원이 출석부를 고르면 출석부 규칙대로 칸과 안내 문�
   await user.click(
     await screen.findByRole("button", { name: "명단·출석부 내보내기" }),
   );
-  const dialog = screen.getByRole("dialog", { name: "결과 명단 내보내기" });
-  const kindGroup = within(dialog).getByRole("group", { name: "명단 종류" });
+  const dialog = screen.getByRole("dialog", { name: "명단·출석부 내보내기" });
+  const kindGroup = within(dialog).getByRole("radiogroup", {
+    name: "1. 내보낼 문서 종류",
+  });
   expect(
     within(kindGroup)
       .getAllByRole<HTMLInputElement>("radio")
       .map((radio) => radio.labels?.[0]?.textContent),
-  ).toEqual(["게시용 강좌별", "게시용 회원별", "원본 명단", "출석부"]);
+  ).toEqual([
+    "원본 명단강좌별 시트 · 당첨자·대기자 나란히",
+    "게시용 명단 (강좌별)강좌별 시트 · 기관 게시판용 명단",
+    "게시용 명단 (회원별)회원 가나다순 1줄 요약 명단",
+    "출석부강좌별 시트 · 당첨자 가나다순 출석부",
+  ]);
 
-  await user.click(within(kindGroup).getByRole("radio", { name: "출석부" }));
+  await user.click(within(kindGroup).getByRole("radio", { name: /출석부/ }));
   expect(
     within(dialog).getByText(
       "2026년 2학기에서 선발을 마감한 강좌의 당첨자만 들어갑니다. 대기자와 포기한 신청은 넣지 않고, 자리 보장 색칠도 하지 않습니다.",
@@ -613,7 +629,7 @@ test("직원이 출석부를 고르면 출석부 규칙대로 칸과 안내 문�
   ).toBeInTheDocument();
 
   const includeGroup = within(dialog).getByRole("group", {
-    name: "더 넣을 칸",
+    name: "추가 칸",
   });
   const memberNoInclude = within(includeGroup).getByRole("checkbox", {
     name: "회원번호",
@@ -631,7 +647,7 @@ test("직원이 출석부를 고르면 출석부 규칙대로 칸과 안내 문�
 
   const maskGroup = within(dialog).getByRole("group", { name: "가릴 칸" });
   expect(
-    within(maskGroup).getByRole("checkbox", { name: "이름" }),
+    within(maskGroup).getByRole("checkbox", { name: "이름 가림 (홍○동)" }),
   ).not.toBeChecked();
   const memberNoMask = within(maskGroup).getByRole("checkbox", {
     name: "회원번호",
@@ -648,12 +664,22 @@ test("직원이 출석부를 고르면 출석부 규칙대로 칸과 안내 문�
   expect(memberNoMask).toBeEnabled();
   await user.click(memberNoMask);
 
-  await user.click(within(dialog).getByRole("button", { name: "내보내기" }));
+  await user.selectOptions(
+    within(dialog).getByLabelText("가림 글자"),
+    "asterisk",
+  );
+  expect(
+    within(maskGroup).getByRole("checkbox", { name: "이름 가림 (홍*동)" }),
+  ).toBeInTheDocument();
+
+  await user.click(
+    within(dialog).getByRole("button", { name: "출석부 내보내기 (.xlsx)" }),
+  );
   expect(exportRoster).toHaveBeenCalledWith(1, {
     kind: "attendance",
     include: ["member_no"],
     mask: ["member_no"],
-    maskChar: "circle",
+    maskChar: "asterisk",
   });
   expect(saveFile).toHaveBeenCalledWith(
     "2026년 2학기 출석부.xlsx",
@@ -671,7 +697,7 @@ test("확정 받기가 켜진 학기에서 출석부를 고르면 확정한 당�
   await user.click(
     await screen.findByRole("button", { name: "명단·출석부 내보내기" }),
   );
-  const dialog = screen.getByRole("dialog", { name: "결과 명단 내보내기" });
+  const dialog = screen.getByRole("dialog", { name: "명단·출석부 내보내기" });
   await user.click(within(dialog).getByRole("radio", { name: /출석부/ }));
 
   expect(

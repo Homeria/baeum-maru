@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+import type { MaskCharCode } from "../../../api/generated/MaskCharCode";
 import type { RosterColumnCode } from "../../../api/generated/RosterColumnCode";
 import type { RosterKindCode } from "../../../api/generated/RosterKindCode";
 import { saveFile } from "../../../api/saveFile";
@@ -6,13 +7,13 @@ import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { Checkbox } from "../../../components/ui/Checkbox";
-import { Radio } from "../../../components/ui/Radio";
 import {
   COLUMN_LABELS,
   KIND_RULES,
   MASK_CHAR_LABELS,
   MASK_CHARS,
   ROSTER_KINDS,
+  ROSTER_KIND_CARD_TITLES,
   ROSTER_KIND_LABELS,
   exportRequest,
   isIncluded,
@@ -24,23 +25,20 @@ import {
   type RosterChoices,
 } from "./rosterChoices";
 import { exportRoster } from "./rostersApi";
-import styles from "./SelectionResultsPage.module.css";
+import styles from "./RosterExportDialog.module.css";
 
-/** 명단 종류마다 모양 설명(BR-P2~P4, BR-P12~P13). */
+/** 명단 종류 카드 설명(BR-P2~P4, BR-P12~P13). */
 const KIND_HINTS: Record<RosterKindCode, string> = {
-  raw: "강좌마다 시트 하나. 당첨자와 대기자를 나란히 두고 대기 순번을 붙입니다.",
-  posted_by_course:
-    "강좌마다 시트 하나. 큰 글씨로 당첨자 다음에 대기자를 순번대로 둡니다.",
-  posted_by_member:
-    "회원 한 명이 한 줄(가나다순). 강좌마다 결과 칸을 따로 둡니다.",
-  attendance:
-    "강좌마다 시트 하나. 당첨자와 수업 날짜 칸을 채워 A4 가로로 인쇄합니다.",
+  raw: "강좌별 시트 · 당첨자·대기자 나란히",
+  posted_by_course: "강좌별 시트 · 기관 게시판용 명단",
+  posted_by_member: "회원 가나다순 1줄 요약 명단",
+  attendance: "강좌별 시트 · 당첨자 가나다순 출석부",
 };
 
 /** {@link RosterExportDialog}의 속성. */
 export interface RosterExportDialogProps {
   termId: number;
-  /** 파일 이름에 쓴다. 예: 2027년 1학기 */
+  /** 파일 이름과 안내에 쓴다. 예: 2027년 1학기 */
   termName: string;
   /** 원본 명단을 내보낼 수 있는 역할인지(BR-P10). 아니면 원본을 보여 주지 않는다. */
   canExportRaw: boolean;
@@ -54,10 +52,10 @@ export interface RosterExportDialogProps {
 }
 
 /**
- * 결과 명단 내보내기 모달 대화상자(BR-P1~P13).
+ * 명단·출석부 내보내기 모달 대화상자(BR-P1~P13).
  *
- * 명단 종류를 고르고, 넣을 칸과 가릴 칸, 가림 글자를 고른다. 내보내면 호스트에서 파일을 받아
- * 이 PC의 저장 창을 띄운다(ADR 0018). 고른 것은 이 PC에 기억한다.
+ * 2×2 카드로 문서 종류를 고르고, 개인정보 포함 및 가림 설정 상자에서 추가 칸·가릴 칸·가림 글자를
+ * 고른다. 내보내면 호스트에서 Excel 파일을 받아 이 PC의 저장 창을 띄운다(ADR 0018).
  */
 export function RosterExportDialog({
   termId,
@@ -81,7 +79,14 @@ export function RosterExportDialog({
   const [error, setError] = useState<string | null>(null);
   const exportButtonRef = useRef<HTMLButtonElement>(null);
 
+  const kindGroupId = useId();
+  const includeGroupId = useId();
+  const maskGroupId = useId();
+  const maskCharId = useId();
+
   const rule = KIND_RULES[kind];
+  const maskSymbol = MASK_CHAR_LABELS[choices.maskChar];
+
   const chooseKind = (next: RosterKindCode) => {
     setKind(next);
     setChoices(rememberedChoices(localStorage, next));
@@ -131,15 +136,16 @@ export function RosterExportDialog({
   return (
     <ModalDialog
       open
-      size="md"
-      title="결과 명단 내보내기"
+      size="lg"
+      title="명단·출석부 내보내기"
+      subtitle={`${termName} 기준 · 개인정보가 담긴 파일은 사용 후 안전하게 관리하세요.`}
       busy={busy}
       initialFocusRef={exportButtonRef}
       onClose={onCancel}
       footer={
         <>
           <Button variant="secondary" disabled={busy} onClick={onCancel}>
-            그만두기
+            취소
           </Button>
           <Button
             ref={exportButtonRef}
@@ -148,77 +154,157 @@ export function RosterExportDialog({
             busyLabel="만드는 중…"
             onClick={() => void submit()}
           >
-            내보내기
+            {ROSTER_KIND_LABELS[kind]} 내보내기 (.xlsx)
           </Button>
         </>
       }
     >
-      <div className={styles.dialogBody}>
-        <p className={styles.dialogDesc}>{description}</p>
+      <div className={styles.body}>
+        <section className={styles.section}>
+          <h2 id={kindGroupId} className={styles.sectionTitle}>
+            1. 내보낼 문서 종류
+          </h2>
+          <div
+            role="radiogroup"
+            aria-labelledby={kindGroupId}
+            className={styles.kindGrid}
+          >
+            {kinds.map((candidate) => {
+              const selected = kind === candidate;
+              return (
+                <label
+                  key={candidate}
+                  className={[
+                    styles.kindCard,
+                    selected ? styles.kindCardSelected : "",
+                    busy ? styles.kindCardDisabled : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  <input
+                    type="radio"
+                    name="roster-kind"
+                    className={styles.srOnlyRadio}
+                    checked={selected}
+                    disabled={busy}
+                    onChange={() => chooseKind(candidate)}
+                  />
+                  <span
+                    className={[
+                      styles.radioDot,
+                      selected ? styles.radioDotSelected : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    aria-hidden="true"
+                  />
+                  <span className={styles.kindCardText}>
+                    <span
+                      className={[
+                        styles.kindCardTitle,
+                        selected ? styles.kindCardTitleSelected : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      {ROSTER_KIND_CARD_TITLES[candidate]}
+                    </span>
+                    <span className={styles.kindCardHint}>
+                      {KIND_HINTS[candidate]}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <p className={styles.kindDescription}>{description}</p>
+        </section>
 
-        <fieldset className={styles.exportGroup} disabled={busy}>
-          <legend className={styles.exportLegend}>명단 종류</legend>
-          <div className={styles.exportStack}>
-            {kinds.map((candidate) => (
-              <Radio
-                key={candidate}
-                name="roster-kind"
-                label={ROSTER_KIND_LABELS[candidate]}
-                description={KIND_HINTS[candidate]}
-                checked={kind === candidate}
-                onChange={() => chooseKind(candidate)}
-              />
-            ))}
-          </div>
-        </fieldset>
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>2. 개인정보 포함 및 가림 설정</h2>
+          <div className={styles.privacyBox}>
+            <div
+              role="group"
+              aria-labelledby={includeGroupId}
+              className={styles.optionRow}
+            >
+              <span id={includeGroupId} className={styles.rowLabel}>
+                추가 칸
+              </span>
+              <div className={styles.checkboxGroup}>
+                {rule.optional.map((column) => (
+                  <Checkbox
+                    key={column}
+                    label={
+                      rule.alwaysMasked.includes(column)
+                        ? `${COLUMN_LABELS[column]} (늘 가림)`
+                        : COLUMN_LABELS[column]
+                    }
+                    checked={choices.include.includes(column)}
+                    disabled={busy}
+                    onChange={(event) =>
+                      setIncluded(column, event.target.checked)
+                    }
+                  />
+                ))}
+              </div>
+            </div>
 
-        <fieldset className={styles.exportGroup} disabled={busy}>
-          <legend className={styles.exportLegend}>더 넣을 칸</legend>
-          <div className={styles.exportChoices}>
-            {rule.optional.map((column) => (
-              <Checkbox
-                key={column}
-                label={
-                  rule.alwaysMasked.includes(column)
-                    ? `${COLUMN_LABELS[column]} (늘 가림)`
-                    : COLUMN_LABELS[column]
-                }
-                checked={choices.include.includes(column)}
-                onChange={(event) => setIncluded(column, event.target.checked)}
-              />
-            ))}
-          </div>
-        </fieldset>
+            <div className={styles.maskRow}>
+              <div
+                role="group"
+                aria-labelledby={maskGroupId}
+                className={styles.maskLeft}
+              >
+                <span id={maskGroupId} className={styles.rowLabel}>
+                  가릴 칸
+                </span>
+                <div className={styles.checkboxGroup}>
+                  {rule.maskable.map((column) => (
+                    <Checkbox
+                      key={column}
+                      label={
+                        column === "name"
+                          ? `이름 가림 (홍${maskSymbol}동)`
+                          : COLUMN_LABELS[column]
+                      }
+                      checked={choices.mask.includes(column)}
+                      disabled={busy || !isIncluded(kind, choices, column)}
+                      onChange={(event) =>
+                        setMasked(column, event.target.checked)
+                      }
+                    />
+                  ))}
+                </div>
+              </div>
 
-        <fieldset className={styles.exportGroup} disabled={busy}>
-          <legend className={styles.exportLegend}>가릴 칸</legend>
-          <div className={styles.exportChoices}>
-            {rule.maskable.map((column) => (
-              <Checkbox
-                key={column}
-                label={COLUMN_LABELS[column]}
-                checked={choices.mask.includes(column)}
-                disabled={!isIncluded(kind, choices, column)}
-                onChange={(event) => setMasked(column, event.target.checked)}
-              />
-            ))}
+              <div className={styles.maskCharBox}>
+                <label htmlFor={maskCharId} className={styles.rowLabel}>
+                  가림 글자
+                </label>
+                <select
+                  id={maskCharId}
+                  className={styles.maskCharSelect}
+                  value={choices.maskChar}
+                  disabled={busy}
+                  onChange={(event) =>
+                    setChoices({
+                      ...choices,
+                      maskChar: event.target.value as MaskCharCode,
+                    })
+                  }
+                >
+                  {MASK_CHARS.map((candidate) => (
+                    <option key={candidate} value={candidate}>
+                      {MASK_CHAR_LABELS[candidate]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
           </div>
-          <div className={styles.exportChoices}>
-            <span className={styles.exportLegend}>가림 글자</span>
-            {MASK_CHARS.map((candidate) => (
-              <Radio
-                key={candidate}
-                name="mask-char"
-                label={MASK_CHAR_LABELS[candidate]}
-                checked={choices.maskChar === candidate}
-                onChange={() => setChoices({ ...choices, maskChar: candidate })}
-              />
-            ))}
-          </div>
-          <p className={styles.exportHint}>
-            예: 홍길동 → 홍{MASK_CHAR_LABELS[choices.maskChar]}동
-          </p>
-        </fieldset>
+        </section>
 
         {error && <NoticeBanner tone="error" message={error} />}
       </div>

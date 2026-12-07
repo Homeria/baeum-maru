@@ -532,37 +532,3 @@
   display: flex;
   justify-content: flex-end;
 }
-
-.exportGroup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.exportLegend {
-  padding: 0;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text);
-}
-
-.exportStack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.exportChoices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
-}
-
-.exportHint {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
