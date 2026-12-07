@@ -12,7 +12,7 @@ use baeum_server::run_mode::{RunMode, RunModeState};
 
 use crate::remote::{
     HostConnection, Stored, Tunnel, compare, computer_name, forgotten, normalize_address, read,
-    remember, save_failed, seen_host, write,
+    remember, request_approval, save_failed, seen_host, write,
 };
 
 /// `remote_settings` 명령의 응답.
@@ -129,6 +129,22 @@ pub async fn connect_host(
         })
 }
 
+/// 이어진 호스트에 이 PC의 승인을 요청한다(BR-K15, BR-K18). `connect_host` 뒤에 부른다.
+///
+/// 기기 증표와 승인 번호, 호스트의 인증서를 기억한다. 화면은 `remote_settings`로 다시 읽는다.
+///
+/// # Errors
+///
+/// 접속 모드가 아니거나, 호스트가 받지 않거나, 저장하지 못하면 화면에 보여 줄 문장.
+#[tauri::command]
+pub async fn request_device_approval(
+    state: State<'_, RunModeState>,
+    tunnel: State<'_, Tunnel>,
+    name: String,
+) -> Result<(), String> {
+    request_approval(&tunnel, remote_data_dir(&state)?, &name).await
+}
+
 /// 승인을 요청하며 받은 기기 증표와 승인 번호를 기억한다.
 ///
 /// # Errors
@@ -149,7 +165,7 @@ pub fn save_device_request(
     write(data_dir, &stored).map_err(save_failed)
 }
 
-/// 기기 증표와 승인 번호를 버린다. 거절·만료되었거나 승인을 취소당했을 때.
+/// 기기 증표와 승인 번호, 호스트의 인증서 지문을 버린다. 거절·만료되었거나 승인을 취소당했을 때.
 ///
 /// # Errors
 ///
@@ -160,6 +176,7 @@ pub fn clear_device_request(state: State<'_, RunModeState>) -> Result<(), String
     let stored = Stored {
         device_token: None,
         approval_code: None,
+        certificate_fingerprint: None,
         ..read(data_dir)
     };
     write(data_dir, &stored).map_err(save_failed)

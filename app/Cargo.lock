@@ -249,6 +249,10 @@ version = "0.1.0"
 dependencies = [
  "baeum-domain",
  "baeum-server",
+ "getrandom 0.4.3",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
  "rcgen",
  "serde",
  "serde_json",

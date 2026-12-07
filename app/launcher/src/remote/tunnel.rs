@@ -11,6 +11,7 @@ use baeum_domain::CertificateFingerprint;
 use tokio::io::copy_bidirectional;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{OnceCell, watch};
+use tokio_rustls::client::TlsStream;
 
 use super::tls;
 
@@ -87,6 +88,23 @@ impl Tunnel {
             fingerprint,
         }));
         Ok(HostConnection::Connected)
+    }
+
+    /// 이어진 호스트와 새로 연결하고 그 인증서 지문을 함께 돌려준다.
+    ///
+    /// # Errors
+    ///
+    /// 이어진 호스트가 없거나 붙지 못하면 오류.
+    pub(super) async fn host_stream(
+        &self,
+    ) -> io::Result<(TlsStream<TcpStream>, CertificateFingerprint)> {
+        let target = self.target.borrow().clone();
+        let Target {
+            address,
+            fingerprint,
+        } = target.ok_or(io::ErrorKind::NotConnected)?;
+        let stream = tls::connect(&address, self.host_port, fingerprint).await?;
+        Ok((stream, fingerprint))
     }
 
     /// 입구를 연다. 이미 열었으면 그대로 둔다.

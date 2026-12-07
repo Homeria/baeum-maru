@@ -24,7 +24,8 @@ pub(crate) struct Stored {
     /// 승인받아 이어진 호스트. 이 칸이 생기기 전 파일이면 없고, 다음에 이어질 때 채운다.
     #[serde(default)]
     pub(crate) host: Option<StoredHost>,
-    /// 승인받은 호스트의 인증서 지문(BR-K18). 이 호스트에만 붙는다.
+    /// 기기 증표를 준 호스트의 인증서 지문(BR-K18). 증표와 함께 기억하고 함께 버린다. 있으면 이
+    /// 호스트에만 붙는다.
     #[serde(default)]
     pub(crate) certificate_fingerprint: Option<String>,
 }

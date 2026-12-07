@@ -19,6 +19,11 @@ api-docs = ["baeum-server/api-docs"]
 [dependencies]
 baeum-domain = { version = "0.1.0", path = "../domain" }
 baeum-server = { version = "0.1.0", path = "../server" }
+# ADR 0029: 호스트에 승인을 요청한다. 서버(axum)가 이미 쓰는 것이다
+getrandom = "0.4.3"
+http-body-util = "0.1.5"
+hyper = { version = "1.12.0", features = ["client", "http1"] }
+hyper-util = { version = "0.1.21", features = ["tokio"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite-bundled"] }
@@ -36,6 +41,7 @@ ts-rs = "12"
 tauri-build = { version = "2", features = [] }
 
 [dev-dependencies]
+hyper = { version = "1.12.0", features = ["server"] }
 rcgen = { version = "0.14.11", default-features = false, features = ["crypto", "aws_lc_rs"] }
 tempfile = "3"
 
