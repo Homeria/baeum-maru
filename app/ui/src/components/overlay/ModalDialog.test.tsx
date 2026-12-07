@@ -216,3 +216,39 @@ test("오른쪽 위 닫기(×) 버튼으로 닫을 수 있고 busy가 참이면 
   await user.click(disabledClose);
   expect(onClose).toHaveBeenCalledTimes(1);
 });
+
+test("부제목을 표시하고 isDirty가 참이면 닫기 전 확인 대화상자를 띄운다", async () => {
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+
+  render(
+    <ModalDialog
+      open
+      title="과목 고치기"
+      subtitle="서예 정보를 고칩니다."
+      isDirty
+      cancelLabel="취소"
+      onClose={onClose}
+      footer={<Button variant="primary">과목 저장</Button>}
+    >
+      <p>입력 칸</p>
+    </ModalDialog>,
+  );
+
+  expect(screen.getByText("서예 정보를 고칩니다.")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "취소" }));
+  expect(
+    screen.getByRole("dialog", { name: "저장하지 않은 내용이 있습니다" }),
+  ).toBeInTheDocument();
+  expect(onClose).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("button", { name: "계속 편집" }));
+  expect(
+    screen.queryByRole("dialog", { name: "저장하지 않은 내용이 있습니다" }),
+  ).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "대화상자 닫기" }));
+  await user.click(screen.getByRole("button", { name: "버리고 닫기" }));
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
