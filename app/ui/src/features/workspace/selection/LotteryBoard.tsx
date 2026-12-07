@@ -53,6 +53,7 @@ export function LotteryBoard({
     lottery,
     shown,
     shuffling,
+    switching,
     asking,
     setAsking,
     error,
@@ -62,6 +63,7 @@ export function LotteryBoard({
   } = useLotteryBoard(termId, course.id, onShufflingChange);
   const cancelAskRef = useRef<HTMLButtonElement>(null);
   const title = courseName(course);
+  const busy = draw.isPending || close.isPending || switching;
 
   if (lottery.isPending) {
     return (
@@ -155,6 +157,7 @@ export function LotteryBoard({
                       variant="dangerSolid"
                       busy={draw.isPending}
                       busyLabel="뽑는 중…"
+                      disabled={switching}
                       onClick={() => draw.mutate()}
                     >
                       멈춤
@@ -165,6 +168,7 @@ export function LotteryBoard({
                       variant="primary"
                       busy={draw.isPending}
                       busyLabel="뽑는 중…"
+                      disabled={busy}
                       onClick={() => start(data)}
                     >
                       추첨 시작
@@ -175,6 +179,7 @@ export function LotteryBoard({
                       variant="primary"
                       busy={draw.isPending}
                       busyLabel="처리하는 중…"
+                      disabled={busy}
                       onClick={() => start(data)}
                     >
                       전원 당첨
@@ -183,7 +188,7 @@ export function LotteryBoard({
                     <Button
                       type="button"
                       variant="secondary"
-                      disabled={close.isPending}
+                      disabled={busy}
                       onClick={() => setAsking("redraw")}
                     >
                       다시 추첨
@@ -198,12 +203,7 @@ export function LotteryBoard({
                           ? "primary"
                           : "secondary"
                       }
-                      disabled={
-                        data.stage !== "drawn" ||
-                        shuffling ||
-                        draw.isPending ||
-                        close.isPending
-                      }
+                      disabled={data.stage !== "drawn" || shuffling || busy}
                       onClick={() => setAsking("close")}
                     >
                       선발 마감

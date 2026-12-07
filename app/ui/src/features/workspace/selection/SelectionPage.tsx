@@ -318,7 +318,6 @@ export function SelectionPage({
             <div className={styles.boardSide}>
               {selectedCourse ? (
                 <LotteryBoard
-                  key={selectedCourse.id}
                   termId={current.id}
                   course={selectedCourse}
                   position={selectedIndex + 1}
@@ -348,7 +347,6 @@ export function SelectionPage({
 
       {audienceOpen && isHost && canRunLottery && selectedCourse && (
         <AudienceLotteryView
-          key={`audience-${selectedCourse.id}`}
           termId={current.id}
           termName={current.name}
           course={selectedCourse}
