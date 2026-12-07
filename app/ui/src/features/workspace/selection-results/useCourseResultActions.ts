@@ -95,10 +95,8 @@ export function useCourseResultActions(courseId: number) {
       queryKey: ["selection-result", courseId],
     });
     void queryClient.invalidateQueries({ queryKey: ["course-statuses"] });
-    void queryClient.invalidateQueries({ queryKey: ["closed-courses"] });
     // 신청 탭의 신청 상태와 인원, 추첨 탭의 결과가 바뀐다
     void queryClient.invalidateQueries({ queryKey: ["applications"] });
-    void queryClient.invalidateQueries({ queryKey: ["applicationCounts"] });
     void queryClient.invalidateQueries({ queryKey: ["lottery", courseId] });
   };
 

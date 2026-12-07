@@ -1,17 +1,7 @@
 import { getJson, postNoContent } from "../../../api/client";
-import type { ClosedCourseListResponse } from "../../../api/generated/ClosedCourseListResponse";
 import type { ContactResultCode } from "../../../api/generated/ContactResultCode";
 import type { CorrectConfirmationRequest } from "../../../api/generated/CorrectConfirmationRequest";
 import type { CourseResultResponse } from "../../../api/generated/CourseResultResponse";
-
-/** 이 학기에서 선발을 마감한 강좌들의 인원과 빈자리를 받는다. 강좌 id 순. */
-export function listClosedCourses(
-  termId: number,
-): Promise<ClosedCourseListResponse> {
-  return getJson<ClosedCourseListResponse>(
-    `/api/terms/${termId}/selection-results`,
-  );
-}
 
 /**
  * 마감한 강좌 하나의 선발 결과(당첨, 대기, 포기)를 받는다.

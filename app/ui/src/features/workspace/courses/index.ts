@@ -5,19 +5,11 @@ export {
   type CourseViewToggleProps,
 } from "./CourseViewToggle";
 export { TermSetupDialog, type TermSetupDialogProps } from "./TermSetupDialog";
-export {
-  listApplicationCounts,
-  listCourses,
-  listCourseStatuses,
-  listSelections,
-} from "./api";
+export { listCourses, listCourseStatuses } from "./api";
 export { courseName, scheduleSummary, weekdayLabel } from "./courseFormData";
 export {
   STAGE_LABELS,
-  countLabel,
-  countsByCourse,
   courseStatusesById,
   isOverCapacity,
-  stagesByCourse,
   totalApplications,
 } from "./courseStatusData";

@@ -1,5 +1,4 @@
 import type { AdditionalOutcomeResponse } from "../../../api/generated/AdditionalOutcomeResponse";
-import type { ClosedCourseResponse } from "../../../api/generated/ClosedCourseResponse";
 import type { ApplicationRuleCode } from "../../../api/generated/ApplicationRuleCode";
 import type { CoursePrioritiesRequest } from "../../../api/generated/CoursePrioritiesRequest";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
@@ -96,15 +95,6 @@ export function priorityRequests(
       ? []
       : [{ courseId, reasonIds: [...reasonIds] }];
   });
-}
-
-/** 강좌 id로 찾는, 선발 마감한 강좌에 지금 추가 신청을 받으면 어떻게 되는지(BR-X2). */
-export function additionalByCourse(
-  closed: readonly ClosedCourseResponse[],
-): ReadonlyMap<number, AdditionalOutcomeResponse> {
-  return new Map(
-    closed.map((course) => [course.courseId, course.nextAdditional]),
-  );
 }
 
 /** 추가 신청 결과의 화면 글자. 예: `바로 당첨`, `대기 3번째` */

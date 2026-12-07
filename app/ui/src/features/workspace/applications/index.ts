@@ -3,7 +3,6 @@ export { CourseSlotList, type CourseSlotListProps } from "./CourseSlotList";
 export { RuleViolationDialog } from "./RuleViolationDialog";
 export { useTermApplicationData } from "./useTermApplicationData";
 export {
-  additionalByCourse,
   isTermEnded,
   priorityRequests,
   submittedNotice,

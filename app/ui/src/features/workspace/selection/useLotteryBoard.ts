@@ -48,7 +48,6 @@ export function useLotteryBoard(
     void queryClient.invalidateQueries({
       queryKey: ["course-statuses", termId],
     });
-    void queryClient.invalidateQueries({ queryKey: ["selections", termId] });
     void queryClient.invalidateQueries({ queryKey: ["applications"] });
   };
 

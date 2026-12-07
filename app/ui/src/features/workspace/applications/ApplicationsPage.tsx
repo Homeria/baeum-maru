@@ -144,12 +144,6 @@ export function ApplicationsPage() {
       void queryClient.invalidateQueries({
         queryKey: ["course-statuses", termId],
       });
-      void queryClient.invalidateQueries({
-        queryKey: ["applicationCounts", termId],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["closed-courses", termId],
-      });
     },
     onError: (failure) => {
       if (failure instanceof HostError && failure.code === "RULES_BROKEN") {
@@ -181,9 +175,6 @@ export function ApplicationsPage() {
       });
       void queryClient.invalidateQueries({
         queryKey: ["course-statuses", termId],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["applicationCounts", termId],
       });
     },
     onError: (failure) => {
@@ -219,9 +210,6 @@ export function ApplicationsPage() {
           queryKey: ["course-statuses", termId],
         });
         void queryClient.invalidateQueries({
-          queryKey: ["selections", termId],
-        });
-        void queryClient.invalidateQueries({
           queryKey: ["lottery", application.courseId],
         });
       }
@@ -235,7 +223,6 @@ export function ApplicationsPage() {
       void queryClient.invalidateQueries({
         queryKey: ["course-statuses", termId],
       });
-      void queryClient.invalidateQueries({ queryKey: ["selections", termId] });
     },
   });
 
