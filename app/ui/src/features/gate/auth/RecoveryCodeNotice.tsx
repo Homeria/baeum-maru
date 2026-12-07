@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { APP_VERSION } from "../../../api/client";
 import {
   SplitAuthLayout,
   type SplitAuthStep,
@@ -10,9 +11,11 @@ import { formatKoreanDate } from "../../../lib/dates";
 import authStyles from "../../../components/shell/gateForm.module.css";
 
 const SETUP_RECOVERY_STEPS: readonly SplitAuthStep[] = [
-  { label: "관리자 계정 만들기", status: "done" },
+  { label: "기관·관리자 등록", status: "done" },
   { label: "복구 코드 보관", status: "current" },
-  { label: "기초 정보 미리 넣기", status: "upcoming" },
+  { label: "강의실 등록", status: "upcoming" },
+  { label: "과목 등록", status: "upcoming" },
+  { label: "우선 배정 사유 등록", status: "upcoming" },
 ];
 
 const PIN_RECOVERY_STEPS: readonly SplitAuthStep[] = [
@@ -31,9 +34,9 @@ export interface RecoveryCodeNoticeProps {
 }
 
 /**
- * 복구 코드를 한 번 보여 주고 인쇄해 두라고 안내한다 (BR-K11, BR-K12).
+ * 복구 코드를 한 번 보여 주고 인쇄·복사해 두라고 안내한다 (BR-K11, BR-K12).
  *
- * 코드는 다시 볼 수 없어서, 적어 두었다고 확인해야 다음으로 넘어간다.
+ * 코드는 다시 볼 수 없어서, 보관했다고 확인해야 다음으로 넘어간다.
  */
 export function RecoveryCodeNotice({
   code,
@@ -41,21 +44,43 @@ export function RecoveryCodeNotice({
   onDone,
 }: RecoveryCodeNoticeProps) {
   const [kept, setKept] = useState(false);
+  const [copyMessage, setCopyMessage] = useState<{
+    tone: "neutral" | "error";
+    text: string;
+  } | null>(null);
   const issuedOn = formatKoreanDate();
   const isSetup = mode === "setup";
 
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopyMessage({ tone: "neutral", text: "복구 코드를 복사했습니다." });
+    } catch {
+      setCopyMessage({
+        tone: "error",
+        text: "복사하지 못했습니다. 직접 적어 두거나 인쇄해 주세요.",
+      });
+    }
+  };
+
   return (
     <SplitAuthLayout
-      panelTitle={isSetup ? "처음 설정" : "PIN 복구"}
-      panelDescription="관리자가 PIN을 잊었을 때 이 코드로 PIN을 다시 정할 수 있습니다."
+      panelTitle={isSetup ? "초기 설정 (2 / 5)" : "PIN 복구"}
+      panelDescription="PIN을 잊었을 때 쓸 복구 코드를 안전한 곳에 보관합니다."
       steps={isSetup ? SETUP_RECOVERY_STEPS : PIN_RECOVERY_STEPS}
-      cardTitle="배움마루 복구 코드"
-      cardSubtitle="관리자가 PIN을 잊었을 때 이 코드로 PIN을 다시 정합니다."
+      panelFooter={isSetup ? `호스트 PC · ${APP_VERSION}` : undefined}
+      cardTitle="복구 코드를 보관해 주세요"
+      cardSubtitle="관리자가 PIN을 잊었을 때 이 코드로 다시 정할 수 있습니다."
     >
       <section className={`${authStyles.stack} ${authStyles.sheet}`}>
-        <p className={authStyles.code} aria-label={`복구 코드 ${code}`}>
-          {code}
-        </p>
+        <div className={authStyles.codeBox}>
+          <p className={authStyles.codeLabel}>
+            일회용 복구 코드 (다시 볼 수 없음)
+          </p>
+          <p className={authStyles.codeValue} aria-label={`복구 코드 ${code}`}>
+            {code}
+          </p>
+        </div>
 
         <p className={`${authStyles.hint} ${authStyles.printOnly}`}>
           만든 날: {issuedOn}. 한 번 쓰면 새 코드가 나오고 이 코드는 못 씁니다.
@@ -66,24 +91,29 @@ export function RecoveryCodeNotice({
         </ol>
 
         <div className={`${authStyles.stack} ${authStyles.noPrint}`}>
-          <NoticeBanner
-            tone="error"
-            title="이 코드는 지금만 보입니다"
-            message="인쇄하거나 적어서 다른 사람이 보지 않는 곳(서랍, 금고 등)에 두세요."
-          />
+          <div className={authStyles.confirmBox}>
+            <Checkbox
+              label="복구 코드를 안전한 곳에 보관했습니다"
+              checked={kept}
+              onChange={(event) => setKept(event.target.checked)}
+            />
+          </div>
 
-          <Checkbox
-            label="인쇄하거나 적어 두었습니다"
-            checked={kept}
-            onChange={(event) => setKept(event.target.checked)}
-          />
+          {copyMessage && (
+            <NoticeBanner tone={copyMessage.tone} message={copyMessage.text} />
+          )}
 
           <div className={authStyles.actionsBetween}>
-            <Button variant="secondary" onClick={() => window.print()}>
-              인쇄
-            </Button>
+            <div className={authStyles.actionGroup}>
+              <Button variant="secondary" onClick={() => void copyCode()}>
+                복구 코드 복사
+              </Button>
+              <Button variant="secondary" onClick={() => window.print()}>
+                인쇄
+              </Button>
+            </div>
             <Button variant="primary" disabled={!kept} onClick={onDone}>
-              다음
+              다음으로
             </Button>
           </div>
         </div>

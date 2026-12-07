@@ -3,9 +3,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { PriorityReasonResponse } from "../../../api/generated/PriorityReasonResponse";
 import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import { Card } from "../../../components/surface/Card";
+import {
+  DataTable,
+  type DataTableColumn,
+} from "../../../components/surface/DataTable";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import { Checkbox } from "../../../components/ui/Checkbox";
 import { StatusPill } from "../../../components/ui/StatusPill";
 import { TextField } from "../../../components/ui/TextField";
 import {
@@ -16,9 +19,6 @@ import {
 } from "../../workspace/priority-reasons";
 import styles from "./SetupBasicsPage.module.css";
 
-// 민감정보에 해당하지 않는 기본 추천 사유만 둔다(BR-S3, BR-S15, docs/privacy-notice.md 제23조)
-const PRESET_PRIORITY_REASON = "지난 학기 반장";
-
 /** {@link PriorityReasonsCard}의 속성. */
 export interface PriorityReasonsCardProps {
   reasons: readonly PriorityReasonResponse[];
@@ -27,7 +27,7 @@ export interface PriorityReasonsCardProps {
   onRetry: () => void;
 }
 
-/** 처음 설정 3단계의 우선 배정 사유 카드. */
+/** 처음 설정 5단계의 우선 배정 사유 등록 카드. */
 export function PriorityReasonsCard({
   reasons,
   loading,
@@ -38,7 +38,6 @@ export function PriorityReasonsCard({
   const [name, setName] = useState("");
   const [errors, setErrors] =
     useState<PriorityReasonFormErrors>(NO_FORM_ERRORS);
-  const [togglingPreset, setTogglingPreset] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const nameInput = useRef<HTMLInputElement | null>(null);
 
@@ -55,34 +54,6 @@ export function PriorityReasonsCard({
       setErrors(priorityReasonFormErrorsFrom(failure));
       nameInput.current?.focus();
     },
-  });
-
-  const togglePreset = useMutation({
-    mutationFn: async ({
-      existing,
-      checked,
-    }: {
-      existing: PriorityReasonResponse | undefined;
-      checked: boolean;
-    }) => {
-      if (checked && !existing) {
-        await createPriorityReason({
-          name: PRESET_PRIORITY_REASON,
-          method: "guaranteed",
-        });
-      } else if (!checked && existing) {
-        await deletePriorityReason(existing.id);
-      }
-    },
-    onMutate: () => {
-      setTogglingPreset(true);
-      setErrors(NO_FORM_ERRORS);
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["priority-reasons"] });
-    },
-    onError: (failure) => setErrors(priorityReasonFormErrorsFrom(failure)),
-    onSettled: () => setTogglingPreset(false),
   });
 
   const remove = useMutation({
@@ -106,28 +77,52 @@ export function PriorityReasonsCard({
     add.mutate(name);
   };
 
-  const presetExisting = reasons.find(
-    (reason) => reason.name === PRESET_PRIORITY_REASON,
-  );
-  const presetChecked = presetExisting !== undefined;
-  const customReasons = reasons.filter(
-    (reason) => reason.name !== PRESET_PRIORITY_REASON,
-  );
+  const columns: readonly DataTableColumn<PriorityReasonResponse>[] = [
+    {
+      key: "name",
+      header: "사유 이름",
+      isRowHeader: true,
+      render: (reason) => reason.name,
+    },
+    {
+      key: "method",
+      header: "배정 방식",
+      width: "26%",
+      render: () => "자리 보장",
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      width: "96px",
+      isAction: true,
+      render: (reason) => (
+        <Button
+          size="sm"
+          variant="danger"
+          aria-label={`${reason.name} 삭제`}
+          disabled={deletingId === reason.id}
+          onClick={() => remove.mutate(reason.id)}
+        >
+          삭제
+        </Button>
+      ),
+    },
+  ];
 
   return (
     <Card
-      title="우선 배정 사유"
-      actions={
-        <span className={styles.countBadge}>{reasons.length}개 선택됨</span>
-      }
+      title="우선 배정 사유 등록 (선택)"
+      actions={<span className={styles.countBadge}>총 {reasons.length}개</span>}
     >
       <div className={styles.cardStack}>
         <form className={styles.reasonForm} onSubmit={submit} noValidate>
           <TextField
             id="setup-priority-reason-name"
             ref={nameInput}
-            label="사유 이름"
-            placeholder="예: 다자녀, 봉사자"
+            label="우선 배정 사유 이름"
+            required
+            placeholder="예: 지난 학기 반장, 신규 회원 우대 등"
             value={name}
             error={errors.fields.name}
             onChange={(event) => {
@@ -143,84 +138,37 @@ export function PriorityReasonsCard({
               type="submit"
               variant="primary"
               busy={add.isPending}
-              busyLabel="더하는 중…"
+              busyLabel="추가하는 중…"
             >
-              더하기
+              추가
             </Button>
           </div>
         </form>
 
         {errors.form && <NoticeBanner tone="error" message={errors.form} />}
 
-        {error ? (
-          <NoticeBanner
-            tone="error"
-            message={error}
-            actionLabel="다시 해 보기"
-            onAction={onRetry}
+        <div className={styles.tableScroll}>
+          <DataTable
+            caption="등록한 우선 배정 사유 목록"
+            columns={columns}
+            rows={reasons}
+            getRowKey={(reason) => reason.id}
+            loading={loading}
+            loadingText="우선 배정 사유를 불러오는 중…"
+            error={error}
+            onRetry={onRetry}
+            emptyMessage="아직 등록한 우선 배정 사유가 없습니다. 필요한 사유가 있으면 위에서 추가해 주세요."
           />
-        ) : loading ? (
-          <NoticeBanner message="우선 배정 사유를 불러오는 중…" />
-        ) : (
-          <>
-            <div
-              className={[
-                styles.presetRow,
-                presetChecked ? styles.presetRowChecked : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              <Checkbox
-                label={PRESET_PRIORITY_REASON}
-                checked={presetChecked}
-                disabled={togglingPreset}
-                onChange={(event) =>
-                  togglePreset.mutate({
-                    existing: presetExisting,
-                    checked: event.target.checked,
-                  })
-                }
-              />
-              <StatusPill tone={presetChecked ? "primary" : "neutral"}>
-                자리 보장
-              </StatusPill>
-            </div>
+        </div>
 
-            {customReasons.length > 0 && (
-              <ul
-                className={styles.customReasonList}
-                aria-label="직접 추가한 우선 배정 사유"
-              >
-                {customReasons.map((reason) => (
-                  <li key={reason.id} className={styles.customReasonRow}>
-                    <div className={styles.customReasonMain}>
-                      <span className={styles.customReasonName}>
-                        {reason.name}
-                      </span>
-                      <StatusPill tone="primary">자리 보장</StatusPill>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      aria-label={`${reason.name} 빼기`}
-                      disabled={deletingId === reason.id}
-                      onClick={() => remove.mutate(reason.id)}
-                    >
-                      빼기
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-
-        <p className={styles.reasonHint}>
-          추첨 없이 자리를 보장할 대상을 고르거나 위에서 직접 추가하세요. 민감한
-          사유(보훈·장애 등)는 기관 개인정보 안내·동의 절차를 확인한 뒤 직접
-          추가하세요.
-        </p>
+        <div className={styles.privacyBox}>
+          <p className={styles.privacyTitle}>개인정보 보호 안내</p>
+          <p className={styles.privacyText}>
+            사유 이름은 접수 화면에서만 고르며, 추첨·참관·선발 결과 화면에서는
+            사유 이름 없이 <StatusPill tone="turn">우선</StatusPill> 배지로만
+            표시됩니다.
+          </p>
+        </div>
       </div>
     </Card>
   );

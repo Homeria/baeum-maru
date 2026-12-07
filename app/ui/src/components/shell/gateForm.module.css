@@ -40,6 +40,23 @@
   gap: var(--space-2);
 }
 
+.actionGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.fullActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.fullActions > * {
+  inline-size: 100%;
+}
+
 .fieldset {
   margin: 0;
   padding: 0;
@@ -78,6 +95,41 @@
 }
 
 /* 복구 코드 안내 */
+
+.codeBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-turn-line);
+  border-radius: var(--radius-card);
+  background: var(--color-turn-bg);
+  text-align: center;
+}
+
+.codeLabel {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-turn);
+}
+
+.codeValue {
+  margin: 0;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 24px;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 2px;
+  color: var(--color-text);
+}
+
+.confirmBox {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
 
 .code {
   margin: 0;

@@ -95,7 +95,7 @@ export function SubjectsCard({
       key: "category",
       header: "분류",
       width: "34%",
-      render: (subject) => subject.category ?? "—",
+      render: (subject) => subject.category ?? "-",
     },
     {
       key: "name",
@@ -113,11 +113,11 @@ export function SubjectsCard({
         <Button
           size="sm"
           variant="danger"
-          aria-label={`${subject.name} 빼기`}
+          aria-label={`${subject.name} 삭제`}
           disabled={deletingId === subject.id}
           onClick={() => remove.mutate(subject.id)}
         >
-          빼기
+          삭제
         </Button>
       ),
     },
@@ -127,9 +127,9 @@ export function SubjectsCard({
 
   return (
     <Card
-      title="과목"
+      title="과목 등록 (선택)"
       actions={
-        <span className={styles.countBadge}>{subjects.length}개 등록됨</span>
+        <span className={styles.countBadge}>총 {subjects.length}개</span>
       }
     >
       <div className={styles.cardStack}>
@@ -141,7 +141,7 @@ export function SubjectsCard({
             }}
             label="분류"
             list={SUBJECT_CATEGORY_LIST_ID}
-            placeholder="예: 서예·미술"
+            placeholder="예: 취미여가"
             value={category}
             error={errors.fields.category}
             onChange={(event) => {
@@ -165,7 +165,7 @@ export function SubjectsCard({
             }}
             label="과목 이름"
             required
-            placeholder="예: 서예, 스마트폰"
+            placeholder="새 과목 이름 입력"
             value={name}
             error={errors.fields.name}
             onChange={(event) => {
@@ -182,9 +182,9 @@ export function SubjectsCard({
               type="submit"
               variant="primary"
               busy={add.isPending}
-              busyLabel="더하는 중…"
+              busyLabel="추가하는 중…"
             >
-              더하기
+              추가
             </Button>
           </div>
         </form>
@@ -201,7 +201,7 @@ export function SubjectsCard({
             loadingText="과목을 불러오는 중…"
             error={error}
             onRetry={onRetry}
-            emptyMessage="아직 등록한 과목이 없습니다. 위에서 과목 이름을 넣어 더해 주세요."
+            emptyMessage="아직 등록한 과목이 없습니다. 위에서 과목 이름을 넣어 추가해 주세요."
           />
         </div>
       </div>

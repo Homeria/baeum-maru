@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { HostError } from "../../../api/client";
+import { APP_VERSION, HostError } from "../../../api/client";
 import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import {
   SplitAuthLayout,
@@ -14,7 +14,7 @@ import authStyles from "../../../components/shell/gateForm.module.css";
 import { setup } from "./setupApi";
 import {
   EMPTY_SETUP_FORM,
-  checkPinConfirm,
+  checkSetupForm,
   firstErrorField,
   setupFormErrorsFrom,
   toSetupRequest,
@@ -24,9 +24,11 @@ import {
 } from "./setupFormData";
 
 const SETUP_STEPS: readonly SplitAuthStep[] = [
-  { label: "관리자 계정 만들기", status: "current" },
+  { label: "기관·관리자 등록", status: "current" },
   { label: "복구 코드 보관", status: "upcoming" },
-  { label: "기초 정보 미리 넣기", status: "upcoming" },
+  { label: "강의실 등록", status: "upcoming" },
+  { label: "과목 등록", status: "upcoming" },
+  { label: "우선 배정 사유 등록", status: "upcoming" },
 ];
 
 /** 처음 설정 1단계를 마친 결과. */
@@ -115,9 +117,9 @@ export function SetupPage({ onDone, footer }: SetupPageProps) {
     if (save.isPending) {
       return;
     }
-    const mismatch = checkPinConfirm(values);
-    if (mismatch) {
-      showErrors(mismatch);
+    const clientError = checkSetupForm(values);
+    if (clientError) {
+      showErrors(clientError);
       return;
     }
     pendingValuesRef.current = values;
@@ -126,14 +128,32 @@ export function SetupPage({ onDone, footer }: SetupPageProps) {
 
   return (
     <SplitAuthLayout
-      panelTitle="처음 설정"
-      panelDescription="관리자 계정과 복구 코드를 만든 뒤, 원하면 강의실·과목 같은 기초 정보를 미리 넣습니다."
+      panelTitle="초기 설정 (1 / 5)"
+      panelDescription="기관 이름과 첫 관리자 계정을 등록합니다."
       steps={SETUP_STEPS}
-      cardTitle="배움마루 처음 설정"
-      cardSubtitle="처음 쓰는 것이라 관리자 계정을 먼저 만듭니다. 관리자는 직원 계정을 만들고 관리합니다."
+      panelFooter={`호스트 PC · ${APP_VERSION}`}
+      cardTitle="기관 정보 및 관리자 등록"
+      cardSubtitle="왼쪽 메뉴에 표시될 기관 이름과 첫 관리자 계정을 입력합니다."
       cardFooter={footer}
     >
       <form className={authStyles.form} onSubmit={submit} noValidate>
+        <TextField
+          id="setup-organizationName"
+          ref={(element) => {
+            inputs.current.organizationName = element;
+          }}
+          label="기관 이름"
+          required
+          hint="로그인 화면과 왼쪽 메뉴에 보입니다. 40자까지 넣을 수 있습니다."
+          type="text"
+          autoComplete="organization"
+          enterKeyHint="next"
+          placeholder="예: 배움 문화센터"
+          autoFocus
+          value={values.organizationName}
+          error={errors.fields.organizationName}
+          onChange={(event) => change("organizationName", event.target.value)}
+        />
         <TextField
           id="setup-name"
           ref={(element) => {
@@ -144,8 +164,8 @@ export function SetupPage({ onDone, footer }: SetupPageProps) {
           hint="로그인할 때 이 이름을 고릅니다."
           type="text"
           autoComplete="off"
+          enterKeyHint="next"
           placeholder="예: 홍길동"
-          autoFocus
           value={values.name}
           error={errors.fields.name}
           onChange={(event) => change("name", event.target.value)}
@@ -155,12 +175,13 @@ export function SetupPage({ onDone, footer }: SetupPageProps) {
           ref={(element) => {
             inputs.current.pin = element;
           }}
-          label="PIN"
+          label="PIN (숫자 6~8자리)"
           required
-          hint="숫자 6~8자리. 관리자 PIN은 6자리 이상입니다."
+          hint="관리자 PIN은 숫자 6~8자리입니다."
           type="password"
           inputMode="numeric"
           autoComplete="new-password"
+          enterKeyHint="next"
           maxLength={8}
           value={values.pin}
           error={errors.fields.pin}
@@ -176,6 +197,7 @@ export function SetupPage({ onDone, footer }: SetupPageProps) {
           type="password"
           inputMode="numeric"
           autoComplete="new-password"
+          enterKeyHint="done"
           maxLength={8}
           value={values.pinConfirm}
           error={errors.fields.pinConfirm}
@@ -184,14 +206,14 @@ export function SetupPage({ onDone, footer }: SetupPageProps) {
 
         {errors.form && <NoticeBanner tone="error" message={errors.form} />}
 
-        <div className={authStyles.actions}>
+        <div className={authStyles.fullActions}>
           <Button
             type="submit"
             variant="primary"
             busy={save.isPending}
-            busyLabel="만드는 중…"
+            busyLabel="등록하는 중…"
           >
-            관리자 만들기
+            등록하고 다음으로
           </Button>
         </div>
       </form>
