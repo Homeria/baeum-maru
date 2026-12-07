@@ -17,7 +17,7 @@ export interface StaffFormValues {
   name: string;
   role: RoleCode;
   validUntil: string;
-  /** 새 직원 등록에서만 쓴다. */
+  /** 새 직원 등록과 관리자로 바꿀 때(BR-K4) 쓴다. */
   pin: string;
   pinConfirm: string;
   /** 고치기에서만 쓴다. */
@@ -74,16 +74,21 @@ export function toCreateStaffRequest(
   };
 }
 
-/** 고치기 요청 본문. */
+/** 고치기 요청 본문. 관리자가 아닌 직원을 관리자로 바꿀 때만 `pin`을 보낸다(BR-K4). */
 export function toUpdateStaffRequest(
   values: StaffFormValues,
+  previousRole: RoleCode,
 ): UpdateStaffRequest {
-  return {
+  const base: UpdateStaffRequest = {
     name: values.name,
     role: values.role,
     validUntil: values.validUntil === "" ? null : values.validUntil,
     disabled: values.disabled,
   };
+  if (previousRole !== "admin" && values.role === "admin") {
+    return { ...base, pin: values.pin };
+  }
+  return base;
 }
 
 export type StaffFormErrors = FormErrors<StaffField>;

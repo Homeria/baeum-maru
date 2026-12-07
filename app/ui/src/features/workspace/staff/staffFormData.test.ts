@@ -37,16 +37,44 @@ describe("요청 본문", () => {
     });
   });
 
-  test("고치기: 받은 직원으로 칸을 채우고 그대로 돌려보낸다", () => {
+  test("고치기: 받은 직원으로 칸을 채우고 역할이 그대로면 pin을 보내지 않는다", () => {
     const values = staffFormValuesFrom(STAFF);
+    const request = toUpdateStaffRequest(values, STAFF.role);
 
     expect(values.pin).toBe("");
-    expect(toUpdateStaffRequest(values)).toEqual({
+    expect(request).toEqual({
       name: "임시1",
       role: "temp_staff",
       validUntil: "2027-02-28",
       disabled: false,
     });
+    expect("pin" in request).toBe(false);
+  });
+
+  test("BR-K4 고치기: 관리자가 아닌 직원을 관리자로 바꿀 때만 pin을 보낸다", () => {
+    const values = {
+      ...staffFormValuesFrom(STAFF),
+      role: "admin" as const,
+      pin: "123456",
+      pinConfirm: "123456",
+    };
+
+    expect(toUpdateStaffRequest(values, STAFF.role)).toEqual({
+      name: "임시1",
+      role: "admin",
+      validUntil: "2027-02-28",
+      disabled: false,
+      pin: "123456",
+    });
+
+    const alreadyAdmin = toUpdateStaffRequest(values, "admin");
+    expect("pin" in alreadyAdmin).toBe(false);
+
+    const reverted = toUpdateStaffRequest(
+      { ...values, role: "staff" },
+      STAFF.role,
+    );
+    expect("pin" in reverted).toBe(false);
   });
 });
 
@@ -61,6 +89,20 @@ describe("staffFormErrorsFrom", () => {
 
     expect(staffFormErrorsFrom(error).fields).toEqual({
       name: "같은 이름의 직원이 있습니다",
+    });
+  });
+
+  test("PIN 형식 오류는 pin 칸에 붙인다", () => {
+    const error = new HostError(
+      422,
+      "입력을 확인해 주세요",
+      "INVALID_INPUT",
+      "BR-K4",
+      [{ field: "pin", message: "관리자 PIN은 숫자 6자리 이상이어야 합니다" }],
+    );
+
+    expect(staffFormErrorsFrom(error).fields).toEqual({
+      pin: "관리자 PIN은 숫자 6자리 이상이어야 합니다",
     });
   });
 
