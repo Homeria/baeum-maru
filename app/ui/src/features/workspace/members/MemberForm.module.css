@@ -10,6 +10,12 @@
   gap: var(--space-3);
 }
 
+.stackCol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 .genderGroup {
   display: flex;
   flex-direction: column;

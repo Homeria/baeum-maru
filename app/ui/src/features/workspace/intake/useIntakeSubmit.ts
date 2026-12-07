@@ -6,7 +6,9 @@ import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { RuleViolationResponse } from "../../../api/generated/RuleViolationResponse";
 import type { ChosenPriorities } from "../applications";
 import {
+  createMember,
   firstErrorField,
+  toMemberRequest,
   type MemberField,
   type MemberFormErrors,
   type MemberFormValues,
@@ -15,6 +17,7 @@ import { submitIntake } from "./api";
 import {
   intakeFormErrorsFrom,
   intakeSubmittedNotice,
+  memberOnlyNotice,
   toIntakeRequest,
 } from "./intakeData";
 
@@ -36,7 +39,7 @@ export interface IntakeSubmitInput {
 }
 
 /**
- * 신규 접수 저장과 규칙 위반 예외 처리 흐름.
+ * 신규 접수 저장(강좌 1개 이상)과 회원만 추가(강좌 0개) 및 규칙 위반 예외 처리 흐름.
  *
  * 규칙에 걸리면 예외 사유 대화상자를 열고, 입력 오류가 나면 첫 오류 칸으로 커서를 옮긴다.
  */
@@ -57,13 +60,17 @@ export function useIntakeSubmit({
   const [notice, setNotice] = useState<readonly string[] | null>(null);
 
   const mutation = useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       member,
       courseIds,
       overrideReason,
       previews,
-    }: IntakeSubmitInput) =>
-      submitIntake(
+    }: IntakeSubmitInput) => {
+      if (courseIds.length === 0) {
+        await createMember(toMemberRequest(member));
+        return { kind: "memberOnly" as const };
+      }
+      const response = await submitIntake(
         termId ?? 0,
         toIntakeRequest({
           member,
@@ -73,31 +80,39 @@ export function useIntakeSubmit({
           canAssign,
           additional: previews,
         }),
-      ),
-    onSuccess: (response, { member, previews }) => {
+      );
+      return { kind: "intake" as const, response };
+    },
+    onSuccess: (result, { member, previews }) => {
       setViolations(null);
       setReasonError(null);
       onResetForm();
-      setNotice(
-        intakeSubmittedNotice(
-          member.name,
-          member.memberNo,
-          response.items,
-          previews,
-          courses,
-        ),
-      );
+      if (result.kind === "memberOnly") {
+        setNotice([memberOnlyNotice(member.name, member.memberNo)]);
+      } else {
+        setNotice(
+          intakeSubmittedNotice(
+            member.name,
+            member.memberNo,
+            result.response.items,
+            previews,
+            courses,
+          ),
+        );
+      }
       onFocusField("memberNo");
       void queryClient.invalidateQueries({ queryKey: ["members"] });
-      void queryClient.invalidateQueries({
-        queryKey: ["course-statuses", termId],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["applicationCounts", termId],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["closed-courses", termId],
-      });
+      if (result.kind === "intake") {
+        void queryClient.invalidateQueries({
+          queryKey: ["course-statuses", termId],
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ["applicationCounts", termId],
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ["closed-courses", termId],
+        });
+      }
     },
     onError: (failure) => {
       if (failure instanceof HostError && failure.code === "RULES_BROKEN") {

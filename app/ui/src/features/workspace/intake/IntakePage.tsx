@@ -3,11 +3,14 @@ import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
+import { formatPhoneNumber } from "../../../lib/phone";
 import { useCan } from "../../gate/auth";
 import {
-  CourseChoiceList,
+  CourseSlotList,
   RuleViolationDialog,
-  toggleChoice,
+  clearSlotFrom,
+  pickSlotCourse,
+  prunePriorities,
   togglePriority,
   useTermApplicationData,
   type ChosenPriorities,
@@ -20,20 +23,16 @@ import {
   type MemberFormValues,
 } from "../members";
 import { TermBar } from "../terms";
-import { IntakeBar } from "./IntakeBar";
 import { hasIntakeInput } from "./intakeData";
 import styles from "./IntakePage.module.css";
+import { useDuplicateMemberCheck } from "./useDuplicateMemberCheck";
 import { useIntakeSubmit } from "./useIntakeSubmit";
 
-const EMPTY_APPLIED_IDS: ReadonlySet<number> = new Set();
-
 /**
- * 신규 접수 탭. 처음 온 사람의 회원 정보와 신청할 강좌를 한 화면에서 받아
- * 한 트랜잭션으로 저장한다.
+ * 신규 접수 탭. 처음 온 사람의 회원 정보와 신청할 강좌를 한 화면에서 받아 저장한다.
  *
- * 왼쪽 카드에서 새 회원 정보를 입력하고 오른쪽에서 강좌와 우선 배정 사유를 고른다.
- * 저장에 성공하면 방금 접수한 요약을 알리고 입력을 비운 뒤 첫 칸으로 커서를 돌려
- * 다음 사람을 바로 받을 수 있게 한다.
+ * 왼쪽 카드에서 새 회원 정보를 입력하며 기존 회원 중복 여부를 바로 확인하고,
+ * 오른쪽 단계형 슬롯에서 강좌와 우선 배정 사유를 고른다. 강좌를 고르지 않으면 회원만 등록한다.
  */
 export function IntakePage() {
   const formId = useId();
@@ -64,6 +63,8 @@ export function IntakePage() {
     additional,
     termEnded,
   } = useTermApplicationData(selectedTermId);
+
+  const duplicateCheck = useDuplicateMemberCheck(values, canIntake);
 
   const submit = useIntakeSubmit({
     termId,
@@ -97,7 +98,7 @@ export function IntakePage() {
   }
   if (!current) {
     return (
-      <NoticeBanner message="아직 등록된 학기가 없습니다. 강좌 탭에서 학기와 강좌를 먼저 등록해 주세요." />
+      <NoticeBanner message="아직 등록된 학기가 없습니다. 학기 탭에서 학기를 먼저 등록해 주세요." />
     );
   }
 
@@ -131,13 +132,6 @@ export function IntakePage() {
     if (!canIntake || submit.isPending) {
       return;
     }
-    if (chosen.length === 0) {
-      setErrors((prev) => ({
-        ...prev,
-        form: "신청할 강좌를 하나 이상 골라 주세요",
-      }));
-      return;
-    }
     submit.clearNotice();
     setErrors((prev) => ({ ...prev, form: null }));
     submit.mutate({
@@ -147,6 +141,38 @@ export function IntakePage() {
       previews: additional,
     });
   };
+
+  const trimmedName = values.name.trim();
+  const headerBadge =
+    current.maxApplications !== null
+      ? `${chosen.length} / 최대 ${current.maxApplications}개 선택됨`
+      : `${chosen.length}개 선택됨`;
+
+  const banner = (
+    <>
+      {errors.form && <NoticeBanner tone="error" message={errors.form} />}
+      {!errors.form && submit.notice && (
+        <NoticeBanner message={submit.notice.join(" / ")} />
+      )}
+    </>
+  );
+
+  const footerLeft =
+    trimmedName !== "" ? (
+      chosen.length > 0 ? (
+        <span>
+          {trimmedName} · 새 회원 + 강좌 {chosen.length}개 신청
+        </span>
+      ) : (
+        <span>{trimmedName} · 새 회원만 등록</span>
+      )
+    ) : chosen.length > 0 ? (
+      <span>새 회원 + 강좌 {chosen.length}개 신청</span>
+    ) : (
+      <span className={styles.muted}>
+        새 회원 정보를 적고 필요하면 강좌를 골라 주세요.
+      </span>
+    );
 
   return (
     <div className={styles.page}>
@@ -162,42 +188,63 @@ export function IntakePage() {
         notice={null}
         onNotice={() => undefined}
         canEdit={false}
+        showActions={false}
+        compactMeta
+        summary="앞 칸 강좌를 바꾸면 뒤 칸은 다시 고릅니다"
       />
 
       <div className={styles.content}>
         <div className={styles.memberSide}>
           <Card
-            title="새 회원 정보"
-            subtitle="처음 온 사람의 정보를 적은 뒤 오른쪽에서 강좌를 고르세요"
-            actions={
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={!hasInput || submit.isPending}
-                onClick={resetAll}
-              >
-                입력 비우기
-              </Button>
-            }
+            title="1. 새 회원 정보"
+            subtitle="회원 등록과 강좌 신청을 한 번에 마칩니다."
+            className={styles.memberCard}
           >
-            <form
-              id={formId}
-              className={styles.memberForm}
-              onSubmit={handleSubmit}
-              aria-label="새 회원 정보"
-              noValidate
-            >
-              <MemberFields
-                values={values}
-                fieldErrors={errors.fields}
-                onChange={changeMember}
-                onInputRef={(field, element) => {
-                  inputs.current[field] = element;
-                }}
-                disabled={!canIntake}
-              />
-            </form>
+            <div className={styles.memberCardBody}>
+              <form
+                id={formId}
+                className={styles.memberForm}
+                onSubmit={handleSubmit}
+                aria-label="새 회원 정보"
+                noValidate
+              >
+                <MemberFields
+                  layout="stack"
+                  values={values}
+                  fieldErrors={errors.fields}
+                  onChange={changeMember}
+                  onInputRef={(field, element) => {
+                    inputs.current[field] = element;
+                  }}
+                  disabled={!canIntake}
+                />
+              </form>
+
+              <div
+                role="status"
+                className={
+                  duplicateCheck.status === "duplicate"
+                    ? styles.duplicateWarn
+                    : styles.duplicateBox
+                }
+              >
+                {duplicateCheck.status === "duplicate" ? (
+                  <>
+                    이미 등록된 회원이 있습니다:{" "}
+                    {duplicateCheck.match.member.name} (
+                    {duplicateCheck.match.member.memberNo} ·{" "}
+                    {formatPhoneNumber(duplicateCheck.match.member.phoneNumber)}
+                    ). 기존 회원은 신청 탭에서 접수해 주세요.
+                  </>
+                ) : duplicateCheck.status === "clear" ? (
+                  "같은 이름·연락처 중복 확인됨 (기존 회원 없음)"
+                ) : duplicateCheck.status === "checking" ? (
+                  "기존 회원 중복 여부를 확인하는 중입니다…"
+                ) : (
+                  "이름과 연락처를 입력하면 기존 회원 중복 여부를 자동으로 확인합니다."
+                )}
+              </div>
+            </div>
           </Card>
         </div>
 
@@ -210,49 +257,69 @@ export function IntakePage() {
               onAction={() => void courses.refetch()}
             />
           ) : courses.data && courseCounts ? (
-            <>
-              <CourseChoiceList
-                courses={courses.data.items}
-                counts={courseCounts}
-                showBuilding={showBuilding}
-                selectable={canIntake && !submit.isPending}
-                chosen={chosen}
-                appliedIds={EMPTY_APPLIED_IDS}
-                stages={stages}
-                additional={additional}
-                termEnded={termEnded}
-                rules={current}
-                canOverride={canOverride}
-                showRuleHints={canIntake}
-                onToggle={(id) => {
-                  setChosen((prev) => toggleChoice(prev, id));
-                  setPriorities((prev) => {
-                    const next = new Map(prev);
-                    next.delete(id);
-                    return next;
-                  });
-                  setErrors((prev) => ({ ...prev, form: null }));
-                }}
-              />
-
-              <IntakeBar
-                formId={formId}
-                chosen={chosen}
-                courses={courses.data.items}
-                reasons={reasonItems}
-                priorities={priorities}
-                onTogglePriority={(courseId, reasonId) =>
-                  setPriorities((prev) =>
-                    togglePriority(prev, courseId, reasonId),
-                  )
-                }
-                additional={additional}
-                memberName={values.name}
-                busy={submit.isPending && submit.violations === null}
-                error={errors.form}
-                notice={submit.notice}
-              />
-            </>
+            <CourseSlotList
+              key={current.id}
+              courses={courses.data.items}
+              counts={courseCounts}
+              stages={stages}
+              additional={additional}
+              termEnded={termEnded}
+              showBuilding={showBuilding}
+              rules={current}
+              reasons={reasonItems}
+              canAssign={canAssign}
+              canOverride={canOverride}
+              selectable={canIntake && !submit.isPending}
+              chosen={chosen}
+              priorities={priorities}
+              onPickSlot={(slotIndex, courseId) => {
+                submit.clearNotice();
+                setErrors((prev) => ({ ...prev, form: null }));
+                const nextChosen = pickSlotCourse(chosen, slotIndex, courseId);
+                setChosen(nextChosen);
+                setPriorities((prev) => prunePriorities(prev, nextChosen));
+              }}
+              onClearSlot={(slotIndex) => {
+                const nextChosen = clearSlotFrom(chosen, slotIndex);
+                setChosen(nextChosen);
+                setPriorities((prev) => prunePriorities(prev, nextChosen));
+              }}
+              onTogglePriority={(courseId, reasonId) =>
+                setPriorities((prev) =>
+                  togglePriority(prev, courseId, reasonId),
+                )
+              }
+              headerBadge={headerBadge}
+              guidanceText="강좌를 고르지 않으면 회원만 추가됩니다. 규칙 예외가 필요하면 오른쪽 위 '규칙에 걸린 강좌도 보기'를 켜세요."
+              banner={banner}
+              footerLeft={footerLeft}
+              footerRight={
+                <>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={!hasInput || submit.isPending}
+                    onClick={resetAll}
+                  >
+                    입력 비우기
+                  </Button>
+                  <Button
+                    type="submit"
+                    form={formId}
+                    variant="primary"
+                    busy={submit.isPending && submit.violations === null}
+                    busyLabel={
+                      chosen.length > 0 ? "접수하는 중…" : "등록하는 중…"
+                    }
+                    disabled={!canIntake || submit.isPending}
+                  >
+                    {chosen.length > 0
+                      ? "회원 등록하고 신청하기"
+                      : "회원만 등록하기"}
+                  </Button>
+                </>
+              }
+            />
           ) : (
             <NoticeBanner message="강좌를 불러오는 중입니다…" />
           )}

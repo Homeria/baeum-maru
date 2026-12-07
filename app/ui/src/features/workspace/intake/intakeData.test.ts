@@ -4,9 +4,11 @@ import type { AdditionalOutcomeResponse } from "../../../api/generated/Additiona
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import { EMPTY_MEMBER_FORM } from "../members";
 import {
+  findDuplicateMember,
   hasIntakeInput,
   intakeFormErrorsFrom,
   intakeSubmittedNotice,
+  memberOnlyNotice,
   toIntakeRequest,
 } from "./intakeData";
 
@@ -172,4 +174,45 @@ test("완료 요약은 새 회원 이름·번호와 일반·추가 신청 결과
       SAMPLE_COURSES,
     ),
   ).toEqual(["김영희 (M016)님을 등록했습니다", "요가: 추가 신청, 바로 당첨"]);
+});
+
+test("기존 회원 중복 판별은 회원번호 일치와 이름·연락처(하이픈 무시) 일치를 모두 찾는다", () => {
+  const existing = [
+    {
+      id: 1,
+      memberNo: "26-00141",
+      name: "김가나",
+      phoneNumber: "01012345678",
+      birthDate: null,
+      gender: null,
+    },
+  ];
+
+  expect(
+    findDuplicateMember(existing, {
+      memberNo: "26-00141",
+      name: "다른이름",
+      phoneNumber: "010-9999-8888",
+    })?.kind,
+  ).toBe("memberNo");
+
+  expect(
+    findDuplicateMember(existing, {
+      memberNo: "26-00999",
+      name: "김가나",
+      phoneNumber: "010-1234-5678",
+    })?.kind,
+  ).toBe("nameAndPhone");
+
+  expect(
+    findDuplicateMember(existing, {
+      memberNo: "26-00999",
+      name: "한소라",
+      phoneNumber: "010-8234-5678",
+    }),
+  ).toBeNull();
+
+  expect(memberOnlyNotice("한소라", "26-00148")).toBe(
+    "한소라 (26-00148)님을 새 회원으로 등록했습니다",
+  );
 });
