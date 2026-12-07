@@ -11,6 +11,7 @@ use baeum_server::backup::Backups;
 use baeum_server::{backup, broken_db, handover, run_mode, startup, version};
 
 use crate::data_dir::DataDir;
+use crate::remote::Tunnel;
 
 /// 데이터 폴더와 실행 모드를 정하고, 모드에 맞게 켠다.
 ///
@@ -27,6 +28,8 @@ pub(crate) fn run(app: &mut App) -> Result<(), Box<dyn Error>> {
     // ADR 0021: 호스트일 때만 DB를 열고 서버와 백업을 켠다. 아직 고르지 않았으면 화면이 묻는다
     let mode = run_mode::resolve(data_dir.path());
     app.manage(run_mode::RunModeState::new(data_dir.path(), mode));
+    // 접속 모드의 화면이 호스트에 붙을 때 연다 (BR-K18)
+    app.manage(Tunnel::new(baeum_server::PORT, baeum_server::TLS_PORT));
     // BR-H1: 넘기는 중이면 서버 없이 DB만 열어 넘기기 파일을 만든다. 그 밖에는 None을 맡긴다
     let handing_over = (mode == Some(run_mode::RunMode::HandingOver)).then(|| {
         tauri::async_runtime::block_on(handover::prepare(

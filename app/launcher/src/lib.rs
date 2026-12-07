@@ -40,6 +40,7 @@ pub fn run() {
             commands::host_screen::open_device_request_count,
             commands::remote::remote_settings,
             commands::remote::save_host_address,
+            commands::remote::connect_host,
             commands::remote::save_device_request,
             commands::remote::clear_device_request,
             commands::remote::remember_approved,

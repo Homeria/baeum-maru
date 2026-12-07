@@ -11,8 +11,8 @@ use ts_rs::TS;
 use baeum_server::run_mode::{RunMode, RunModeState};
 
 use crate::remote::{
-    Stored, compare, computer_name, forgotten, normalize_address, read, remember, save_failed,
-    seen_host, write,
+    HostConnection, Stored, Tunnel, compare, computer_name, forgotten, normalize_address, read,
+    remember, save_failed, seen_host, write,
 };
 
 /// `remote_settings` 명령의 응답.
@@ -76,6 +76,57 @@ pub fn save_host_address(state: State<'_, RunModeState>, address: &str) -> Resul
     };
     write(data_dir, &stored).map_err(save_failed)?;
     Ok(address)
+}
+
+/// 호스트에 이어 본 결과.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum HostConnectionResponse {
+    /// 이어졌다. 이 PC의 47800으로 요청하면 호스트로 간다.
+    Connected,
+    /// 호스트에 닿지 않는다.
+    Unreachable,
+    /// 승인받은 호스트가 아니다(BR-K18). 붙으려면 `forget_host` 뒤 다시 승인받는다.
+    OtherCertificate,
+}
+
+impl From<HostConnection> for HostConnectionResponse {
+    fn from(connection: HostConnection) -> Self {
+        match connection {
+            HostConnection::Connected => HostConnectionResponse::Connected,
+            HostConnection::Unreachable => HostConnectionResponse::Unreachable,
+            HostConnection::OtherCertificate => HostConnectionResponse::OtherCertificate,
+        }
+    }
+}
+
+/// 기억한 주소의 호스트에 암호화 통로를 잇는다(BR-K18). 앱을 켰을 때와 주소를 바꿨을 때 부른다.
+///
+/// # Errors
+///
+/// 접속 모드가 아니거나, 주소를 아직 넣지 않았거나, 통로를 열지 못하면 화면에 보여 줄 문장.
+#[tauri::command]
+pub async fn connect_host(
+    state: State<'_, RunModeState>,
+    tunnel: State<'_, Tunnel>,
+) -> Result<HostConnectionResponse, String> {
+    let stored = read(remote_data_dir(&state)?);
+    let address = stored
+        .host_address
+        .ok_or("호스트 주소를 먼저 넣어 주세요")?;
+    let approved = stored.certificate_fingerprint.as_deref();
+    tunnel
+        .connect(address, approved)
+        .await
+        .map(HostConnectionResponse::from)
+        .map_err(|error| {
+            tracing::error!(%error, "통로를 열지 못했습니다");
+            format!(
+                "이 PC에서 통신할 준비를 하지 못했습니다. 다른 프로그램이 포트 {}을 쓰고 있을 수 있습니다",
+                baeum_server::PORT
+            )
+        })
 }
 
 /// 승인을 요청하며 받은 기기 증표와 승인 번호를 기억한다.

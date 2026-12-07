@@ -25,7 +25,9 @@ sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2.8"
 time = { version = "0.3.55", features = ["local-offset", "macros", "serde", "serde-human-readable"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time"] }
+# ADR 0029: 접속하는 PC가 호스트와 암호화해서 주고받는다
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_lc_rs"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 ts-rs = "12"
@@ -34,6 +36,7 @@ ts-rs = "12"
 tauri-build = { version = "2", features = [] }
 
 [dev-dependencies]
+rcgen = { version = "0.14.11", default-features = false, features = ["crypto", "aws_lc_rs"] }
 tempfile = "3"
 
 [lints]
