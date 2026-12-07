@@ -5,7 +5,6 @@ import {
   SplitAuthLayout,
   type SplitAuthStep,
 } from "../../../components/shell/SplitAuthLayout";
-import { Card } from "../../../components/surface/Card";
 import { Button } from "../../../components/ui/Button";
 import { listPriorityReasons } from "../../workspace/priority-reasons";
 import { listRooms } from "../../workspace/rooms";
@@ -120,45 +119,40 @@ export function SetupBasicsPage({ onDone }: SetupBasicsPageProps) {
         )}
       </div>
 
-      <Card>
-        <div
-          className={[
-            styles.footerBar,
-            step === "rooms" ? styles.footerBarEnd : "",
-          ]
-            .filter(Boolean)
-            .join(" ")}
-        >
-          {step === "rooms" && (
-            <Button variant="primary" onClick={() => goStep("subjects")}>
-              다음: 과목 &gt;
+      <div
+        className={[
+          styles.footerBar,
+          step === "rooms" ? styles.footerBarEnd : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        {step === "rooms" && (
+          <Button variant="primary" onClick={() => goStep("subjects")}>
+            다음: 과목 &gt;
+          </Button>
+        )}
+        {step === "subjects" && (
+          <>
+            <Button variant="secondary" onClick={() => goStep("rooms")}>
+              &lt; 이전: 강의실
             </Button>
-          )}
-          {step === "subjects" && (
-            <>
-              <Button variant="secondary" onClick={() => goStep("rooms")}>
-                &lt; 이전: 강의실
-              </Button>
-              <Button
-                variant="primary"
-                onClick={() => goStep("priorityReasons")}
-              >
-                다음: 우선 배정 사유 &gt;
-              </Button>
-            </>
-          )}
-          {step === "priorityReasons" && (
-            <>
-              <Button variant="secondary" onClick={() => goStep("subjects")}>
-                &lt; 이전: 과목
-              </Button>
-              <Button variant="primary" onClick={onDone}>
-                설정 마치고 시작하기
-              </Button>
-            </>
-          )}
-        </div>
-      </Card>
+            <Button variant="primary" onClick={() => goStep("priorityReasons")}>
+              다음: 우선 배정 사유 &gt;
+            </Button>
+          </>
+        )}
+        {step === "priorityReasons" && (
+          <>
+            <Button variant="secondary" onClick={() => goStep("subjects")}>
+              &lt; 이전: 과목
+            </Button>
+            <Button variant="primary" onClick={onDone}>
+              설정 마치고 시작하기
+            </Button>
+          </>
+        )}
+      </div>
     </SplitAuthLayout>
   );
 }

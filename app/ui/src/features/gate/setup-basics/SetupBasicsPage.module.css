@@ -100,6 +100,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .footerBarEnd {
