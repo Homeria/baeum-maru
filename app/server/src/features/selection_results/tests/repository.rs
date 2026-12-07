@@ -170,7 +170,8 @@ async fn closed_courses_lists_only_closed_with_counts() {
         .await
         .unwrap();
 
-    let courses = closed_courses(&f.pool, f.term_id).await.unwrap();
+    let mut tx = f.pool.begin().await.unwrap();
+    let courses = closed_courses(&mut tx, f.term_id).await.unwrap();
 
     assert_eq!(courses.len(), 1);
     assert_eq!(courses[0].course_id, f.course_id);

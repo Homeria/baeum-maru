@@ -1,5 +1,4 @@
-//! 선발 결과: 마감한 강좌 목록은 `/api/terms/{termId}/selection-results`,
-//! 강좌 하나는 `/api/courses/{id}/selection-result`, 포기·연락 결과·바로잡기는
+//! 선발 결과: 강좌 하나는 `/api/courses/{id}/selection-result`, 포기·연락 결과·바로잡기는
 //! `/api/applications/{id}/withdrawal`, `/contacts`, `/withdrawal-correction`, 확정과 그 바로잡기는
 //! `/confirmation`, `/confirmation-correction`.
 //!
@@ -18,16 +17,13 @@ use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
 use super::dto::{
-    ClosedCourseListResponse, ClosedCourseResponse, ContactRequest, CorrectConfirmationRequest,
-    CorrectWithdrawalRequest, CourseResultResponse, SelectedResponse, WaitingResponse,
-    WithdrawRequest, WithdrawnResponse,
+    ContactRequest, CorrectConfirmationRequest, CorrectWithdrawalRequest, CourseResultResponse,
+    SelectedResponse, WaitingResponse, WithdrawRequest, WithdrawnResponse,
 };
 use super::error::{ChangeSelectionError, CourseResultError};
 use super::repository;
-use super::service;
 use super::service::changes as selection_changes;
 use crate::features::auth::middleware::CurrentStaff;
-use crate::features::terms::repository as terms;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::field_error;
 use crate::http::error::{ApiError, ErrorResponse};
@@ -40,10 +36,6 @@ where
     SqlitePool: FromRef<S>,
 {
     Router::new()
-        .route(
-            "/api/terms/{term_id}/selection-results",
-            get(list_closed_courses),
-        )
         .route("/api/courses/{id}/selection-result", get(get_course_result))
         .route(
             "/api/applications/{id}/withdrawal",
@@ -65,39 +57,6 @@ where
             "/api/applications/{id}/confirmation-correction",
             notifies(post(correct_confirmation), notices, ChangeKind::Selection),
         )
-}
-
-/// 학기에서 선발을 마감한 강좌들의 인원. 학기가 없으면 404.
-#[utoipa::path(
-    get,
-    path = "/api/terms/{term_id}/selection-results",
-    tag = "selection-results",
-    params(("term_id" = i64, Path, description = "학기 id")),
-    responses(
-        (status = 200, body = ClosedCourseListResponse),
-        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
-        (status = 404, description = "학기가 없음", body = ErrorResponse),
-        (status = 500, description = "서버 오류", body = ErrorResponse),
-    ),
-)]
-async fn list_closed_courses(
-    State(db): State<SqlitePool>,
-    term_id: Result<Path<i64>, PathRejection>,
-) -> Result<Json<ClosedCourseListResponse>, ApiError> {
-    let Path(term_id) = term_id?;
-    terms::get(&db, term_id)
-        .await
-        .map_err(ApiError::internal)?
-        .ok_or(ApiError::TermNotFound)?;
-    let courses = service::closed_courses(&db, term_id)
-        .await
-        .map_err(ApiError::internal)?;
-    Ok(Json(ClosedCourseListResponse {
-        items: courses
-            .into_iter()
-            .map(ClosedCourseResponse::from)
-            .collect(),
-    }))
 }
 
 /// 마감한 강좌 하나의 선발 결과. 마감 전이면 409.

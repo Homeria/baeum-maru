@@ -40,7 +40,6 @@ macro_rules! change_columns {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClosedCourse {
     pub course_id: i64,
-    pub capacity: Capacity,
     pub selected: usize,
     /// 당첨자 중 아직 확정하지 않은 사람(BR-C2). 확정 받기를 끈 학기면 0.
     pub unconfirmed: usize,

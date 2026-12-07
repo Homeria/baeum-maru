@@ -14,7 +14,6 @@ use crate::test_support::http::{app, app_as, from_approved_pc, get, json_body, p
 
 /// 정원 2명인 강좌에 접수됨 신청 셋. 강좌를 만들 수 없는 역할도 시험하려고 DB에 바로 넣는다.
 struct Setup {
-    term_id: i64,
     course_id: i64,
 }
 
@@ -38,7 +37,7 @@ async fn setup(db: &SqlitePool, applicants: usize) -> Setup {
             .await
             .unwrap();
     }
-    Setup { term_id, course_id }
+    Setup { course_id }
 }
 
 impl Setup {
@@ -101,12 +100,7 @@ async fn br_s7_draws_and_shows_drawn_order() {
     assert_eq!(drawn["stage"], "drawn");
     assert_eq!(drawn["selectedCount"], 2);
     assert_eq!(member_nos(&drawn), ["12-00001", "12-00002", "12-00003"]);
-    assert_eq!(s.lottery(router.clone()).await, drawn);
-    let selections_uri = format!("/api/terms/{}/selections", s.term_id);
-    assert_eq!(
-        json_body(get(router, &selections_uri).await).await,
-        json!({ "items": [{ "courseId": s.course_id, "stage": "drawn" }] })
-    );
+    assert_eq!(s.lottery(router).await, drawn);
 }
 
 #[tokio::test]
@@ -176,7 +170,7 @@ async fn temp_staff_and_read_only_can_view_but_not_draw() {
 }
 
 #[tokio::test]
-async fn no_applicants_and_missing_course_or_term() {
+async fn no_applicants_and_missing_course() {
     let (_dir, db, router) = app().await;
     let s = setup(&db, 0).await;
 
@@ -185,18 +179,12 @@ async fn no_applicants_and_missing_course_or_term() {
     assert_eq!(body["code"], "NO_APPLICANTS");
 
     let missing = Setup {
-        term_id: s.term_id + 100,
         course_id: s.course_id + 100,
     };
     assert_eq!(missing.draw(router.clone()).await.0, StatusCode::NOT_FOUND);
     assert_eq!(missing.close(router.clone()).await, StatusCode::NOT_FOUND);
-    let response = get(router.clone(), &missing.lottery_uri()).await;
+    let response = get(router, &missing.lottery_uri()).await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    let selections_uri = format!("/api/terms/{}/selections", missing.term_id);
-    assert_eq!(
-        get(router, &selections_uri).await.status(),
-        StatusCode::NOT_FOUND
-    );
 }
 
 /// 접수한 순서로 `count`건의 신청에 자리 보장 사유를 붙인다. 붙인 신청 id를 돌려준다.

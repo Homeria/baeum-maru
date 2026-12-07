@@ -2831,68 +2831,6 @@
         }
       }
     },
-    "/api/terms/{term_id}/application-counts": {
-      "get": {
-        "tags": [
-          "applications"
-        ],
-        "summary": "이 학기 강좌별 유효한 신청 인원. 학기가 없으면 404.",
-        "operationId": "list_application_counts",
-        "parameters": [
-          {
-            "name": "term_id",
-            "in": "path",
-            "description": "학기 id",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApplicationCountListResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "본문이나 주소의 모양이 틀림",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "학기가 없음",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "서버 오류",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/terms/{term_id}/course-statuses": {
       "get": {
         "tags": [
@@ -3267,68 +3205,6 @@
         }
       }
     },
-    "/api/terms/{term_id}/selections": {
-      "get": {
-        "tags": [
-          "lotteries"
-        ],
-        "summary": "학기 강좌마다 선발 단계. 학기가 없으면 404.",
-        "operationId": "list_selections",
-        "parameters": [
-          {
-            "name": "term_id",
-            "in": "path",
-            "description": "학기 id",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SelectionListResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "본문이나 주소의 모양이 틀림",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "학기가 없음",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "서버 오류",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/courses/{id}/lottery": {
       "get": {
         "tags": [
@@ -3528,68 +3404,6 @@
           },
           "409": {
             "description": "추첨 전이거나 이미 마감함",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "서버 오류",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/terms/{term_id}/selection-results": {
-      "get": {
-        "tags": [
-          "selection-results"
-        ],
-        "summary": "학기에서 선발을 마감한 강좌들의 인원. 학기가 없으면 404.",
-        "operationId": "list_closed_courses",
-        "parameters": [
-          {
-            "name": "term_id",
-            "in": "path",
-            "description": "학기 id",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ClosedCourseListResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "본문이나 주소의 모양이 틀림",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "학기가 없음",
             "content": {
               "application/json": {
                 "schema": {
@@ -6226,39 +6040,6 @@
         ],
         "description": "추가 신청의 결과(BR-X2). 예: `{ \"kind\": \"waitlisted\", \"waitlistNumber\": 3 }`"
       },
-      "ApplicationCountListResponse": {
-        "type": "object",
-        "description": "`GET /api/terms/{termId}/application-counts` 응답. 신청이 없는 강좌는 빠진다.",
-        "required": [
-          "items"
-        ],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ApplicationCountResponse"
-            }
-          }
-        }
-      },
-      "ApplicationCountResponse": {
-        "type": "object",
-        "description": "강좌 하나의 유효한 신청 인원.",
-        "required": [
-          "courseId",
-          "count"
-        ],
-        "properties": {
-          "courseId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "count": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
       "ApplicationListResponse": {
         "type": "object",
         "description": "`GET /api/terms/{termId}/applications` 응답. 접수한 순서.",
@@ -6539,61 +6320,6 @@
           "backup",
           "organization"
         ]
-      },
-      "ClosedCourseListResponse": {
-        "type": "object",
-        "description": "`GET /api/terms/{termId}/selection-results` 응답. 선발을 마감한 강좌만, 강좌 id 순.",
-        "required": [
-          "items"
-        ],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ClosedCourseResponse"
-            }
-          }
-        }
-      },
-      "ClosedCourseResponse": {
-        "type": "object",
-        "description": "마감한 강좌 하나의 인원.",
-        "required": [
-          "courseId",
-          "capacity",
-          "selected",
-          "waitlisted",
-          "openSeats",
-          "nextAdditional"
-        ],
-        "properties": {
-          "courseId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "capacity": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          },
-          "selected": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "waitlisted": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "openSeats": {
-            "type": "integer",
-            "description": "정원 - 당첨(BR-W1).",
-            "minimum": 0
-          },
-          "nextAdditional": {
-            "$ref": "#/components/schemas/AdditionalOutcomeResponse",
-            "description": "지금 추가 신청을 하나 받으면 어떻게 되는지(BR-X2). 신청 화면이 미리 보여 준다."
-          }
-        }
       },
       "ContactRequest": {
         "type": "object",
@@ -6888,23 +6614,6 @@
           "canCorrect": {
             "type": "boolean",
             "description": "이 직원이 잘못 처리 바로잡기를 할 수 있는지(BR-W8). 관리자만."
-          }
-        }
-      },
-      "CourseStageResponse": {
-        "type": "object",
-        "description": "강좌 하나의 선발 단계.",
-        "required": [
-          "courseId",
-          "stage"
-        ],
-        "properties": {
-          "courseId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "stage": {
-            "$ref": "#/components/schemas/SelectionStageCode"
           }
         }
       },
@@ -8338,21 +8047,6 @@
           "confirmed": {
             "type": "boolean",
             "description": "확정했다(BR-C2). 확정 받기를 끈 학기는 늘 `false`다."
-          }
-        }
-      },
-      "SelectionListResponse": {
-        "type": "object",
-        "description": "`GET /api/terms/{termId}/selections` 응답. 학기의 모든 강좌, 강좌 id 순.",
-        "required": [
-          "items"
-        ],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CourseStageResponse"
-            }
           }
         }
       },

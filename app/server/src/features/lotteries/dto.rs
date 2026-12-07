@@ -4,7 +4,7 @@ use serde::Serialize;
 use ts_rs::TS;
 use utoipa::ToSchema;
 
-use super::repository::{CourseStage, Entrant, SelectionStage};
+use super::repository::{Entrant, SelectionStage};
 
 /// 강좌의 선발 단계. DB 기록에서 계산한다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS, ToSchema)]
@@ -25,32 +25,6 @@ impl From<SelectionStage> for SelectionStageCode {
             SelectionStage::NotDrawn => SelectionStageCode::NotDrawn,
             SelectionStage::Drawn => SelectionStageCode::Drawn,
             SelectionStage::Closed => SelectionStageCode::Closed,
-        }
-    }
-}
-
-/// `GET /api/terms/{termId}/selections` 응답. 학기의 모든 강좌, 강좌 id 순.
-#[derive(Debug, Serialize, TS, ToSchema)]
-#[ts(export)]
-pub struct SelectionListResponse {
-    pub items: Vec<CourseStageResponse>,
-}
-
-/// 강좌 하나의 선발 단계.
-#[derive(Debug, Serialize, TS, ToSchema)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct CourseStageResponse {
-    #[ts(type = "number")]
-    pub course_id: i64,
-    pub stage: SelectionStageCode,
-}
-
-impl From<CourseStage> for CourseStageResponse {
-    fn from(stage: CourseStage) -> Self {
-        CourseStageResponse {
-            course_id: stage.course_id,
-            stage: stage.stage.into(),
         }
     }
 }

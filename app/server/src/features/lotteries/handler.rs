@@ -1,5 +1,4 @@
-//! 추첨과 선발 마감: 학기 강좌의 선발 단계는 `/api/terms/{termId}/selections`,
-//! 추첨 화면·추첨은 `/api/courses/{id}/lottery`, 마감은 `/api/courses/{id}/selection-closure`.
+//! 추첨과 선발 마감: 추첨 화면·추첨은 `/api/courses/{id}/lottery`, 마감은 `/api/courses/{id}/selection-closure`.
 //!
 //! 추첨·재추첨·마감은 관리자·직원이 호스트 PC에서만 한다(BR-L6). 보기는 모든 역할이 한다.
 
@@ -14,13 +13,12 @@ use baeum_domain::Action;
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
-use super::dto::{CourseLotteryResponse, CourseStageResponse, SelectionListResponse};
+use super::dto::CourseLotteryResponse;
 use super::error::{CloseSelectionError, RunLotteryError};
 use super::repository;
 use super::service;
 use crate::features::auth::middleware::{Client, CurrentStaff};
 use crate::features::backups::service::Backups;
-use crate::features::terms::repository as terms;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::{ApiError, ErrorResponse};
 use crate::infra::backup_file::name::BackupKind;
@@ -34,7 +32,6 @@ where
     Backups: FromRef<S>,
 {
     Router::new()
-        .route("/api/terms/{term_id}/selections", get(list_selections))
         .route(
             "/api/courses/{id}/lottery",
             notifies(
@@ -47,37 +44,6 @@ where
             "/api/courses/{id}/selection-closure",
             notifies(post(close_selection), notices, ChangeKind::Selection),
         )
-}
-
-/// 학기 강좌마다 선발 단계. 학기가 없으면 404.
-#[utoipa::path(
-    get,
-    path = "/api/terms/{term_id}/selections",
-    tag = "lotteries",
-    params(("term_id" = i64, Path, description = "학기 id")),
-    responses(
-        (status = 200, body = SelectionListResponse),
-        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
-        (status = 404, description = "학기가 없음", body = ErrorResponse),
-        (status = 500, description = "서버 오류", body = ErrorResponse),
-    ),
-)]
-async fn list_selections(
-    State(db): State<SqlitePool>,
-    _staff: CurrentStaff,
-    term_id: Result<Path<i64>, PathRejection>,
-) -> Result<Json<SelectionListResponse>, ApiError> {
-    let Path(term_id) = term_id?;
-    terms::get(&db, term_id)
-        .await
-        .map_err(ApiError::internal)?
-        .ok_or(ApiError::TermNotFound)?;
-    let stages = repository::stages_in_term(&db, term_id)
-        .await
-        .map_err(ApiError::internal)?;
-    Ok(Json(SelectionListResponse {
-        items: stages.into_iter().map(CourseStageResponse::from).collect(),
-    }))
 }
 
 /// 강좌 하나의 추첨 화면. 강좌가 없으면 404.

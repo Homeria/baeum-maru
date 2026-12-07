@@ -54,23 +54,12 @@ async fn correct(router: Router, application_id: i64, reason: &str) -> (StatusCo
 }
 
 #[tokio::test]
-async fn lists_closed_courses_and_shows_result() {
+async fn shows_result_of_closed_course() {
     let (_dir, db, router) = app().await;
     let course = drawn(&db, true).await;
 
-    let list_uri = format!("/api/terms/{}/selection-results", course.term_id);
-    let list = json_body(get(router.clone(), &list_uri).await).await;
     let shown = result(router, &course).await;
 
-    assert_eq!(
-        list,
-        json!({ "items": [{
-            "courseId": course.course_id, "capacity": 2, "selected": 2,
-            "waitlisted": 3, "openSeats": 0,
-            // 대기 1~3번 다음
-            "nextAdditional": { "kind": "waitlisted", "waitlistNumber": 4 }
-        }] })
-    );
     assert_eq!(shown["selected"].as_array().unwrap().len(), 2);
     assert_eq!(shown["waitlisted"][0]["waitlistNumber"], 1);
     assert!(shown["waitlisted"][0]["phoneNumber"].is_string());

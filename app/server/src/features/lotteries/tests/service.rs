@@ -424,7 +424,8 @@ async fn stages_in_term_lists_every_course() {
         .unwrap();
     f.run(SEED).await.unwrap();
 
-    let stages = stages_in_term(&f.pool, f.term_id).await.unwrap();
+    let mut conn = f.pool.acquire().await.unwrap();
+    let stages = stages_in_term(&mut conn, f.term_id).await.unwrap();
 
     assert_eq!(
         stages,
