@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { StaffListResponse } from "../../../api/generated/StaffListResponse";
 import type { StaffResponse } from "../../../api/generated/StaffResponse";
@@ -6,13 +7,14 @@ import {
   DataTable,
   type DataTableColumn,
 } from "../../../components/surface/DataTable";
+import listStyles from "../../../components/surface/ListCard.module.css";
 import { Button } from "../../../components/ui/Button";
 import {
   StatusPill,
   type StatusPillTone,
 } from "../../../components/ui/StatusPill";
-import { todayText } from "../../../lib/dates";
-import { ROLE_LABELS } from "../../gate/auth";
+import { formatRelativeDateTime, todayText } from "../../../lib/dates";
+import { ROLE_LABELS, useSession } from "../../gate/auth";
 import { staffStatusLabel } from "./staffFormData";
 import styles from "./StaffPage.module.css";
 
@@ -23,7 +25,6 @@ export interface StaffListProps {
   selectedId: number | null;
   onSelect: (id: number) => void;
   onCreate: () => void;
-  onResetPin: (staff: StaffResponse) => void;
 }
 
 function statusTone(staff: StaffResponse, today: string): StatusPillTone {
@@ -39,41 +40,67 @@ function statusTone(staff: StaffResponse, today: string): StatusPillTone {
   return "ok";
 }
 
-/** 전체 폭 직원 표. 상태는 색상과 글자가 함께 담긴 꼬리표로 보여 준다. */
+function lastAccessLabel(staff: StaffResponse, isMe: boolean): string {
+  if (staff.lastLoginAt === null) {
+    return isMe ? "방금 전 (나)" : "-";
+  }
+  const base = formatRelativeDateTime(staff.lastLoginAt);
+  return isMe ? `${base} (나)` : base;
+}
+
+/** 전체 폭 직원 표. 이름 검색과 상태 배지, 마지막 접속 시각을 함께 보여 준다. */
 export function StaffList({
   staff,
   selectedId,
   onSelect,
   onCreate,
-  onResetPin,
 }: StaffListProps) {
+  const [query, setQuery] = useState("");
+  const session = useSession();
   const { data, isPending, isError, error, refetch } = staff;
-  const rows = data?.items ?? [];
+  const allRows = data?.items ?? [];
+  const keyword = query.trim().toLowerCase();
+  const rows = keyword
+    ? allRows.filter(
+        (item) =>
+          item.name.toLowerCase().includes(keyword) ||
+          ROLE_LABELS[item.role].toLowerCase().includes(keyword),
+      )
+    : allRows;
   const today = todayText();
+  const currentStaffId = session?.staff.id ?? null;
 
   const columns: DataTableColumn<StaffResponse>[] = [
     {
       key: "name",
       header: "이름",
-      width: "22%",
+      width: "26%",
       isRowHeader: true,
-      render: (item) => <span className={styles.nowrapCell}>{item.name}</span>,
+      render: (item) => (
+        <span
+          className={[
+            styles.nowrapCell,
+            item.disabled ? styles.disabledText : listStyles.primaryCell,
+          ].join(" ")}
+        >
+          {item.name}
+        </span>
+      ),
     },
     {
       key: "role",
       header: "역할",
-      width: "16%",
-      render: (item) => (
-        <span className={styles.nowrapCell}>{ROLE_LABELS[item.role]}</span>
-      ),
-    },
-    {
-      key: "validUntil",
-      header: "유효기간",
       width: "20%",
       render: (item) => (
-        <span className={styles.nowrapCell}>
-          {item.validUntil ? `${item.validUntil}까지` : "기한 없음"}
+        <span
+          className={[
+            styles.nowrapCell,
+            item.disabled ? styles.disabledText : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        >
+          {ROLE_LABELS[item.role]}
         </span>
       ),
     },
@@ -90,57 +117,69 @@ export function StaffList({
       ),
     },
     {
+      key: "lastLoginAt",
+      header: "마지막 접속",
+      width: "24%",
+      render: (item) => (
+        <span className={`${styles.nowrapCell} ${listStyles.mutedCell}`}>
+          {lastAccessLabel(item, item.id === currentStaffId)}
+        </span>
+      ),
+    },
+    {
       key: "actions",
       header: "",
-      width: "260px",
+      width: "104px",
       align: "right",
       isAction: true,
       render: (item) => (
-        <div className={styles.rowActions}>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => onResetPin(item)}
-          >
-            PIN 새로 정하기
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => onSelect(item.id)}
-          >
-            고치기
-          </Button>
-        </div>
+        <Button size="sm" variant="secondary" onClick={() => onSelect(item.id)}>
+          고치기
+        </Button>
       ),
     },
   ];
 
   return (
     <Card padding="none">
-      <div className={styles.toolbar}>
-        <div className={styles.headingGroup}>
-          <h2 className={styles.title}>직원 목록</h2>
-          {data && <p className={styles.count}>모두 {rows.length}명</p>}
+      <div className={listStyles.toolbar}>
+        <input
+          type="search"
+          aria-label="직원 이름 검색"
+          placeholder="직원 이름 검색"
+          className={listStyles.searchInput}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <div className={listStyles.toolbarRight}>
+          {data && <p className={listStyles.count}>총 {rows.length}명</p>}
+          <Button variant="primary" onClick={onCreate}>
+            + 직원 추가
+          </Button>
         </div>
-        <Button variant="primary" onClick={onCreate}>
-          직원 등록
-        </Button>
       </div>
 
-      <DataTable
-        caption="직원 목록"
-        columns={columns}
-        rows={rows}
-        getRowKey={(item) => item.id}
-        selectedKey={selectedId}
-        onRowClick={(item) => onSelect(item.id)}
-        loading={isPending}
-        loadingText="직원 목록을 불러오는 중입니다…"
-        error={isError ? error.message : null}
-        onRetry={() => void refetch()}
-        emptyMessage="등록된 직원이 없습니다."
-      />
+      <div className={listStyles.tableWrap}>
+        <div className={listStyles.tableBox}>
+          <DataTable
+            caption="직원 목록"
+            columns={columns}
+            rows={rows}
+            getRowKey={(item) => item.id}
+            selectedKey={selectedId}
+            onRowClick={(item) => onSelect(item.id)}
+            loading={isPending}
+            loadingText="직원 목록을 불러오는 중입니다…"
+            error={isError ? error.message : null}
+            onRetry={() => void refetch()}
+            emptyMessage={
+              keyword
+                ? "검색 조건에 맞는 직원이 없습니다."
+                : "등록된 직원이 없습니다."
+            }
+          />
+        </div>
+      </div>
     </Card>
   );
 }

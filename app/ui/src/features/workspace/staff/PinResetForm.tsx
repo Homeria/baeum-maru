@@ -68,29 +68,22 @@ export function PinResetForm({ staff, onSaved, onClose }: PinResetFormProps) {
     <ModalDialog
       open
       size="sm"
-      title="PIN 새로 정하기"
+      title="PIN 초기화"
+      subtitle={`${staff.name} 계정의 새 PIN을 정합니다.`}
       busy={reset.isPending}
       initialFocusRef={pinInputRef}
       onClose={onClose}
+      cancelLabel="취소"
       footer={
-        <>
-          <Button
-            variant="secondary"
-            disabled={reset.isPending}
-            onClick={onClose}
-          >
-            그만두기
-          </Button>
-          <Button
-            type="submit"
-            form={formId}
-            variant="primary"
-            busy={reset.isPending}
-            busyLabel="정하는 중…"
-          >
-            PIN 새로 정하기
-          </Button>
-        </>
+        <Button
+          type="submit"
+          form={formId}
+          variant="primary"
+          busy={reset.isPending}
+          busyLabel="정하는 중…"
+        >
+          PIN 초기화
+        </Button>
       }
     >
       <form id={formId} className={styles.form} onSubmit={submit} noValidate>

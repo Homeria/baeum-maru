@@ -47,10 +47,6 @@ export function StaffPage() {
           setNotice(null);
           setDrawer({ mode: "create" });
         }}
-        onResetPin={(target) => {
-          setNotice(null);
-          setPinResetTarget(target);
-        }}
       />
 
       {drawer !== null && staff.data && (
