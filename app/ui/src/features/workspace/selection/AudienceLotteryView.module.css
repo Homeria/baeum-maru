@@ -1,0 +1,154 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--color-page);
+  overflow-y: auto;
+  padding: var(--space-5);
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-block-size: calc(100dvh - var(--space-5) * 2);
+  max-inline-size: 1600px;
+  margin: 0 auto;
+}
+
+.topBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--color-bar);
+  color: #ffffff;
+}
+
+.topLeft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.kicker {
+  font-size: var(--font-size-sm);
+  color: var(--color-bar-muted);
+  white-space: nowrap;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-page-title);
+  font-weight: var(--font-weight-bold);
+  color: #ffffff;
+}
+
+.stagePill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
+.stageBefore {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.stageShuffling {
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+}
+
+.stageDone {
+  background: var(--color-ok-bg);
+  color: var(--color-ok);
+}
+
+.topRight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.termMeta {
+  font-size: var(--font-size);
+  color: var(--color-bar-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.exitButton {
+  min-block-size: 40px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.exitButton:hover:not(:disabled) {
+  background: var(--color-surface);
+}
+
+.exitButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.exitButton:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.columns {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+@media (max-width: 960px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.bottomBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-bg);
+}
+
+.bottomText {
+  margin: 0;
+  font-size: var(--font-size);
+  color: var(--color-text-muted);
+}
+
+.bottomActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

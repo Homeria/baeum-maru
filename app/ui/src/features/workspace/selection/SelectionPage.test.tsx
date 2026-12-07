@@ -222,3 +222,43 @@ test("접속 PC에서는 조회 안내만 띄우고 동작 버튼과 신청자 �
   const winners = screen.getByRole("region", { name: "당첨자" });
   expect(within(winners).getByText("우선")).toBeInTheDocument();
 });
+
+test("공개 참관 모드에서는 신청자 우선 배지와 다시 추첨을 숨기고 결과와 추첨 시각을 보여 준다", async () => {
+  const user = userEvent.setup();
+  renderPage(true);
+
+  await user.click(
+    await screen.findByRole("button", { name: "참관 모드로 크게 보기" }),
+  );
+  const audience = screen.getByRole("region", { name: "공개 참관 추첨" });
+  expect(within(audience).getByText("배움마루 공개 추첨")).toBeInTheDocument();
+
+  const applicants = within(audience).getByRole("region", { name: "신청자" });
+  expect(within(applicants).queryByText("우선")).not.toBeInTheDocument();
+  expect(
+    within(audience).getByRole("button", { name: "선발 마감" }),
+  ).toBeDisabled();
+
+  await user.click(within(audience).getByRole("button", { name: "추첨 시작" }));
+  expect(
+    within(audience).getByRole("button", { name: "< 이전 강좌" }),
+  ).toBeDisabled();
+  await user.click(within(audience).getByRole("button", { name: "멈춤" }));
+
+  expect(
+    within(audience).queryByRole("button", { name: "다시 추첨" }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(audience).getByRole("button", { name: "선발 마감" }),
+  ).toBeEnabled();
+  expect(
+    within(audience).getByText(/추첨 시각: .* · 결과 자동 저장됨/),
+  ).toBeInTheDocument();
+
+  await user.click(
+    within(audience).getByRole("button", { name: "편집 화면으로 돌아가기" }),
+  );
+  expect(
+    screen.queryByRole("region", { name: "공개 참관 추첨" }),
+  ).not.toBeInTheDocument();
+});

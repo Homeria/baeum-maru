@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
+import { Button } from "../../../components/ui/Button";
 import { StatusPill } from "../../../components/ui/StatusPill";
 import {
   courseName,
@@ -10,6 +11,7 @@ import {
   listCourseStatuses,
 } from "../courses";
 import { currentTerm, listTerms, TermBar } from "../terms";
+import { AudienceLotteryView } from "./AudienceLotteryView";
 import { LotteryBoard } from "./LotteryBoard";
 import {
   isCourseDone,
@@ -22,12 +24,23 @@ import styles from "./SelectionPage.module.css";
 export interface SelectionPageProps {
   /** 호스트 PC에서 열었는지 여부. 접속 PC면 조회 전용 안내를 보여 준다. */
   isHost?: boolean;
+  /** 추첨 권한이 있는지 여부. 호스트 PC에서 권한이 있으면 공개 참관 모드를 열 수 있다. */
+  canRunLottery?: boolean;
+  /** 외부 머리줄에서 제어하는 공개 참관 모드 여부. 없으면 페이지 안에 열기 버튼을 둔다. */
+  audienceMode?: boolean;
+  /** 공개 참관 모드 열림·닫힘이 바뀔 때 호출된다. */
+  onAudienceModeChange?: (open: boolean) => void;
 }
 
 /**
  * 추첨 탭. 왼쪽에 추첨 남음·끝남 강좌 목록을 두고, 오른쪽에 고른 강좌의 3열 추첨 보드를 보여 준다.
  */
-export function SelectionPage({ isHost = true }: SelectionPageProps = {}) {
+export function SelectionPage({
+  isHost = true,
+  canRunLottery = true,
+  audienceMode: controlledAudience,
+  onAudienceModeChange,
+}: SelectionPageProps = {}) {
   const terms = useQuery({ queryKey: ["terms"], queryFn: listTerms });
   const [selectedTermId, setSelectedTermId] = useState<number | null>(null);
   const [tab, setTab] = useState<LotteryListTab | null>(null);
@@ -35,6 +48,15 @@ export function SelectionPage({ isHost = true }: SelectionPageProps = {}) {
   const [shufflingCourseId, setShufflingCourseId] = useState<number | null>(
     null,
   );
+  const [uncontrolledAudience, setUncontrolledAudience] = useState(false);
+
+  const audienceOpen = controlledAudience ?? uncontrolledAudience;
+  const setAudienceOpen = (next: boolean) => {
+    if (controlledAudience === undefined) {
+      setUncontrolledAudience(next);
+    }
+    onAudienceModeChange?.(next);
+  };
 
   const current = terms.data
     ? currentTerm(terms.data.items, selectedTermId)
@@ -95,11 +117,14 @@ export function SelectionPage({ isHost = true }: SelectionPageProps = {}) {
   const selectedIndex = selectedCourse
     ? visibleCourses.findIndex((course) => course.id === selectedCourse.id)
     : -1;
+  const prevCourse =
+    selectedIndex > 0 ? visibleCourses[selectedIndex - 1] : null;
   const nextCourse =
     selectedIndex >= 0 && selectedIndex + 1 < visibleCourses.length
       ? visibleCourses[selectedIndex + 1]
       : null;
 
+  const canOpenAudience = isHost && canRunLottery && selectedCourse !== null;
   const isShuffling = shufflingCourseId !== null;
   const summaryText =
     courses.data && statuses.data
@@ -112,6 +137,20 @@ export function SelectionPage({ isHost = true }: SelectionPageProps = {}) {
 
   return (
     <div className={styles.page}>
+      {controlledAudience === undefined && canOpenAudience && (
+        <div className={styles.audienceActionRow}>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={isShuffling}
+            onClick={() => setAudienceOpen(true)}
+          >
+            참관 모드로 크게 보기
+          </Button>
+        </div>
+      )}
+
       <TermBar
         terms={terms.data.items}
         current={current}
@@ -286,6 +325,23 @@ export function SelectionPage({ isHost = true }: SelectionPageProps = {}) {
         )
       ) : (
         <NoticeBanner message="강좌를 불러오는 중입니다…" />
+      )}
+
+      {audienceOpen && isHost && canRunLottery && selectedCourse && (
+        <AudienceLotteryView
+          key={`audience-${selectedCourse.id}`}
+          termId={current.id}
+          termName={current.name}
+          course={selectedCourse}
+          prevCourse={prevCourse}
+          nextCourse={nextCourse}
+          onSelectCourse={(id) => setSelectedCourseId(id)}
+          onExit={() => setAudienceOpen(false)}
+          onClosed={() => {
+            setTab("done");
+            setSelectedCourseId(selectedCourse.id);
+          }}
+        />
       )}
     </div>
   );
