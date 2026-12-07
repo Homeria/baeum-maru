@@ -7584,7 +7584,8 @@
         "required": [
           "id",
           "name",
-          "method"
+          "method",
+          "usageCount"
         ],
         "properties": {
           "id": {
@@ -7596,6 +7597,11 @@
           },
           "method": {
             "$ref": "#/components/schemas/PriorityMethodCode"
+          },
+          "usageCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "이 사유가 한 번이라도 붙은 신청 수. 뗐거나 지운 신청도 센다. BR-S10: 0이면 지울 수 있다."
           }
         }
       },

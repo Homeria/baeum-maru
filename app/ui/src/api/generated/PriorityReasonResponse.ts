@@ -4,4 +4,8 @@ import type { PriorityMethodCode } from "./PriorityMethodCode";
 /**
  * 사유 하나. 목록의 한 줄이자 `PATCH` 응답.
  */
-export type PriorityReasonResponse = { id: number, name: string, method: PriorityMethodCode, };
+export type PriorityReasonResponse = { id: number, name: string, method: PriorityMethodCode, 
+/**
+ * 이 사유가 한 번이라도 붙은 신청 수. 뗐거나 지운 신청도 센다. BR-S10: 0이면 지울 수 있다.
+ */
+usageCount: number, };

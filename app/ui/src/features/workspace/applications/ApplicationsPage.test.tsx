@@ -169,7 +169,9 @@ beforeEach(() => {
     items: [{ id: 1, building: "본관", floor: 2, name: "201호" }],
   });
   vi.mocked(listPriorityReasons).mockResolvedValue({
-    items: [{ id: 7, name: "지난 학기 반장", method: "guaranteed" }],
+    items: [
+      { id: 7, name: "지난 학기 반장", method: "guaranteed", usageCount: 0 },
+    ],
   });
   vi.mocked(searchMembers).mockResolvedValue({
     items: [SAMPLE_MEMBER],

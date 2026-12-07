@@ -59,6 +59,9 @@ pub struct PriorityReasonResponse {
     pub id: i64,
     pub name: String,
     pub method: PriorityMethodCode,
+    /// 이 사유가 한 번이라도 붙은 신청 수. 뗐거나 지운 신청도 센다. BR-S10: 0이면 지울 수 있다.
+    #[ts(type = "number")]
+    pub usage_count: i64,
 }
 
 impl From<PriorityReasonRecord> for PriorityReasonResponse {
@@ -67,6 +70,7 @@ impl From<PriorityReasonRecord> for PriorityReasonResponse {
             id: record.id,
             name: record.name,
             method: record.method.into(),
+            usage_count: record.usage_count,
         }
     }
 }

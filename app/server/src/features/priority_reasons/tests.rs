@@ -29,7 +29,12 @@ mod handler {
         let list = json_body(get(router, "/api/priority-reasons").await).await;
         assert_eq!(
             list,
-            json!({ "items": [{ "id": id, "name": "지난 학기 반장", "method": "guaranteed" }] })
+            json!({ "items": [{
+                "id": id,
+                "name": "지난 학기 반장",
+                "method": "guaranteed",
+                "usageCount": 0
+            }] })
         );
     }
 
@@ -161,11 +166,13 @@ mod repository {
                     id: veteran,
                     name: "국가유공자".to_owned(),
                     method: PriorityMethod::Guaranteed,
+                    usage_count: 0,
                 },
                 PriorityReasonRecord {
                     id: leader,
                     name: "반장".to_owned(),
                     method: PriorityMethod::Guaranteed,
+                    usage_count: 0,
                 },
             ]
         );
@@ -267,5 +274,56 @@ mod repository {
         let error = delete(&pool, id).await.unwrap_err();
 
         assert!(matches!(error, DeleteError::InUse), "{error}");
+    }
+
+    #[tokio::test]
+    async fn br_s10_usage_counts_applications_once_attached() {
+        let (_dir, pool) = open_temp().await;
+        let leader = insert(&pool, &reason("반장"), now()).await.unwrap();
+        insert(&pool, &reason("국가유공자"), now()).await.unwrap();
+        let term_id = insert_term(&pool, "2027년 1학기", "2027-03-01", "2027-06-30")
+            .await
+            .unwrap();
+        let subject_id = insert_subject(&pool, "요가", "요가", None).await.unwrap();
+        let course_id = insert_course(&pool, term_id, subject_id, None, None)
+            .await
+            .unwrap();
+        let staff_id = insert_staff(&pool, "직원1", "staff", None).await.unwrap();
+        let first = insert_member(&pool, "00001").await.unwrap();
+        let second = insert_member(&pool, "00002").await.unwrap();
+        // 1번 신청은 붙였다 뗐다. 그 신청을 지운 뒤 다른 회원의 신청이 같은 id를 받았다
+        for (member_id, change) in [(first, "added"), (first, "removed"), (second, "added")] {
+            sqlx::query(
+                "INSERT INTO priority_changes
+                 (application_id, member_id, course_id, reason_id, change, changed_by, changed_at)
+                 VALUES (1, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(member_id)
+            .bind(course_id)
+            .bind(leader)
+            .bind(change)
+            .bind(staff_id)
+            .bind(NOW)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+
+        let counts: Vec<(String, i64)> = list(&pool)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|reason| (reason.name, reason.usage_count))
+            .collect();
+        let renamed = update(&pool, leader, &reason("지난 학기 반장"), now())
+            .await
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(
+            counts,
+            [("국가유공자".to_owned(), 0), ("반장".to_owned(), 2)]
+        );
+        assert_eq!(renamed.usage_count, 2);
     }
 }
