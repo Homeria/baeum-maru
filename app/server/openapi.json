@@ -6525,7 +6525,6 @@
         "type": "string",
         "description": "바뀐 데이터의 종류. 이름은 용어집의 영어 이름을 소문자와 밑줄로 쓴다(ADR 0008 구현 메모).",
         "enum": [
-          "organization",
           "member",
           "room",
           "priority_reason",
@@ -8439,14 +8438,16 @@
         "type": "object",
         "description": "`POST /api/setup` 본문: 기관 이름과 첫 관리자. 확인 전이라 글자 그대로다.",
         "required": [
-          "organizationName",
           "name",
           "pin"
         ],
         "properties": {
           "organizationName": {
-            "type": "string",
-            "description": "1~40자(BR-O1)."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "1~40자(BR-O1). 지금은 없어도 받는다."
           },
           "name": {
             "type": "string",

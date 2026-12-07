@@ -101,6 +101,18 @@ mod handler {
     }
 
     #[tokio::test]
+    async fn setup_without_organization_name_is_accepted() {
+        let (_dir, _db, router) = app_without_staff().await;
+
+        let body = r#"{"name":"관리자","pin":"123456"}"#;
+        let response = post(router.clone(), "/api/setup", body).await;
+
+        assert_eq!(response.status(), StatusCode::CREATED);
+        let status = json_body(get(router, "/api/setup").await).await;
+        assert_eq!(status, json!({ "needed": false, "organizationName": null }));
+    }
+
+    #[tokio::test]
     async fn br_o1_wrong_organization_name_saves_nothing() {
         let (_dir, _db, router) = app_without_staff().await;
         let body = json!({ "organizationName": " ", "name": " ", "pin": "123456" }).to_string();
@@ -131,7 +143,7 @@ mod handler {
     async fn rejects_malformed_body() {
         let (_dir, _db, router) = app_without_staff().await;
 
-        let response = post(router, "/api/setup", r#"{"name":"관리자","pin":"123456"}"#).await;
+        let response = post(router, "/api/setup", r#"{"name":"관리자"}"#).await;
 
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     }
@@ -176,7 +188,7 @@ mod repository {
 
         let id = setup(
             &pool,
-            &organization("배움 문화센터"),
+            Some(&organization("배움 문화센터")),
             &name(" 관리 자 "),
             "pin-hash",
             "code-hash",
@@ -217,7 +229,7 @@ mod repository {
         let (_dir, pool) = open_temp().await;
         setup(
             &pool,
-            &organization("배움 문화센터"),
+            Some(&organization("배움 문화센터")),
             &name("관리자"),
             "pin-hash",
             "code-hash",
@@ -228,7 +240,7 @@ mod repository {
 
         let result = setup(
             &pool,
-            &organization("다른 기관"),
+            Some(&organization("다른 기관")),
             &name("다른관리자"),
             "pin-2",
             "code-2",

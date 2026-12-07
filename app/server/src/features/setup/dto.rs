@@ -23,8 +23,10 @@ pub struct SetupStatusResponse {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SetupRequest {
-    /// 1~40자(BR-O1).
-    pub organization_name: String,
+    /// 1~40자(BR-O1). 지금은 없어도 받는다.
+    // TODO(#167): 화면이 기관 이름을 받으면 필수로 바꾼다
+    #[ts(optional)]
+    pub organization_name: Option<String>,
     /// 관리자 이름.
     pub name: String,
     /// 숫자 6~8자리 (관리자).

@@ -4,9 +4,7 @@ use axum::Router;
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use crate::test_support::http::{
-    app, app_as, app_without_staff, get, json_body, next_change, open_changes, patch,
-};
+use crate::test_support::http::{app, app_as, app_without_staff, get, json_body, patch};
 
 async fn rename(router: Router, name: &str) -> (StatusCode, Value) {
     let body = json!({ "organizationName": name }).to_string();
@@ -72,20 +70,4 @@ async fn br_o2_name_is_shown_before_login_but_not_changed() {
 
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(shown_name(router).await, "배움 문화센터");
-}
-
-#[tokio::test]
-async fn changing_name_sends_notice() {
-    let (_dir, _db, router) = app().await;
-    let mut stream = open_changes(router.clone()).await;
-
-    // 저장하지 못하면 알리지 않는다
-    rename(router.clone(), "  ").await;
-    rename(router, "마루 복지관").await;
-
-    assert_eq!(
-        next_change(&mut stream).await.as_deref(),
-        Some(r#""organization""#)
-    );
-    assert_eq!(next_change(&mut stream).await, None);
 }

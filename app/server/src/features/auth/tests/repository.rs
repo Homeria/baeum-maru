@@ -257,7 +257,7 @@ async fn using_code_replaces_code_and_pin_once() {
     let (_dir, pool) = open_temp().await;
     let name = baeum_domain::StaffName::parse("관리자").unwrap();
     let organization = baeum_domain::OrganizationName::parse("배움 문화센터").unwrap();
-    let admin = setup(&pool, &organization, &name, "pin-1", "code-1", now())
+    let admin = setup(&pool, Some(&organization), &name, "pin-1", "code-1", now())
         .await
         .unwrap();
     sqlx::query("UPDATE staff SET failed_pin_count = 3")
