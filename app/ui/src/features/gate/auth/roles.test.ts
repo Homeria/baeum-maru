@@ -17,6 +17,7 @@ const ACTIONS: readonly Action[] = [
   "exportRawRoster",
   "exportAttendanceSheet",
   "managePriorityReasons",
+  "editOrganization",
   "manageStaff",
   "viewAccessLog",
   "manageBackups",
