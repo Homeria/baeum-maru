@@ -87,6 +87,12 @@ export function SetupBasicsPage({ onDone }: SetupBasicsPageProps) {
       panelFooter={`호스트 PC · ${APP_VERSION}`}
       frameless
     >
+      <div className={styles.topUtilityBar}>
+        <Button variant="secondary" onClick={onDone}>
+          건너뛰고 바로 시작
+        </Button>
+      </div>
+
       <div ref={stepRegionRef} tabIndex={-1} className={styles.stepRegion}>
         {step === "rooms" && (
           <RoomsStep
@@ -124,31 +130,21 @@ export function SetupBasicsPage({ onDone }: SetupBasicsPageProps) {
             .join(" ")}
         >
           {step === "rooms" && (
-            <div className={styles.footerRight}>
-              <Button variant="secondary" onClick={onDone}>
-                건너뛰고 바로 시작
-              </Button>
-              <Button variant="primary" onClick={() => goStep("subjects")}>
-                다음: 과목 &gt;
-              </Button>
-            </div>
+            <Button variant="primary" onClick={() => goStep("subjects")}>
+              다음: 과목 &gt;
+            </Button>
           )}
           {step === "subjects" && (
             <>
               <Button variant="secondary" onClick={() => goStep("rooms")}>
                 &lt; 이전: 강의실
               </Button>
-              <div className={styles.footerRight}>
-                <Button variant="secondary" onClick={onDone}>
-                  건너뛰고 바로 시작
-                </Button>
-                <Button
-                  variant="primary"
-                  onClick={() => goStep("priorityReasons")}
-                >
-                  다음: 우선 배정 사유 &gt;
-                </Button>
-              </div>
+              <Button
+                variant="primary"
+                onClick={() => goStep("priorityReasons")}
+              >
+                다음: 우선 배정 사유 &gt;
+              </Button>
             </>
           )}
           {step === "priorityReasons" && (
@@ -156,14 +152,9 @@ export function SetupBasicsPage({ onDone }: SetupBasicsPageProps) {
               <Button variant="secondary" onClick={() => goStep("subjects")}>
                 &lt; 이전: 과목
               </Button>
-              <div className={styles.footerRight}>
-                <Button variant="secondary" onClick={onDone}>
-                  건너뛰고 바로 시작
-                </Button>
-                <Button variant="primary" onClick={onDone}>
-                  설정 마치고 시작하기
-                </Button>
-              </div>
+              <Button variant="primary" onClick={onDone}>
+                설정 마치고 시작하기
+              </Button>
             </>
           )}
         </div>

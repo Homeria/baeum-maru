@@ -57,6 +57,11 @@
   inline-size: 100%;
 }
 
+.centeredFooter {
+  display: flex;
+  justify-content: center;
+}
+
 .fieldset {
   margin: 0;
   padding: 0;

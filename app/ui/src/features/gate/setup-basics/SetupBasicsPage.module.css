@@ -1,3 +1,8 @@
+.topUtilityBar {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .stepRegion:focus {
   outline: none;
 }
@@ -37,9 +42,9 @@
   align-items: start;
 }
 
-/* TextField/SelectField 라벨 높이에 맞춰 추가 버튼을 입력 칸 높이와 수평 정렬한다 */
+/* TextField/SelectField 라벨 높이와 간격에 맞춰 추가 버튼을 입력 칸 높이와 수평 정렬한다 */
 .addButtonWrap {
-  padding-block-start: calc(var(--font-size-sm) * 1.4 + var(--space-1));
+  padding-block-start: calc(var(--font-size) * var(--line-height) + 6px);
 }
 
 .tableScroll {

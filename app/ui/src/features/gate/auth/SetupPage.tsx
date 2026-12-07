@@ -134,7 +134,11 @@ export function SetupPage({ onDone, footer }: SetupPageProps) {
       panelFooter={`호스트 PC · ${APP_VERSION}`}
       cardTitle="기관 정보 및 관리자 등록"
       cardSubtitle="왼쪽 메뉴에 표시될 기관 이름과 첫 관리자 계정을 입력합니다."
-      cardFooter={footer}
+      cardFooter={
+        footer ? (
+          <div className={authStyles.centeredFooter}>{footer}</div>
+        ) : undefined
+      }
     >
       <form className={authStyles.form} onSubmit={submit} noValidate>
         <TextField
@@ -144,7 +148,6 @@ export function SetupPage({ onDone, footer }: SetupPageProps) {
           }}
           label="기관 이름"
           required
-          hint="로그인 화면과 왼쪽 메뉴에 보입니다. 40자까지 넣을 수 있습니다."
           type="text"
           autoComplete="organization"
           enterKeyHint="next"
@@ -161,7 +164,6 @@ export function SetupPage({ onDone, footer }: SetupPageProps) {
           }}
           label="관리자 이름"
           required
-          hint="로그인할 때 이 이름을 고릅니다."
           type="text"
           autoComplete="off"
           enterKeyHint="next"
@@ -177,7 +179,6 @@ export function SetupPage({ onDone, footer }: SetupPageProps) {
           }}
           label="PIN (숫자 6~8자리)"
           required
-          hint="관리자 PIN은 숫자 6~8자리입니다."
           type="password"
           inputMode="numeric"
           autoComplete="new-password"

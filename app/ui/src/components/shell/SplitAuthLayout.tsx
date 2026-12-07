@@ -112,27 +112,42 @@ export function SplitAuthLayout({
           {steps && steps.length > 0 && (
             <nav aria-label="진행 단계" className={styles.stepsNav}>
               <ol className={styles.stepsList}>
-                {steps.map((step, index) => (
-                  <li
-                    key={step.label}
-                    aria-current={
-                      step.status === "current" ? "step" : undefined
-                    }
-                    className={[styles.stepItem, styles[step.status]].join(" ")}
-                  >
-                    <span className={styles.stepNumber} aria-hidden="true">
-                      {index + 1}
-                    </span>
-                    <div className={styles.stepText}>
-                      <span className={styles.stepLabel}>{step.label}</span>
+                {steps.map((step, index) => {
+                  const statusText =
+                    step.status === "done"
+                      ? "(완료)"
+                      : step.status === "current"
+                        ? "(진행 중)"
+                        : null;
+                  return (
+                    <li
+                      key={step.label}
+                      aria-current={
+                        step.status === "current" ? "step" : undefined
+                      }
+                      className={[styles.stepItem, styles[step.status]].join(
+                        " ",
+                      )}
+                    >
+                      <div className={styles.stepLine}>
+                        <span className={styles.stepIndex} aria-hidden="true">
+                          {index + 1}.
+                        </span>
+                        <span className={styles.stepLabel}>{step.label}</span>
+                        {statusText && (
+                          <span className={styles.stepStatus}>
+                            {statusText}
+                          </span>
+                        )}
+                      </div>
                       {step.description && (
                         <span className={styles.stepDescription}>
                           {step.description}
                         </span>
                       )}
-                    </div>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ol>
             </nav>
           )}

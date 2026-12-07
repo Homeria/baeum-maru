@@ -8,8 +8,8 @@
 .panel {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: var(--space-6);
+  justify-content: flex-start;
+  gap: var(--space-5);
   padding: var(--space-7);
   background: var(--color-bar);
   color: #ffffff;
@@ -85,7 +85,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  margin-block: auto;
 }
 
 .panelBadge {
@@ -102,19 +101,22 @@
 
 .panelTitle {
   margin: 0;
-  font-size: var(--font-size-title);
+  font-size: var(--font-size-page-title);
   font-weight: var(--font-weight-bold);
   line-height: 1.35;
 }
 
 .panelDescription {
   margin: 0;
-  font-size: var(--font-size);
+  font-size: var(--font-size-sm);
   color: var(--color-bar-muted);
+  line-height: 1.6;
 }
 
 .stepsNav {
-  margin-block-start: var(--space-3);
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-4);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .stepsList {
@@ -128,21 +130,20 @@
 
 .stepItem {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  font-size: var(--font-size);
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
 }
 
-.stepNumber {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 28px;
-  block-size: 28px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--color-bar-muted);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-bold);
+.stepLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+
+.stepIndex {
   flex-shrink: 0;
 }
 
@@ -150,36 +151,21 @@
   color: var(--color-bar-muted);
 }
 
-.done .stepNumber {
-  background: var(--color-ok);
-  border-color: var(--color-ok);
-  color: #ffffff;
-}
-
 .current {
   color: #ffffff;
   font-weight: var(--font-weight-bold);
 }
 
-.current .stepNumber {
-  background: var(--color-primary);
-  border-color: #ffffff;
-  color: #ffffff;
-}
-
 .upcoming {
-  color: var(--color-bar-muted);
-}
-
-.stepText {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-inline-size: 0;
+  color: rgba(255, 255, 255, 0.56);
 }
 
 .stepLabel {
-  line-height: 1.4;
+  line-height: 1.45;
+}
+
+.stepStatus {
+  flex-shrink: 0;
 }
 
 .stepDescription {
@@ -190,6 +176,7 @@
 }
 
 .panelFooter {
+  margin-block-start: auto;
   font-size: var(--font-size-sm);
   color: var(--color-bar-muted);
 }
