@@ -3,6 +3,7 @@ import type { ApplicationCountListResponse } from "../../../api/generated/Applic
 import type { CourseListResponse } from "../../../api/generated/CourseListResponse";
 import type { CourseRequest } from "../../../api/generated/CourseRequest";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
+import type { CourseStatusListResponse } from "../../../api/generated/CourseStatusListResponse";
 import type { CreateCourseResponse } from "../../../api/generated/CreateCourseResponse";
 import type { SelectionListResponse } from "../../../api/generated/SelectionListResponse";
 import type { TermSetupRequest } from "../../../api/generated/TermSetupRequest";
@@ -11,6 +12,15 @@ import type { TermSetupResponse } from "../../../api/generated/TermSetupResponse
 /** 학기의 강좌를 모두 받는다. 과목 이름, 등록 순서. */
 export function listCourses(termId: number): Promise<CourseListResponse> {
   return getJson<CourseListResponse>(`/api/terms/${termId}/courses`);
+}
+
+/** 학기의 강좌별 신청 인원·선발 단계·마감 결과 요약을 한 번에 받는다. */
+export function listCourseStatuses(
+  termId: number,
+): Promise<CourseStatusListResponse> {
+  return getJson<CourseStatusListResponse>(
+    `/api/terms/${termId}/course-statuses`,
+  );
 }
 
 /** 이 학기 강좌별 신청 인원을 받는다. 신청이 없는 강좌는 빠진다. */

@@ -1,47 +1,47 @@
 import { useState } from "react";
+import type { MemberListItem } from "../../../api/generated/MemberListItem";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { useCan } from "../../gate/auth";
-import { MemberEditor } from "./MemberEditor";
 import { MemberForm } from "./MemberForm";
 import { MemberList } from "./MemberList";
 import styles from "./MembersPage.module.css";
 
-type MemberDrawerState =
-  null | { mode: "create" } | { mode: "edit"; id: number };
+type MemberDialogState =
+  null | { mode: "create" } | { mode: "edit"; member: MemberListItem };
 
 /**
- * 회원 탭. 전체 폭 검색·목록 표를 보여 주고, 등록과 정보 고치기는 오른쪽 서랍에서 처리한다.
+ * 회원 탭. 전체 폭 검색·목록 표를 보여 주고, 추가와 정보 고치기는 모달 대화상자에서 처리한다.
  *
- * 회원을 바꿀 수 없는 역할(BR-K3)에게는 등록·고치기 동작을 숨긴다.
+ * 회원을 바꿀 수 없는 역할(BR-K3)에게는 추가·고치기 동작을 숨긴다.
  */
 export function MembersPage() {
-  const [drawer, setDrawer] = useState<MemberDrawerState>(null);
+  const [dialog, setDialog] = useState<MemberDialogState>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const canEdit = useCan("editMembers");
 
   const openCreate = () => {
     setNotice(null);
-    setDrawer({ mode: "create" });
+    setDialog({ mode: "create" });
   };
 
-  const openEdit = (id: number) => {
+  const openEdit = (_id: number, member: MemberListItem) => {
     if (!canEdit) {
       return;
     }
     setNotice(null);
-    setDrawer({ mode: "edit", id });
+    setDialog({ mode: "edit", member });
   };
 
   const finish = (nextNotice: string) => {
     setNotice(nextNotice);
-    setDrawer(null);
+    setDialog(null);
   };
 
-  const closeDrawer = () => {
-    setDrawer(null);
+  const closeDialog = () => {
+    setDialog(null);
   };
 
-  const selectedId = drawer?.mode === "edit" ? drawer.id : null;
+  const selectedId = dialog?.mode === "edit" ? dialog.member.id : null;
 
   return (
     <div className={styles.page}>
@@ -53,16 +53,16 @@ export function MembersPage() {
         onCreate={canEdit ? openCreate : undefined}
       />
 
-      {canEdit && drawer?.mode === "create" && (
-        <MemberForm onSaved={finish} onClose={closeDrawer} />
+      {canEdit && dialog?.mode === "create" && (
+        <MemberForm onSaved={finish} onClose={closeDialog} />
       )}
-      {canEdit && drawer?.mode === "edit" && (
-        <MemberEditor
-          key={drawer.id}
-          id={drawer.id}
+      {canEdit && dialog?.mode === "edit" && (
+        <MemberForm
+          key={dialog.member.id}
+          editing={dialog.member}
           onSaved={finish}
           onDeleted={finish}
-          onClose={closeDrawer}
+          onClose={closeDialog}
         />
       )}
     </div>

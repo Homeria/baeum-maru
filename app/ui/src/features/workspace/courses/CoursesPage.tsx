@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Drawer } from "../../../components/overlay/Drawer";
+import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
@@ -9,11 +9,13 @@ import { listInstructors, instructorLabelsById } from "../instructors";
 import { listRooms, hasSeveralBuildings } from "../rooms";
 import { listSubjects } from "../subjects";
 import { listTerms, TermBar, TermForm, currentTerm } from "../terms";
-import { listCourses } from "./api";
+import { listCourses, listCourseStatuses } from "./api";
 import { CourseForm } from "./CourseForm";
 import { usedTimeRanges } from "./courseFormData";
 import { CourseList } from "./CourseList";
-import { TermSetupDialog } from "./TermSetupDialog";
+import { courseStatusesById, totalApplications } from "./courseStatusData";
+import { CourseTimetable } from "./CourseTimetable";
+import { CourseViewToggle, type CourseView } from "./CourseViewToggle";
 import styles from "./CoursesPage.module.css";
 
 type CourseDrawerState =
@@ -25,30 +27,51 @@ export interface CoursesPageProps {
   initialTermId?: number | null;
   /** 화면을 열 때 맨 위에 보여 줄 안내 문구. */
   initialNotice?: string | null;
+  /** 외부 머리줄에서 제어하는 보기 방식(`list` | `timetable`). 없으면 페이지 안에서 전환 버튼을 보여 준다. */
+  view?: CourseView;
+  /** 외부 보기 방식이 바뀔 때 호출된다. */
+  onViewChange?: (next: CourseView) => void;
 }
 
 /**
- * 강좌 탭. 맨 위에서 학기를 고르고, 그 아래에 전체 폭 강좌 표를 보여 준다.
+ * 강좌 탭. 맨 위에서 학기를 고르고, 목록 보기와 주간 시간표를 오가며 강좌를 관리한다.
  *
  * 처음에는 시작일이 가장 늦은 학기를 보여 준다. 학기가 하나도 없으면 학기 등록 카드부터 띄운다.
- * 강좌 등록과 고치기는 오른쪽 서랍에서 처리한다.
- * 학기·강좌를 바꿀 수 없는 역할(BR-K3)에게는 등록·고치기 버튼을 숨긴다.
+ * 학기·강좌를 바꿀 수 없는 역할(BR-K3)에게는 추가·고치기 버튼을 숨긴다.
  */
 export function CoursesPage({
   initialTermId = null,
   initialNotice = null,
+  view: controlledView,
+  onViewChange,
 }: CoursesPageProps = {}) {
   const terms = useQuery({ queryKey: ["terms"], queryFn: listTerms });
   const [selectedId, setSelectedId] = useState<number | null>(initialTermId);
   const [notice, setNotice] = useState<string | null>(initialNotice);
+  const [uncontrolledView, setUncontrolledView] = useState<CourseView>("list");
+  const [roomFilter, setRoomFilter] = useState("");
+  const [unassignedOnly, setUnassignedOnly] = useState(false);
   const canEdit = useCan("editCourses");
   const current = terms.data ? currentTerm(terms.data.items, selectedId) : null;
   const termId = current?.id ?? null;
+
+  const view = controlledView ?? uncontrolledView;
+  const setView = (next: CourseView) => {
+    if (controlledView === undefined) {
+      setUncontrolledView(next);
+    }
+    onViewChange?.(next);
+  };
 
   const courses = useQuery({
     queryKey: ["courses", termId],
     // enabled가 학기 없을 때 막으므로 0으로 부를 일은 없음
     queryFn: () => listCourses(termId ?? 0),
+    enabled: termId !== null,
+  });
+  const statuses = useQuery({
+    queryKey: ["course-statuses", termId],
+    queryFn: () => listCourseStatuses(termId ?? 0),
     enabled: termId !== null,
   });
   const subjects = useQuery({ queryKey: ["subjects"], queryFn: listSubjects });
@@ -59,7 +82,6 @@ export function CoursesPage({
   });
   const [drawer, setDrawer] = useState<CourseDrawerState>(null);
   const [courseNotice, setCourseNotice] = useState<string | null>(null);
-  const [settingUpTerm, setSettingUpTerm] = useState(false);
 
   if (terms.isPending) {
     return <NoticeBanner message="학기를 불러오는 중입니다…" />;
@@ -100,12 +122,20 @@ export function CoursesPage({
     );
   }
 
-  const showBuilding = rooms.data
-    ? hasSeveralBuildings(rooms.data.items)
-    : false;
+  const roomItems = rooms.data?.items ?? [];
+  const showBuilding = rooms.data ? hasSeveralBuildings(roomItems) : false;
   const instructorLabels = instructors.data
     ? instructorLabelsById(instructors.data.items)
     : undefined;
+  const statusMap = courseStatusesById(statuses.data?.items ?? []);
+  const courseCount = courses.data?.items.length ?? 0;
+  const applicationTotal = totalApplications(statuses.data?.items ?? []);
+  const summary = courses.data
+    ? statuses.data
+      ? `총 ${courseCount}개 강좌 · 신청 ${applicationTotal}건`
+      : `총 ${courseCount}개 강좌`
+    : undefined;
+
   const selectedCourseId = drawer?.mode === "edit" ? drawer.id : null;
   const selectedCourse =
     courses.data?.items.find((course) => course.id === selectedCourseId) ??
@@ -117,8 +147,23 @@ export function CoursesPage({
     setDrawer(null);
   };
 
+  const openEdit = (id: number) => {
+    setCourseNotice(null);
+    setDrawer({ mode: "edit", id });
+  };
+  const openCreate = () => {
+    setCourseNotice(null);
+    setDrawer({ mode: "create" });
+  };
+
   return (
     <div className={styles.page}>
+      {controlledView === undefined && (
+        <div className={styles.viewBar}>
+          <CourseViewToggle value={view} onChange={setView} />
+        </div>
+      )}
+
       <TermBar
         terms={terms.data.items}
         current={current}
@@ -129,32 +174,47 @@ export function CoursesPage({
         }}
         notice={notice}
         onNotice={setNotice}
-        canEdit={canEdit}
-        onStartSetup={() => {
-          setNotice(null);
-          setCourseNotice(null);
-          setDrawer(null);
-          setSettingUpTerm(true);
-        }}
+        canEdit={false}
+        showActions={false}
+        compactMeta
+        summary={summary}
       />
 
       {courseNotice && <NoticeBanner message={courseNotice} />}
 
-      <CourseList
-        courses={courses}
-        showBuilding={showBuilding}
-        instructorLabels={instructorLabels}
-        selectedId={selectedCourseId}
-        canEdit={canEdit}
-        onSelect={(id) => {
-          setCourseNotice(null);
-          setDrawer({ mode: "edit", id });
-        }}
-        onCreate={() => {
-          setCourseNotice(null);
-          setDrawer({ mode: "create" });
-        }}
-      />
+      {view === "list" ? (
+        <CourseList
+          courses={courses}
+          statuses={statusMap}
+          rooms={roomItems}
+          showBuilding={showBuilding}
+          instructorLabels={instructorLabels}
+          roomFilter={roomFilter}
+          onRoomFilterChange={setRoomFilter}
+          unassignedOnly={unassignedOnly}
+          onUnassignedOnlyChange={setUnassignedOnly}
+          selectedId={selectedCourseId}
+          canEdit={canEdit}
+          onSelect={openEdit}
+          onCreate={openCreate}
+        />
+      ) : (
+        <CourseTimetable
+          courses={courses}
+          statuses={statusMap}
+          rooms={roomItems}
+          showBuilding={showBuilding}
+          instructorLabels={instructorLabels}
+          roomFilter={roomFilter}
+          onRoomFilterChange={setRoomFilter}
+          unassignedOnly={unassignedOnly}
+          onUnassignedOnlyChange={setUnassignedOnly}
+          selectedId={selectedCourseId}
+          canEdit={canEdit}
+          onSelect={openEdit}
+          onCreate={openCreate}
+        />
+      )}
 
       {canEdit && drawer !== null && (
         <>
@@ -162,9 +222,13 @@ export function CoursesPage({
             <CourseForm
               key={`${current.id}-${drawer.mode === "edit" ? drawer.id : "new"}`}
               termId={current.id}
+              termName={current.name}
               subjects={subjects.data.items}
               rooms={rooms.data.items}
               instructors={instructors.data.items}
+              otherCourses={courses.data.items.filter(
+                (course) => course.id !== selectedCourseId,
+              )}
               showBuilding={showBuilding}
               usedTimes={usedTimeRanges(courses.data.items)}
               editing={
@@ -177,11 +241,12 @@ export function CoursesPage({
               onClose={closeDrawer}
             />
           ) : (
-            <Drawer
+            <ModalDialog
               open
-              title={drawer.mode === "edit" ? "강좌 고치기" : "새 강좌 등록"}
+              size="sm"
+              title={drawer.mode === "edit" ? "강좌 고치기" : "새 강좌 추가"}
               onClose={closeDrawer}
-              footerRight={<Button onClick={closeDrawer}>닫기</Button>}
+              footer={<Button onClick={closeDrawer}>닫기</Button>}
             >
               {subjects.isError || rooms.isError || instructors.isError ? (
                 <NoticeBanner
@@ -197,24 +262,9 @@ export function CoursesPage({
               ) : (
                 <NoticeBanner message="과목·강의실·강사 정보를 불러오는 중입니다…" />
               )}
-            </Drawer>
+            </ModalDialog>
           )}
         </>
-      )}
-      {canEdit && settingUpTerm && (
-        <TermSetupDialog
-          terms={terms.data.items}
-          showBuilding={showBuilding}
-          instructorLabels={instructorLabels}
-          onCompleted={(termId, nextNotice) => {
-            setSettingUpTerm(false);
-            setNotice(nextNotice);
-            setSelectedId(termId);
-            setDrawer(null);
-            setCourseNotice(null);
-          }}
-          onCancel={() => setSettingUpTerm(false)}
-        />
       )}
     </div>
   );

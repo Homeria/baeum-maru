@@ -4,13 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { MemberResponse } from "../../../api/generated/MemberResponse";
 import { setSession, type Session } from "../../../api/session";
-import {
-  createMember,
-  deleteMember,
-  getMember,
-  searchMembers,
-  updateMember,
-} from "./api";
+import { createMember, deleteMember, searchMembers, updateMember } from "./api";
 import { MembersPage } from "./MembersPage";
 
 vi.mock("./api", () => ({
@@ -55,79 +49,99 @@ beforeEach(() => {
     page: 1,
     pageSize: 20,
   });
-  vi.mocked(getMember).mockResolvedValue(SAMPLE_MEMBER);
   vi.mocked(createMember).mockResolvedValue(SAMPLE_MEMBER);
   vi.mocked(updateMember).mockResolvedValue(SAMPLE_MEMBER);
   vi.mocked(deleteMember).mockResolvedValue(undefined);
 });
 
-test("회원 등록 서랍에서 입력 중 닫기를 누르면 확인하고, 등록하면 알림을 띄운다", async () => {
+test("회원 추가 대화상자에서 입력 중 닫기를 누르면 확인하고, 추가하면 알림을 띄운다", async () => {
   const user = userEvent.setup();
   renderPage("admin");
 
   expect(await screen.findByText("홍길동")).toBeInTheDocument();
   expect(screen.getByText("010-1234-5678")).toBeInTheDocument();
+  expect(screen.getByText("총 1명")).toBeInTheDocument();
+  expect(screen.getByText("1 / 1쪽")).toBeInTheDocument();
 
-  await user.click(screen.getByRole("button", { name: "회원 등록" }));
-  const drawer = screen.getByRole("dialog", { name: "새 회원 등록" });
+  await user.click(screen.getByRole("button", { name: "+ 회원 추가" }));
+  const dialog = screen.getByRole("dialog", { name: "새 회원 추가" });
 
-  await user.type(within(drawer).getByLabelText("회원번호"), "M002");
-  await user.type(within(drawer).getByLabelText("이름"), "김영희");
-  await user.type(within(drawer).getByLabelText("연락처"), "010-9876-5432");
+  await user.type(within(dialog).getByLabelText("회원번호"), "M002");
+  await user.type(within(dialog).getByLabelText("이름"), "김영희");
+  await user.type(within(dialog).getByLabelText("연락처"), "010-9876-5432");
+  await user.click(within(dialog).getByRole("radio", { name: "여성" }));
 
   // 바꾼 내용이 있으면 닫기 시 확인 창이 뜬다
-  await user.click(within(drawer).getByRole("button", { name: "그만두기" }));
+  await user.click(within(dialog).getByRole("button", { name: "취소" }));
   expect(
     screen.getByRole("dialog", { name: "저장하지 않은 내용이 있습니다" }),
   ).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "계속 편집" }));
 
-  await user.click(within(drawer).getByRole("button", { name: "등록" }));
+  await user.click(within(dialog).getByRole("button", { name: "회원 추가" }));
 
   expect(createMember).toHaveBeenCalledWith({
     memberNo: "M002",
     name: "김영희",
     phoneNumber: "010-9876-5432",
     birthDate: null,
-    gender: null,
+    gender: "female",
   });
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "김영희님을 등록했습니다",
+    "김영희님을 추가했습니다",
   );
 });
 
-test("회원 고치기 서랍에서 지우기를 누르면 확인 대화상자 뒤에 삭제한다", async () => {
+test("회원 고치기 대화상자에서 삭제를 누르면 확인 대화상자 뒤에 삭제한다", async () => {
   const user = userEvent.setup();
   renderPage("admin");
 
   expect(await screen.findByText("홍길동")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "고치기" }));
 
-  const drawer = await screen.findByRole("dialog", {
-    name: "회원 정보 고치기",
-  });
-  expect(within(drawer).getByLabelText("이름")).toHaveValue("홍길동");
-
-  await user.click(within(drawer).getByRole("button", { name: "지우기" }));
-  const confirm = screen.getByRole("dialog", { name: "홍길동님을 지울까요?" });
+  const dialog = screen.getByRole("dialog", { name: "회원 고치기" });
+  expect(within(dialog).getByLabelText("이름")).toHaveValue("홍길동");
+  expect(within(dialog).getByRole("radio", { name: "남성" })).toBeChecked();
   expect(
-    within(confirm).getByRole("button", { name: "그만두기" }),
-  ).toHaveFocus();
+    within(dialog).getByText("신청 기록이 없는 회원만 삭제할 수 있습니다."),
+  ).toBeInTheDocument();
 
-  await user.click(within(confirm).getByRole("button", { name: "지우기" }));
+  await user.click(within(dialog).getByRole("button", { name: "회원 삭제" }));
+  const confirm = screen.getByRole("dialog", {
+    name: "홍길동님을 삭제할까요?",
+  });
+  expect(within(confirm).getByRole("button", { name: "취소" })).toHaveFocus();
+
+  await user.click(within(confirm).getByRole("button", { name: "회원 삭제" }));
   expect(deleteMember).toHaveBeenCalledWith(1, expect.anything());
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "홍길동님을 지웠습니다",
+    "홍길동님을 삭제했습니다",
   );
 });
 
-test("조회 전용 역할에게는 회원 등록과 고치기 동작을 숨긴다", async () => {
+test("임시 직원은 회원 고치기는 가능하지만 회원 삭제 버튼과 안내는 보이지 않는다", async () => {
+  const user = userEvent.setup();
+  renderPage("temp_staff");
+
+  expect(await screen.findByText("홍길동")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "고치기" }));
+
+  const dialog = screen.getByRole("dialog", { name: "회원 고치기" });
+  expect(
+    within(dialog).queryByRole("button", { name: "회원 삭제" }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(dialog).queryByText("신청 기록이 없는 회원만 삭제할 수 있습니다."),
+  ).not.toBeInTheDocument();
+});
+
+test("조회 전용 역할에게는 회원 추가와 고치기 동작을 숨긴다", async () => {
   const user = userEvent.setup();
   renderPage("read_only");
 
   expect(await screen.findByText("홍길동")).toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: "회원 등록" }),
+    screen.queryByRole("button", { name: "+ 회원 추가" }),
   ).not.toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: "고치기" }),

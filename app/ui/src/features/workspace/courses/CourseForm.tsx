@@ -5,7 +5,6 @@ import type { InstructorResponse } from "../../../api/generated/InstructorRespon
 import type { RoomResponse } from "../../../api/generated/RoomResponse";
 import type { SubjectResponse } from "../../../api/generated/SubjectResponse";
 import { NO_FORM_ERRORS } from "../../../api/formErrors";
-import { Drawer } from "../../../components/overlay/Drawer";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
@@ -18,6 +17,7 @@ import {
   courseFormErrorsFrom,
   courseFormValuesFrom,
   courseName,
+  findRoomScheduleConflicts,
   firstErrorField,
   toCourseRequest,
   type CourseField,
@@ -31,25 +31,29 @@ import { CourseScheduleFields } from "./CourseScheduleFields";
 
 /** {@link CourseForm}의 속성. */
 export interface CourseFormProps {
-  /** 새 강좌를 넣을 학기. */
+  /** 새 강좌를 넣을 학기 id. */
   termId: number;
+  /** 대화상자 부제목에 보여 줄 학기 이름. */
+  termName: string;
   /** 고를 수 있는 과목. */
   subjects: readonly SubjectResponse[];
   /** 고를 수 있는 강의실. */
   rooms: readonly RoomResponse[];
   /** 고를 수 있는 강사(BR-I3, 선택). */
   instructors: readonly InstructorResponse[];
+  /** 같은 학기의 다른 강좌 목록. 강의실 시간 겹침 확인에 쓴다. */
+  otherCourses: readonly CourseResponse[];
   /** 강의실 이름에 건물을 붙일지. */
   showBuilding: boolean;
   /** 이 학기 강좌들이 이미 쓰는 시간대. 줄마다 골라 시각을 채운다. 비었으면 고르는 칸을 숨긴다. */
   usedTimes: readonly TimeRange[];
-  /** 고칠 강좌. 없으면 새 강좌 등록. */
+  /** 고칠 강좌. 없으면 새 강좌 추가. */
   editing?: CourseResponse;
-  /** 저장이나 등록을 마친 뒤 서랍을 닫으며 알림 문구를 넘긴다. */
+  /** 저장이나 추가를 마친 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
   onSaved: (notice: string) => void;
-  /** 강좌를 지운 뒤 서랍을 닫으며 알림 문구를 넘긴다. */
+  /** 강좌를 삭제한 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
   onDeleted?: (notice: string) => void;
-  /** 저장하지 않고 서랍을 닫는다. */
+  /** 저장하지 않고 대화상자를 닫는다. */
   onClose: () => void;
 }
 
@@ -62,7 +66,10 @@ function schedulesEqual(
   }
   return a.every(
     (row, index) =>
-      row.weekday === b[index].weekday &&
+      row.weekdays.length === b[index].weekdays.length &&
+      row.weekdays.every(
+        (day, dayIndex) => day === b[index].weekdays[dayIndex],
+      ) &&
       row.start === b[index].start &&
       row.end === b[index].end &&
       row.roomId === b[index].roomId,
@@ -70,16 +77,18 @@ function schedulesEqual(
 }
 
 /**
- * 강좌 등록과 고치기를 맡는 오른쪽 편집 서랍.
+ * 강좌 추가와 고치기를 맡는 모달 대화상자.
  *
- * 수업 시간은 줄마다 요일, 시작·종료 시각, 강의실(선택)을 넣는다. 줄을 더하면 앞 줄의 시각과
- * 강의실을 그대로 쓴다.
+ * 수업 시간은 요일 묶음, 시작·종료 시각, 강의실(선택) 단위로 입력하고
+ * 같은 학기의 다른 강좌와 강의실 시간이 겹치는지 바로 확인한다.
  */
 export function CourseForm({
   termId,
+  termName,
   subjects,
   rooms,
   instructors,
+  otherCourses,
   showBuilding,
   usedTimes,
   editing,
@@ -88,6 +97,8 @@ export function CourseForm({
   onClose,
 }: CourseFormProps) {
   const formId = useId();
+  const capacityId = useId();
+  const capacityErrorId = useId();
   const queryClient = useQueryClient();
   const initialValues = editing
     ? courseFormValuesFrom(editing)
@@ -95,8 +106,9 @@ export function CourseForm({
   const [values, setValues] = useState<CourseFormValues>(() => initialValues);
   const [errors, setErrors] = useState<CourseFormErrors>(NO_FORM_ERRORS);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const subjectSelectRef = useRef<HTMLSelectElement>(null);
   const cancelDeleteRef = useRef<HTMLButtonElement>(null);
-  // 수업 시간 칸은 첫 줄의 요일에 커서를 둔다
+  // 수업 시간 칸은 첫 묶음의 첫 요일 체크박스에 커서를 둔다
   const inputs = useRef<Partial<Record<CourseField, HTMLElement | null>>>({});
   const duplicateNames = duplicateInstructorNames(instructors);
 
@@ -108,6 +120,13 @@ export function CourseForm({
     values.instructorId !== initialValues.instructorId ||
     !schedulesEqual(values.schedules, initialValues.schedules);
 
+  const conflictCheck = findRoomScheduleConflicts(
+    values.schedules,
+    otherCourses,
+    rooms,
+    showBuilding,
+  );
+
   const showErrors = (error: unknown) => {
     const next = courseFormErrorsFrom(error);
     setErrors(next);
@@ -117,7 +136,7 @@ export function CourseForm({
     }
   };
 
-  /** 저장한 강좌의 이름. 등록은 응답에 이름이 없어 고른 과목에서 만든다. */
+  /** 저장한 강좌의 이름. 추가는 응답에 이름이 없어 고른 과목에서 만든다. */
   const nameOf = (nextValues: CourseFormValues) =>
     courseName({
       subjectName:
@@ -136,8 +155,11 @@ export function CourseForm({
     },
     onSuccess: (name) => {
       void queryClient.invalidateQueries({ queryKey: ["courses", termId] });
+      void queryClient.invalidateQueries({
+        queryKey: ["course-statuses", termId],
+      });
       setErrors(NO_FORM_ERRORS);
-      onSaved(editing ? `저장했습니다: ${name}` : `등록했습니다: ${name}`);
+      onSaved(editing ? `저장했습니다: ${name}` : `추가했습니다: ${name}`);
     },
     onError: showErrors,
   });
@@ -147,8 +169,11 @@ export function CourseForm({
     onSuccess: () => {
       setConfirmingDelete(false);
       void queryClient.invalidateQueries({ queryKey: ["courses", termId] });
+      void queryClient.invalidateQueries({
+        queryKey: ["course-statuses", termId],
+      });
       (onDeleted ?? onSaved)(
-        `지웠습니다: ${editing ? courseName(editing) : ""}`,
+        `삭제했습니다: ${editing ? courseName(editing) : ""}`,
       );
     },
     onError: (error) => {
@@ -164,6 +189,7 @@ export function CourseForm({
     setErrors((current) => ({
       ...current,
       fields: { ...current.fields, [field]: undefined },
+      form: null,
     }));
   };
 
@@ -172,22 +198,31 @@ export function CourseForm({
     if (busy) {
       return;
     }
+    if (values.schedules.some((row) => row.weekdays.length === 0)) {
+      setErrors((current) => ({
+        ...current,
+        fields: {
+          ...current.fields,
+          schedules: "수업 시간마다 요일을 하나 이상 골라 주세요",
+        },
+      }));
+      inputs.current.schedules?.focus();
+      return;
+    }
     save.mutate(values);
   };
 
   return (
-    <Drawer
+    <ModalDialog
       open
-      title={editing ? "강좌 고치기" : "새 강좌 등록"}
-      subtitle={
-        editing
-          ? courseName(editing)
-          : "과목, 정원, 수업 시간을 입력한 뒤 등록하세요"
-      }
+      size="md"
+      title={editing ? "강좌 고치기" : "새 강좌 추가"}
+      subtitle={editing ? `${termName} · ${courseName(editing)}` : termName}
       isDirty={isDirty}
       busy={busy}
+      initialFocusRef={subjectSelectRef}
       onClose={onClose}
-      cancelLabel="그만두기"
+      cancelLabel="취소"
       footerLeft={
         editing ? (
           <Button
@@ -195,20 +230,20 @@ export function CourseForm({
             disabled={busy}
             onClick={() => setConfirmingDelete(true)}
           >
-            지우기
+            강좌 삭제
           </Button>
         ) : undefined
       }
-      footerRight={
+      footer={
         <Button
           type="submit"
           form={formId}
           variant="primary"
           busy={save.isPending}
-          busyLabel={editing ? "저장하는 중…" : "등록하는 중…"}
+          busyLabel={editing ? "저장하는 중…" : "추가하는 중…"}
           disabled={remove.isPending}
         >
-          {editing ? "저장" : "등록"}
+          {editing ? "강좌 저장" : "강좌 추가"}
         </Button>
       }
     >
@@ -217,9 +252,11 @@ export function CourseForm({
           <SelectField
             ref={(element) => {
               inputs.current.subjectId = element;
+              subjectSelectRef.current = element;
             }}
             label="과목"
             required
+            disabled={busy}
             value={values.subjectId}
             onChange={(event) =>
               change({ subjectId: event.target.value }, "subjectId")
@@ -240,78 +277,111 @@ export function CourseForm({
           )}
         </div>
 
-        <TextField
-          ref={(element) => {
-            inputs.current.level = element;
-          }}
-          label="수준"
-          autoComplete="off"
-          placeholder="예: 초급, 중급"
-          value={values.level}
-          onChange={(event) => change({ level: event.target.value }, "level")}
-          error={errors.fields.level}
-        />
-
-        <TextField
-          ref={(element) => {
-            inputs.current.section = element;
-          }}
-          label="반"
-          autoComplete="off"
-          placeholder="예: 1반, 오전반"
-          hint="같은 과목을 여러 강좌로 열 때 수준이나 반으로 나눕니다. 하나만 열면 비워 두세요."
-          value={values.section}
-          onChange={(event) =>
-            change({ section: event.target.value }, "section")
-          }
-          error={errors.fields.section}
-        />
-
-        <TextField
-          ref={(element) => {
-            inputs.current.capacity = element;
-          }}
-          label="정원"
-          required
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={200}
-          placeholder="예: 20"
-          hint="명 단위로 숫자만 입력하세요."
-          value={values.capacity}
-          onChange={(event) =>
-            change({ capacity: event.target.value }, "capacity")
-          }
-          error={errors.fields.capacity}
-        />
-
-        <div>
-          <SelectField
+        <div className={styles.twoCol}>
+          <TextField
             ref={(element) => {
-              inputs.current.instructorId = element;
+              inputs.current.level = element;
             }}
-            label="강사"
-            hint="선택 입력. 정하지 않았으면 비워 두고 나중에 바꿀 수 있습니다."
-            value={values.instructorId}
+            label="수준"
+            autoComplete="off"
+            placeholder="예: 초급, 중급"
+            disabled={busy}
+            value={values.level}
+            onChange={(event) => change({ level: event.target.value }, "level")}
+            error={errors.fields.level}
+          />
+
+          <TextField
+            ref={(element) => {
+              inputs.current.section = element;
+            }}
+            label="반"
+            autoComplete="off"
+            placeholder="예: A반, 1반"
+            disabled={busy}
+            value={values.section}
             onChange={(event) =>
-              change({ instructorId: event.target.value }, "instructorId")
+              change({ section: event.target.value }, "section")
             }
-            error={errors.fields.instructorId}
-          >
-            <option value="">강사 없음</option>
-            {instructors.map((instructor) => (
-              <option key={instructor.id} value={instructor.id}>
-                {instructorLabel(instructor, duplicateNames)}
-              </option>
-            ))}
-          </SelectField>
-          {instructors.length === 0 && (
-            <p className={styles.empty}>
-              등록된 강사가 없습니다. 강사 없이 등록하거나 기초 정보 탭에서
-              강사를 먼저 등록할 수 있습니다.
-            </p>
-          )}
+            error={errors.fields.section}
+          />
+        </div>
+
+        <div className={styles.twoCol}>
+          <div className={styles.capacityField}>
+            <div className={styles.labelRow}>
+              <label htmlFor={capacityId} className={styles.fieldLabel}>
+                정원
+              </label>
+              <span className={styles.requiredMark} aria-hidden="true">
+                *
+              </span>
+            </div>
+            <div className={styles.capacityWrap}>
+              <input
+                ref={(element) => {
+                  inputs.current.capacity = element;
+                }}
+                id={capacityId}
+                className={styles.capacityInput}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={200}
+                required
+                disabled={busy}
+                placeholder="예: 20"
+                value={values.capacity}
+                aria-invalid={errors.fields.capacity ? true : undefined}
+                aria-describedby={
+                  errors.fields.capacity ? capacityErrorId : undefined
+                }
+                onChange={(event) =>
+                  change({ capacity: event.target.value }, "capacity")
+                }
+              />
+              <span className={styles.unitSuffix} aria-hidden="true">
+                명
+              </span>
+            </div>
+            {errors.fields.capacity && (
+              <p
+                id={capacityErrorId}
+                className={styles.fieldError}
+                role="alert"
+              >
+                {errors.fields.capacity}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <SelectField
+              ref={(element) => {
+                inputs.current.instructorId = element;
+              }}
+              label="강사"
+              disabled={busy}
+              value={values.instructorId}
+              onChange={(event) =>
+                change({ instructorId: event.target.value }, "instructorId")
+              }
+              error={errors.fields.instructorId}
+            >
+              <option value="">강사 없음</option>
+              {instructors.map((instructor) => (
+                <option key={instructor.id} value={instructor.id}>
+                  {instructorLabel(instructor, duplicateNames)}
+                </option>
+              ))}
+            </SelectField>
+            {instructors.length === 0 && (
+              <p className={styles.empty}>
+                등록된 강사가 없습니다. 강사 없이 추가하거나 기초 정보 탭에서
+                강사를 먼저 등록할 수 있습니다.
+              </p>
+            )}
+          </div>
         </div>
 
         <CourseScheduleFields
@@ -319,7 +389,9 @@ export function CourseForm({
           rooms={rooms}
           showBuilding={showBuilding}
           usedTimes={usedTimes}
+          conflictCheck={conflictCheck}
           error={errors.fields.schedules}
+          disabled={busy}
           onFirstInputRef={(element) => {
             inputs.current.schedules = element;
           }}
@@ -332,7 +404,7 @@ export function CourseForm({
       <ModalDialog
         open={Boolean(editing && confirmingDelete)}
         size="sm"
-        title={`${editing ? courseName(editing) : ""} 강좌를 지울까요?`}
+        title={`${editing ? courseName(editing) : ""} 강좌를 삭제할까요?`}
         busy={remove.isPending}
         initialFocusRef={cancelDeleteRef}
         onClose={() => setConfirmingDelete(false)}
@@ -344,27 +416,27 @@ export function CourseForm({
               disabled={remove.isPending}
               onClick={() => setConfirmingDelete(false)}
             >
-              그만두기
+              취소
             </Button>
             <Button
               variant="dangerSolid"
               busy={remove.isPending}
-              busyLabel="지우는 중…"
+              busyLabel="삭제하는 중…"
               onClick={() => {
                 if (editing) {
                   remove.mutate(editing.id);
                 }
               }}
             >
-              지우기
+              강좌 삭제
             </Button>
           </>
         }
       >
         <p className={styles.confirmText}>
-          지우면 되돌릴 수 없습니다. 계속할까요?
+          삭제하면 되돌릴 수 없습니다. 계속할까요?
         </p>
       </ModalDialog>
-    </Drawer>
+    </ModalDialog>
   );
 }

@@ -1,10 +1,12 @@
 import { useState } from "react";
 import type { Gender } from "../../../api/generated/Gender";
+import type { MemberListItem } from "../../../api/generated/MemberListItem";
 import { Card } from "../../../components/surface/Card";
 import {
   DataTable,
   type DataTableColumn,
 } from "../../../components/surface/DataTable";
+import listStyles from "../../../components/surface/ListCard.module.css";
 import { Button } from "../../../components/ui/Button";
 import { SearchInput } from "../../../components/ui/SearchInput";
 import { formatPhoneNumber } from "../../../lib/phone";
@@ -23,11 +25,11 @@ const GENDER_LABEL: Record<Gender, string> = {
 export interface MemberListProps {
   /** 고치는 중이거나 선택된 회원. 그 줄을 강조한다. */
   selectedId: number | null;
-  /** 회원을 등록하거나 고칠 수 있는지 여부. 참이면 등록·고치기 버튼을 보여 준다. */
+  /** 회원을 추가하거나 고칠 수 있는지 여부. 참이면 추가·고치기 버튼을 보여 준다. */
   canEdit?: boolean;
   /** 회원을 고를 때 호출된다. 없으면 줄 클릭을 끈다. */
-  onSelect?: (id: number) => void;
-  /** 새 회원 등록 버튼을 눌렀을 때 호출된다. */
+  onSelect?: (id: number, member: MemberListItem) => void;
+  /** 새 회원 추가 버튼을 눌렀을 때 호출된다. */
   onCreate?: () => void;
 }
 
@@ -47,40 +49,60 @@ export function MemberList({
   const { data, isPending, isError, error, isPlaceholderData, refetch } =
     useMemberSearch({ query, page, pageSize: PAGE_SIZE });
 
-  type MemberRow = NonNullable<typeof data>["items"][number];
-
   const lastPage = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
 
-  const columns: DataTableColumn<MemberRow>[] = [
+  const columns: DataTableColumn<MemberListItem>[] = [
     {
       key: "memberNo",
       header: "회원번호",
-      width: "120px",
-      render: (member) => member.memberNo,
+      width: "16%",
+      render: (member) => (
+        <span className={`${listStyles.mutedCell} ${styles.nowrapCell}`}>
+          {member.memberNo}
+        </span>
+      ),
     },
     {
       key: "name",
       header: "이름",
+      width: "18%",
       isRowHeader: true,
-      render: (member) => member.name,
+      render: (member) => (
+        <span className={`${listStyles.primaryCell} ${styles.nowrapCell}`}>
+          {member.name}
+        </span>
+      ),
     },
     {
       key: "phoneNumber",
       header: "연락처",
-      render: (member) => formatPhoneNumber(member.phoneNumber),
+      width: "24%",
+      render: (member) => (
+        <span className={styles.nowrapCell}>
+          {formatPhoneNumber(member.phoneNumber)}
+        </span>
+      ),
     },
     {
       key: "birthDate",
       header: "생년월일",
-      width: "130px",
-      render: (member) => member.birthDate ?? "",
+      width: "18%",
+      render: (member) => (
+        <span className={`${listStyles.mutedCell} ${styles.nowrapCell}`}>
+          {member.birthDate ?? ""}
+        </span>
+      ),
     },
     {
       key: "gender",
       header: "성별",
-      width: "72px",
+      width: "10%",
       align: "center",
-      render: (member) => (member.gender ? GENDER_LABEL[member.gender] : ""),
+      render: (member) => (
+        <span className={`${listStyles.mutedCell} ${styles.nowrapCell}`}>
+          {member.gender ? GENDER_LABEL[member.gender] : ""}
+        </span>
+      ),
     },
   ];
 
@@ -88,14 +110,14 @@ export function MemberList({
     columns.push({
       key: "actions",
       header: "",
-      width: "96px",
+      width: "14%",
       align: "right",
       isAction: true,
       render: (member) => (
         <Button
           size="sm"
           variant="secondary"
-          onClick={() => onSelect(member.id)}
+          onClick={() => onSelect(member.id, member)}
         >
           고치기
         </Button>
@@ -105,64 +127,72 @@ export function MemberList({
 
   return (
     <Card padding="none">
-      <div className={styles.toolbar}>
-        <div className={styles.searchGroup}>
+      <div className={listStyles.toolbar}>
+        <search className={styles.searchArea}>
           <SearchInput
             label="회원 찾기"
             hideLabel
             value={text}
             onChange={setText}
-            placeholder="이름, 회원번호, 연락처로 찾기"
+            placeholder="이름·회원번호·연락처 검색"
             className={styles.searchInput}
           />
-          {data && <p className={styles.total}>모두 {data.total}명</p>}
+        </search>
+        <div className={listStyles.toolbarRight}>
+          {data && <p className={listStyles.count}>총 {data.total}명</p>}
+          {canEdit && onCreate && (
+            <Button variant="primary" onClick={onCreate}>
+              + 회원 추가
+            </Button>
+          )}
         </div>
-        {canEdit && onCreate && (
-          <Button variant="primary" onClick={onCreate}>
-            회원 등록
-          </Button>
-        )}
       </div>
 
-      <div className={styles.tableWrap} aria-busy={isPlaceholderData}>
-        <DataTable
-          caption="회원 목록"
-          columns={columns}
-          rows={data?.items ?? []}
-          getRowKey={(member) => member.id}
-          selectedKey={selectedId}
-          onRowClick={onSelect ? (member) => onSelect(member.id) : undefined}
-          loading={isPending}
-          loadingText="회원 목록을 불러오는 중입니다…"
-          error={isError ? error.message : null}
-          onRetry={() => void refetch()}
-          emptyMessage={
-            query ? "찾는 회원이 없습니다" : "등록된 회원이 없습니다"
-          }
-        />
+      <div className={listStyles.tableWrap} aria-busy={isPlaceholderData}>
+        <div className={listStyles.tableBox}>
+          <DataTable
+            caption="회원 목록"
+            columns={columns}
+            rows={data?.items ?? []}
+            getRowKey={(member) => member.id}
+            selectedKey={selectedId}
+            onRowClick={
+              onSelect ? (member) => onSelect(member.id, member) : undefined
+            }
+            loading={isPending}
+            loadingText="회원 목록을 불러오는 중입니다…"
+            error={isError ? error.message : null}
+            onRetry={() => void refetch()}
+            emptyMessage={
+              query ? "찾는 회원이 없습니다" : "등록된 회원이 없습니다"
+            }
+          />
+        </div>
       </div>
 
       {data && data.total > 0 && (
-        <div className={styles.pager}>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => goTo(page - 1)}
-            disabled={page <= 1}
-          >
-            이전
-          </Button>
+        <div className={styles.footer}>
           <span className={styles.pageInfo}>
-            {page} / {lastPage}쪽 · 모두 {data.total}명
+            {page} / {lastPage}쪽
           </span>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => goTo(page + 1)}
-            disabled={page >= lastPage}
-          >
-            다음
-          </Button>
+          <div className={styles.pagerButtons}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => goTo(page - 1)}
+              disabled={page <= 1}
+            >
+              이전
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => goTo(page + 1)}
+              disabled={page >= lastPage}
+            >
+              다음
+            </Button>
+          </div>
         </div>
       )}
     </Card>
