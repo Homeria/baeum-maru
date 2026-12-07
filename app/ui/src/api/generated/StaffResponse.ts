@@ -12,4 +12,8 @@ validUntil: string | null, disabled: boolean,
 /**
  * BR-K7: PIN을 여러 번 틀려 지금 잠겨 있는지. PIN을 새로 정해 주면 풀린다.
  */
-locked: boolean, };
+locked: boolean, 
+/**
+ * 마지막으로 로그인한 때. UTC, ISO 8601. 로그인한 적이 없으면 `null`.
+ */
+lastLoginAt: string | null, };
