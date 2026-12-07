@@ -46,7 +46,8 @@ export interface StaffFormProps {
 /**
  * 직원 등록과 고치기를 맡는 모달 대화상자.
  *
- * 등록할 때만 PIN을 넣는다. 고칠 때는 바닥 왼쪽에서 사용 중지·다시 사용을 정하고, 직원은 지우지 않는다(BR-K6).
+ * 등록할 때와 관리자가 아닌 직원을 관리자로 바꿀 때(BR-K4) 새 PIN을 넣는다. 고칠 때는 바닥
+ * 왼쪽에서 사용 중지·다시 사용을 정하고, 직원은 지우지 않는다(BR-K6).
  */
 export function StaffForm({
   editing,
@@ -70,6 +71,12 @@ export function StaffForm({
     {},
   );
 
+  const promotingToAdmin =
+    editing !== undefined &&
+    editing.role !== "admin" &&
+    values.role === "admin";
+  const needsPin = !editing || promotingToAdmin;
+
   const isDirty =
     values.name !== initialValues.name ||
     values.role !== initialValues.role ||
@@ -88,9 +95,10 @@ export function StaffForm({
   const save = useMutation({
     mutationFn: (nextValues: StaffFormValues) =>
       editing
-        ? updateStaff(editing.id, toUpdateStaffRequest(nextValues)).then(
-            (staff) => staff.name,
-          )
+        ? updateStaff(
+            editing.id,
+            toUpdateStaffRequest(nextValues, editing.role),
+          ).then((staff) => staff.name)
         : createStaff(toCreateStaffRequest(nextValues)).then(() =>
             nextValues.name.trim(),
           ),
@@ -111,10 +119,13 @@ export function StaffForm({
       const nextDisabled = !editing.disabled;
       return updateStaff(
         editing.id,
-        toUpdateStaffRequest({
-          ...staffFormValuesFrom(editing),
-          disabled: nextDisabled,
-        }),
+        toUpdateStaffRequest(
+          {
+            ...staffFormValuesFrom(editing),
+            disabled: nextDisabled,
+          },
+          editing.role,
+        ),
       );
     },
     onSuccess: (saved) => {
@@ -139,12 +150,29 @@ export function StaffForm({
     field: F,
     value: StaffFormValues[F],
   ) => {
-    setValues((current) => ({ ...current, [field]: value }));
-    setErrors((current) => ({
-      ...current,
-      fields: { ...current.fields, [field]: undefined },
-      form: null,
-    }));
+    setValues((current) => {
+      const next = { ...current, [field]: value };
+      if (field === "role" && editing && value !== "admin") {
+        next.pin = "";
+        next.pinConfirm = "";
+      }
+      return next;
+    });
+    setErrors((current) => {
+      const nextFields = { ...current.fields, [field]: undefined };
+      if (field === "pin") {
+        nextFields.pinConfirm = undefined;
+      }
+      if (field === "role" && editing && value !== "admin") {
+        nextFields.pin = undefined;
+        nextFields.pinConfirm = undefined;
+      }
+      return {
+        ...current,
+        fields: nextFields,
+        form: null,
+      };
+    });
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -152,7 +180,7 @@ export function StaffForm({
     if (busy) {
       return;
     }
-    if (!editing) {
+    if (needsPin) {
       const mismatch = pinConfirmError(values.pin, values.pinConfirm);
       if (mismatch) {
         showErrors({ fields: { pinConfirm: mismatch }, form: null });
@@ -291,7 +319,53 @@ export function StaffForm({
           )}
         </div>
 
-        {editing ? (
+        {needsPin ? (
+          <>
+            {promotingToAdmin && (
+              <p className={styles.hint}>
+                관리자로 바꾸면 6자리 이상 새 PIN이 필요하고, 이 직원의 로그인은
+                모두 끊깁니다.
+              </p>
+            )}
+            <div className={styles.twoCol}>
+              <TextField
+                ref={(element) => {
+                  inputs.current.pin = element;
+                }}
+                label={promotingToAdmin ? "새 PIN" : "PIN"}
+                required
+                hint={
+                  promotingToAdmin
+                    ? "숫자 6~8자리"
+                    : "숫자 4~8자리(관리자 6자리 이상)"
+                }
+                type="password"
+                inputMode="numeric"
+                autoComplete="new-password"
+                maxLength={8}
+                value={values.pin}
+                onChange={(event) => change("pin", event.target.value)}
+                error={errors.fields.pin}
+              />
+
+              <TextField
+                ref={(element) => {
+                  inputs.current.pinConfirm = element;
+                }}
+                label={promotingToAdmin ? "새 PIN 한 번 더" : "PIN 한 번 더"}
+                required
+                hint="위 PIN을 다시 입력해 주세요"
+                type="password"
+                inputMode="numeric"
+                autoComplete="new-password"
+                maxLength={8}
+                value={values.pinConfirm}
+                onChange={(event) => change("pinConfirm", event.target.value)}
+                error={errors.fields.pinConfirm}
+              />
+            </div>
+          </>
+        ) : (
           onRequestPinReset && (
             <div className={styles.pinBox}>
               <div className={styles.pinBoxText}>
@@ -312,40 +386,6 @@ export function StaffForm({
               </Button>
             </div>
           )
-        ) : (
-          <div className={styles.twoCol}>
-            <TextField
-              ref={(element) => {
-                inputs.current.pin = element;
-              }}
-              label="PIN"
-              required
-              hint="숫자 4~8자리(관리자 6자리 이상)"
-              type="password"
-              inputMode="numeric"
-              autoComplete="new-password"
-              maxLength={8}
-              value={values.pin}
-              onChange={(event) => change("pin", event.target.value)}
-              error={errors.fields.pin}
-            />
-
-            <TextField
-              ref={(element) => {
-                inputs.current.pinConfirm = element;
-              }}
-              label="PIN 한 번 더"
-              required
-              hint="위 PIN을 다시 입력해 주세요"
-              type="password"
-              inputMode="numeric"
-              autoComplete="new-password"
-              maxLength={8}
-              value={values.pinConfirm}
-              onChange={(event) => change("pinConfirm", event.target.value)}
-              error={errors.fields.pinConfirm}
-            />
-          </div>
         )}
 
         {errors.form && <NoticeBanner tone="error" message={errors.form} />}

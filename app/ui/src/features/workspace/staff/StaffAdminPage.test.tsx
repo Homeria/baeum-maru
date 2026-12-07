@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
+import { HostError } from "../../../api/client";
 import type { StaffResponse } from "../../../api/generated/StaffResponse";
 import { listAccessLogs } from "../access-logs";
 import { createStaff, listStaff, resetStaffPin, updateStaff } from "./api";
@@ -197,4 +198,102 @@ test("접속 기록 하위 탭에서 표·사건 배지·쪽 이동 푸터를 �
   expect(listAccessLogs).toHaveBeenCalledTimes(2);
   expect(screen.queryByRole("tab", { name: "기기" })).not.toBeInTheDocument();
   expect(screen.queryByRole("tab", { name: "백업" })).not.toBeInTheDocument();
+});
+
+test("BR-K4 관리자가 아닌 직원을 관리자로 바꿀 때만 새 PIN과 로그인 끊김 안내를 보여 준다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(updateStaff)
+    .mockRejectedValueOnce(
+      new HostError(422, "입력을 확인해 주세요", "INVALID_INPUT", "BR-K4", [
+        { field: "pin", message: "관리자 PIN은 숫자 6자리 이상이어야 합니다" },
+      ]),
+    )
+    .mockResolvedValue({
+      ...SAMPLE_STAFF[1],
+      role: "admin",
+    });
+  renderPage();
+
+  expect(await screen.findByText("잠긴직원")).toBeInTheDocument();
+
+  // 이미 관리자인 직원은 새 PIN 칸이 나오지 않고 pin 없이 저장된다
+  await user.click(screen.getAllByRole("button", { name: "고치기" })[0]);
+  const adminDialog = screen.getByRole("dialog", { name: "직원 고치기" });
+  expect(
+    within(adminDialog).queryByLabelText("새 PIN"),
+  ).not.toBeInTheDocument();
+  await user.click(within(adminDialog).getByRole("button", { name: "취소" }));
+
+  // 일반 직원을 관리자로 고르면 새 PIN 칸과 안내가 나온다
+  await user.click(screen.getAllByRole("button", { name: "고치기" })[1]);
+  const editDialog = screen.getByRole("dialog", { name: "직원 고치기" });
+  await user.click(within(editDialog).getByRole("radio", { name: "관리자" }));
+
+  expect(
+    within(editDialog).getByText(
+      "관리자로 바꾸면 6자리 이상 새 PIN이 필요하고, 이 직원의 로그인은 모두 끊깁니다.",
+    ),
+  ).toBeInTheDocument();
+  const pinInput = within(editDialog).getByLabelText("새 PIN");
+  const pinConfirmInput = within(editDialog).getByLabelText("새 PIN 한 번 더");
+
+  // 두 칸이 다르면 저장하지 않고 알린다
+  await user.type(pinInput, "123456");
+  await user.type(pinConfirmInput, "654321");
+  await user.click(
+    within(editDialog).getByRole("button", { name: "직원 저장" }),
+  );
+  expect(updateStaff).not.toHaveBeenCalled();
+  expect(
+    within(editDialog).getByText("위에 넣은 PIN과 다릅니다"),
+  ).toBeInTheDocument();
+
+  // 서버가 422(field: pin)를 돌려주면 새 PIN 칸에 오류를 보여 준다
+  await user.clear(pinInput);
+  await user.clear(pinConfirmInput);
+  await user.type(pinInput, "1234");
+  await user.type(pinConfirmInput, "1234");
+  await user.click(
+    within(editDialog).getByRole("button", { name: "직원 저장" }),
+  );
+  expect(
+    await within(editDialog).findByText(
+      "관리자 PIN은 숫자 6자리 이상이어야 합니다",
+    ),
+  ).toBeInTheDocument();
+
+  // 역할을 되돌리면 칸이 사라지고 pin 없이 저장된다
+  await user.click(within(editDialog).getByRole("radio", { name: "직원" }));
+  expect(within(editDialog).queryByLabelText("새 PIN")).not.toBeInTheDocument();
+  await user.click(
+    within(editDialog).getByRole("button", { name: "직원 저장" }),
+  );
+  expect(updateStaff).toHaveBeenLastCalledWith(2, {
+    name: "잠긴직원",
+    role: "staff",
+    validUntil: null,
+    disabled: false,
+  });
+
+  // 다시 관리자로 바꾸고 6자리 이상 새 PIN으로 저장하면 pin을 함께 보낸다
+  await user.click(screen.getAllByRole("button", { name: "고치기" })[1]);
+  const promoteDialog = screen.getByRole("dialog", { name: "직원 고치기" });
+  await user.click(
+    within(promoteDialog).getByRole("radio", { name: "관리자" }),
+  );
+  await user.type(within(promoteDialog).getByLabelText("새 PIN"), "123456");
+  await user.type(
+    within(promoteDialog).getByLabelText("새 PIN 한 번 더"),
+    "123456",
+  );
+  await user.click(
+    within(promoteDialog).getByRole("button", { name: "직원 저장" }),
+  );
+  expect(updateStaff).toHaveBeenLastCalledWith(2, {
+    name: "잠긴직원",
+    role: "admin",
+    validUntil: null,
+    disabled: false,
+    pin: "123456",
+  });
 });
