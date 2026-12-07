@@ -3,10 +3,26 @@ import type { TermResponse } from "../../../api/generated/TermResponse";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import { StatusPill } from "../../../components/ui/StatusPill";
-import { defaultTermSettings, termPeriodLabel } from "./termFormData";
+import {
+  StatusPill,
+  type StatusPillTone,
+} from "../../../components/ui/StatusPill";
+import {
+  TERM_STATUS_LABELS,
+  defaultTermSettings,
+  termPeriodLabel,
+  termShortPeriodLabel,
+  termStatus,
+  type TermStatus,
+} from "./termFormData";
 import { TermDialog } from "./TermDialog";
 import styles from "./TermBar.module.css";
+
+const TERM_STATUS_TONES: Record<TermStatus, StatusPillTone> = {
+  upcoming: "primary",
+  active: "ok",
+  ended: "neutral",
+};
 
 /** {@link TermBar}의 속성. */
 export interface TermBarProps {
@@ -23,12 +39,16 @@ export interface TermBarProps {
   canEdit: boolean;
   /** 새 학기 준비 마법사를 여는 동작. 넘기면 [새 학기] 대신 [새 학기 준비]를 보여 준다. */
   onStartSetup?: () => void;
+  /** 학기 고치기·새 학기 버튼을 보여 줄지. 기본값 `true`. 학기 탭이 따로 있는 화면은 `false`로 둔다. */
+  showActions?: boolean;
+  /** 학기 상태 배지와 짧은 기간·규칙 요약 문구로 보여 줄지 여부. */
+  compactMeta?: boolean;
+  /** 막대 오른쪽에 보여 줄 짧은 요약(예: `총 12개 강좌 · 신청 184건`). */
+  summary?: string;
 }
 
 /**
- * 화면 맨 위의 학기 막대. 학기를 고르고, 새 학기를 준비하거나 지금 학기를 고친다.
- *
- * 고치기는 모달 대화상자로 띄워 아래 강좌 목록 자리를 건드리지 않는다.
+ * 화면 맨 위의 학기 막대. 학기를 고르고, 필요하면 새 학기를 준비하거나 지금 학기를 고친다.
  */
 export function TermBar({
   terms,
@@ -38,6 +58,9 @@ export function TermBar({
   onNotice,
   canEdit,
   onStartSetup,
+  showActions = true,
+  compactMeta = false,
+  summary,
 }: TermBarProps) {
   const [dialog, setDialog] = useState<"new" | "edit" | null>(null);
   const selectId = useId();
@@ -46,6 +69,15 @@ export function TermBar({
     onNotice(null);
     setDialog(next);
   };
+
+  const status = termStatus(current);
+  const metaParts = [termShortPeriodLabel(current)];
+  if (current.maxApplications !== null) {
+    metaParts.push(`회원당 최대 ${current.maxApplications}개 신청`);
+  }
+  if (current.confirmationRequired) {
+    metaParts.push("확정 받기");
+  }
 
   return (
     <div className={styles.wrap}>
@@ -70,16 +102,31 @@ export function TermBar({
                 </option>
               ))}
             </select>
-            <span className={styles.period}>{termPeriodLabel(current)}</span>
-            {current.confirmationRequired && (
-              <StatusPill tone="primary">확정 받기</StatusPill>
-            )}
-            {current.maxApplications !== null && (
-              <StatusPill tone="neutral">{`최대 ${current.maxApplications}개`}</StatusPill>
+            {compactMeta ? (
+              <>
+                <StatusPill tone={TERM_STATUS_TONES[status]}>
+                  {TERM_STATUS_LABELS[status]}
+                </StatusPill>
+                <span className={styles.period}>{metaParts.join(" · ")}</span>
+              </>
+            ) : (
+              <>
+                <span className={styles.period}>
+                  {termPeriodLabel(current)}
+                </span>
+                {current.confirmationRequired && (
+                  <StatusPill tone="primary">확정 받기</StatusPill>
+                )}
+                {current.maxApplications !== null && (
+                  <StatusPill tone="neutral">{`최대 ${current.maxApplications}개`}</StatusPill>
+                )}
+              </>
             )}
           </div>
 
-          {canEdit && (
+          {summary && <p className={styles.summary}>{summary}</p>}
+
+          {showActions && canEdit && (
             <div className={styles.actions}>
               <Button
                 size="sm"
@@ -109,7 +156,7 @@ export function TermBar({
 
       {notice && <NoticeBanner message={notice} />}
 
-      {dialog && (
+      {showActions && dialog && (
         <TermDialog
           // 등록과 고치기를 오가면 칸을 새로 만듦
           key={dialog}

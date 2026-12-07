@@ -17,7 +17,11 @@ import { useIsHostPc } from "../features/gate/run-mode";
 import { ApplicationsPage } from "../features/workspace/applications";
 import { listBackups, BACKUP_KIND_LABELS } from "../features/workspace/backups";
 import { useChangeNotices } from "./changes/useChangeNotices";
-import { CoursesPage } from "../features/workspace/courses";
+import {
+  CoursesPage,
+  CourseViewToggle,
+  type CourseView,
+} from "../features/workspace/courses";
 import { useOpenRequestCount } from "../features/workspace/devices";
 import { HostStatus } from "./host/HostStatus";
 import { IntakePage } from "../features/workspace/intake";
@@ -86,6 +90,7 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
     termId: number;
     notice: string;
   } | null>(null);
+  const [courseView, setCourseView] = useState<CourseView>("list");
   const [staffTab, setStaffTab] = useState<StaffAdminTab>("staff");
   const [systemTab, setSystemTab] = useState<SystemTab>("devices");
   const [editingOrganization, setEditingOrganization] = useState(false);
@@ -216,6 +221,11 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
         }}
         pageTitle={MENU_TITLES[menu]}
         headerStatus={isViewOnly ? <ViewOnlyNotice /> : undefined}
+        headerActions={
+          menu === "courses" ? (
+            <CourseViewToggle value={courseView} onChange={setCourseView} />
+          ) : undefined
+        }
         organizationName={organizationName}
         organizationAction={
           canEditOrganization ? (
@@ -237,6 +247,8 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
             key={courseLanding ? `term-${courseLanding.termId}` : "courses"}
             initialTermId={courseLanding?.termId ?? null}
             initialNotice={courseLanding?.notice ?? null}
+            view={courseView}
+            onViewChange={setCourseView}
           />
         ) : menu === "applications" ? (
           <ApplicationsPage />

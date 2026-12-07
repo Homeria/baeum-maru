@@ -136,6 +136,9 @@ export function CourseForm({
     },
     onSuccess: (name) => {
       void queryClient.invalidateQueries({ queryKey: ["courses", termId] });
+      void queryClient.invalidateQueries({
+        queryKey: ["course-statuses", termId],
+      });
       setErrors(NO_FORM_ERRORS);
       onSaved(editing ? `저장했습니다: ${name}` : `등록했습니다: ${name}`);
     },
@@ -147,6 +150,9 @@ export function CourseForm({
     onSuccess: () => {
       setConfirmingDelete(false);
       void queryClient.invalidateQueries({ queryKey: ["courses", termId] });
+      void queryClient.invalidateQueries({
+        queryKey: ["course-statuses", termId],
+      });
       (onDeleted ?? onSaved)(
         `지웠습니다: ${editing ? courseName(editing) : ""}`,
       );
