@@ -28,6 +28,7 @@ function term(
     timeOverlapRule: true,
     sameSubjectRule: true,
     maxApplications: null,
+    courseCount: 0,
     ...overrides,
   };
 }

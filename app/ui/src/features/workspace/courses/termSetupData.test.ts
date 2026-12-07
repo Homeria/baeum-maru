@@ -20,6 +20,7 @@ const EXISTING_TERMS: readonly TermResponse[] = [
     timeOverlapRule: true,
     sameSubjectRule: true,
     maxApplications: null,
+    courseCount: 0,
   },
 ];
 

@@ -56,6 +56,7 @@ const SAMPLE_TERM: TermResponse = {
   timeOverlapRule: true,
   sameSubjectRule: true,
   maxApplications: null,
+  courseCount: 0,
 };
 
 const SAMPLE_COURSE: CourseResponse = {

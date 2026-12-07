@@ -7,6 +7,15 @@ use time::{Date, OffsetDateTime};
 use super::error::SaveTermError;
 use crate::infra::db::{DeleteError, timestamp_text};
 
+/// [`TermRecord`]로 읽는 칸.
+macro_rules! term_columns {
+    () => {
+        "id, name, starts_on, ends_on, confirmation_required, time_overlap_rule,
+         same_subject_rule, max_applications,
+         (SELECT COUNT(*) FROM courses c WHERE c.term_id = terms.id) AS course_count"
+    };
+}
+
 /// DB에 저장된 학기 하나.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct TermRecord {
@@ -22,6 +31,8 @@ pub struct TermRecord {
     pub same_subject_rule: bool,
     /// BR-A3: 최대 신청 개수. 없으면 제한 없음.
     pub max_applications: Option<u8>,
+    /// 이 학기의 강좌 수. 저장하지 않고 읽을 때 센다.
+    pub course_count: i64,
 }
 
 /// 학기 설정(확정 받기, 신청 규칙). `None`인 칸은 만들 때는 기본값, 고칠 때는 그대로다.
@@ -89,23 +100,22 @@ pub(crate) async fn insert_in(
 
 /// 학기를 모두 읽는다. 시작일이 늦은 학기부터 (가장 최근 학기가 맨 앞).
 pub async fn list(pool: &SqlitePool) -> Result<Vec<TermRecord>, sqlx::Error> {
-    sqlx::query_as(
-        "SELECT id, name, starts_on, ends_on, confirmation_required, time_overlap_rule,
-             same_subject_rule, max_applications
-         FROM terms
-         ORDER BY starts_on DESC, id DESC",
-    )
+    sqlx::query_as(concat!(
+        "SELECT ",
+        term_columns!(),
+        " FROM terms ORDER BY starts_on DESC, id DESC"
+    ))
     .fetch_all(pool)
     .await
 }
 
 /// `id`인 학기를 읽는다. 없으면 `None`.
 pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<TermRecord>, sqlx::Error> {
-    sqlx::query_as(
-        "SELECT id, name, starts_on, ends_on, confirmation_required, time_overlap_rule,
-             same_subject_rule, max_applications
-         FROM terms WHERE id = ?",
-    )
+    sqlx::query_as(concat!(
+        "SELECT ",
+        term_columns!(),
+        " FROM terms WHERE id = ?"
+    ))
     .bind(id)
     .fetch_optional(pool)
     .await
@@ -122,7 +132,7 @@ pub async fn update(
     now: OffsetDateTime,
 ) -> Result<Option<TermRecord>, SaveTermError> {
     let (set_max, max_applications) = settings.max_applications();
-    let record = sqlx::query_as(
+    let record = sqlx::query_as(concat!(
         "UPDATE terms SET name = ?, starts_on = ?, ends_on = ?,
              confirmation_required = COALESCE(?, confirmation_required),
              time_overlap_rule = COALESCE(?, time_overlap_rule),
@@ -130,9 +140,9 @@ pub async fn update(
              max_applications = CASE WHEN ? THEN ? ELSE max_applications END,
              updated_at = ?
          WHERE id = ?
-         RETURNING id, name, starts_on, ends_on, confirmation_required, time_overlap_rule,
-             same_subject_rule, max_applications",
-    )
+         RETURNING ",
+        term_columns!()
+    ))
     .bind(term.name().as_str())
     .bind(term.period().starts_on())
     .bind(term.period().ends_on())

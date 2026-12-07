@@ -8492,7 +8492,8 @@
           "endsOn",
           "confirmationRequired",
           "timeOverlapRule",
-          "sameSubjectRule"
+          "sameSubjectRule",
+          "courseCount"
         ],
         "properties": {
           "id": {
@@ -8532,6 +8533,11 @@
             "format": "int32",
             "description": "BR-A3: 최대 신청 개수. `null`이면 제한 없음.",
             "minimum": 0
+          },
+          "courseCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "이 학기의 강좌 수. BR-T5: 0이면 지울 수 있다."
           }
         }
       },
