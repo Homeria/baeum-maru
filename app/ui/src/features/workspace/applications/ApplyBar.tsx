@@ -25,6 +25,10 @@ export interface ApplyBarProps {
   termId: number;
   /** 고른 회원. 없으면 신청할 수 없다. */
   memberId: number | null;
+  /** 고른 회원 표시(예: `김영희 (26-00143)`). 규칙 예외 확인 창에 보여 준다. */
+  memberLabel?: string;
+  /** 강의실 이름에 건물을 붙일지. */
+  showBuilding?: boolean;
   /** 고른 강좌. 고른 순서. */
   chosen: readonly number[];
   courses: readonly CourseResponse[];
@@ -51,6 +55,8 @@ export interface ApplyBarProps {
 export function ApplyBar({
   termId,
   memberId,
+  memberLabel,
+  showBuilding = false,
   chosen,
   courses,
   maxApplications,
@@ -97,6 +103,9 @@ export function ApplyBar({
       onSubmitted();
       void queryClient.invalidateQueries({
         queryKey: ["applications", termId, memberId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["course-statuses", termId],
       });
       void queryClient.invalidateQueries({
         queryKey: ["applicationCounts", termId],
@@ -195,6 +204,8 @@ export function ApplyBar({
         <RuleViolationDialog
           violations={violations}
           courses={courses}
+          memberLabel={memberLabel}
+          showBuilding={showBuilding}
           maxApplications={maxApplications}
           canOverride={canOverride}
           saving={submit.isPending}

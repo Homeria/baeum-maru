@@ -1,23 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
+import type { AdditionalOutcomeResponse } from "../../../api/generated/AdditionalOutcomeResponse";
+import type { SelectionStageCode } from "../../../api/generated/SelectionStageCode";
 import { todayText } from "../../../lib/dates";
 import {
-  countsByCourse,
-  listApplicationCounts,
+  courseStatusesById,
   listCourses,
-  listSelections,
-  stagesByCourse,
+  listCourseStatuses,
 } from "../courses";
 import { listPriorityReasons } from "../priority-reasons";
 import { hasSeveralBuildings, listRooms } from "../rooms";
-import { listClosedCourses } from "../selection-results";
 import { currentTerm, listTerms } from "../terms";
-import { additionalByCourse, isTermEnded } from "./applicationsData";
+import { isTermEnded } from "./applicationsData";
 
 /**
- * 신청 탭과 신규 접수 탭이 함께 쓰는 학기·강좌·인원·추첨·마감·강의실·우선 배정 사유 조회.
+ * 신청 탭과 신규 접수 탭이 함께 쓰는 학기·강좌·신청 현황·강의실·우선 배정 사유 조회.
  *
- * 학기가 바뀔 때마다 같은 7개 조회와 파생 계산(동 표시 여부, 단계, 추가 신청 미리 보기 등)을
- * 한 곳에서 맞춘다.
+ * `GET /api/terms/{termId}/course-statuses` 한 번으로 신청 인원, 선발 단계,
+ * 마감 강좌의 추가 신청 미리 보기(BR-X2)를 모두 파생한다.
  */
 export function useTermApplicationData(selectedTermId: number | null) {
   const terms = useQuery({ queryKey: ["terms"], queryFn: listTerms });
@@ -32,21 +31,9 @@ export function useTermApplicationData(selectedTermId: number | null) {
     queryFn: () => listCourses(termId ?? 0),
     enabled: termId !== null,
   });
-  const counts = useQuery({
-    queryKey: ["applicationCounts", termId],
-    queryFn: () => listApplicationCounts(termId ?? 0),
-    enabled: termId !== null,
-  });
-  // 추첨한 강좌는 고르지 못하게 (BR-L3)
-  const selections = useQuery({
-    queryKey: ["selections", termId],
-    queryFn: () => listSelections(termId ?? 0),
-    enabled: termId !== null,
-  });
-  // 마감한 강좌에 추가 신청을 받으면 어떻게 되는지 미리 보기 (BR-X2)
-  const closedCourses = useQuery({
-    queryKey: ["closed-courses", termId],
-    queryFn: () => listClosedCourses(termId ?? 0),
+  const statuses = useQuery({
+    queryKey: ["course-statuses", termId],
+    queryFn: () => listCourseStatuses(termId ?? 0),
     enabled: termId !== null,
   });
   const rooms = useQuery({ queryKey: ["rooms"], queryFn: listRooms });
@@ -59,17 +46,33 @@ export function useTermApplicationData(selectedTermId: number | null) {
     ? hasSeveralBuildings(rooms.data.items)
     : false;
   const reasonItems = reasons.data?.items ?? [];
-  const stages = stagesByCourse(selections.data?.items ?? []);
-  const additional = additionalByCourse(closedCourses.data?.items ?? []);
+  const statusItems = statuses.data?.items ?? [];
+  const statusMap = courseStatusesById(statusItems);
+
+  const stages = new Map<number, SelectionStageCode>();
+  const additional = new Map<number, AdditionalOutcomeResponse>();
+  const countsMap = new Map<number, number>();
+  for (const status of statusItems) {
+    countsMap.set(status.courseId, status.applicationCount);
+    stages.set(status.courseId, status.selectionStage);
+    if (
+      status.selectionStage === "closed" &&
+      status.selectionSummary !== null
+    ) {
+      additional.set(status.courseId, status.selectionSummary.nextAdditional);
+    }
+  }
+
   const termEnded = current ? isTermEnded(current, todayText()) : false;
-  const courseCounts = counts.data ? countsByCourse(counts.data.items) : null;
+  const courseCounts = statuses.data ? countsMap : null;
 
   return {
     terms,
     current,
     termId,
     courses,
-    counts,
+    statuses,
+    statusMap,
     courseCounts,
     showBuilding,
     reasonItems,

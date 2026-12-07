@@ -6,10 +6,9 @@ import { HostError } from "../../../api/client";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { setSession, type Session } from "../../../api/session";
-import { listApplicationCounts, listCourses, listSelections } from "../courses";
+import { listCourses, listCourseStatuses } from "../courses";
 import { listPriorityReasons } from "../priority-reasons";
 import { listRooms } from "../rooms";
-import { listClosedCourses } from "../selection-results";
 import { listTerms } from "../terms";
 import { submitIntake } from "./api";
 import { IntakePage } from "./IntakePage";
@@ -24,8 +23,7 @@ vi.mock("../terms/api", () => ({
 
 vi.mock("../courses/api", () => ({
   listCourses: vi.fn(),
-  listApplicationCounts: vi.fn(),
-  listSelections: vi.fn(),
+  listCourseStatuses: vi.fn(),
 }));
 
 vi.mock("../rooms/api", () => ({
@@ -34,10 +32,6 @@ vi.mock("../rooms/api", () => ({
 
 vi.mock("../priority-reasons/api", () => ({
   listPriorityReasons: vi.fn(),
-}));
-
-vi.mock("../selection-results/api", () => ({
-  listClosedCourses: vi.fn(),
 }));
 
 const SAMPLE_TERM: TermResponse = {
@@ -112,24 +106,28 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(listTerms).mockResolvedValue({ items: [SAMPLE_TERM] });
   vi.mocked(listCourses).mockResolvedValue({ items: SAMPLE_COURSES });
-  vi.mocked(listApplicationCounts).mockResolvedValue({
-    items: [
-      { courseId: 100, count: 5 },
-      { courseId: 101, count: 14 },
-    ],
-  });
-  vi.mocked(listSelections).mockResolvedValue({
-    items: [{ courseId: 101, stage: "closed" }],
-  });
-  vi.mocked(listClosedCourses).mockResolvedValue({
+  vi.mocked(listCourseStatuses).mockResolvedValue({
     items: [
       {
+        courseId: 100,
+        applicationCount: 5,
+        guaranteedCount: 0,
+        selectionStage: "not_drawn",
+        selectionSummary: null,
+      },
+      {
         courseId: 101,
-        capacity: 15,
-        selected: 14,
-        waitlisted: 0,
-        openSeats: 1,
-        nextAdditional: { kind: "selected" },
+        applicationCount: 14,
+        guaranteedCount: 0,
+        selectionStage: "closed",
+        selectionSummary: {
+          selected: 14,
+          unconfirmed: 0,
+          waitlisted: 0,
+          withdrawn: 0,
+          openSeats: 1,
+          nextAdditional: { kind: "selected" },
+        },
       },
     ],
   });
@@ -274,15 +272,18 @@ test("신청 규칙을 어기면 규칙 위반 창을 띄우고 예외 사유를
   );
 
   const dialog = await screen.findByRole("dialog", {
-    name: "신청 규칙을 어긴 강좌가 있습니다",
+    name: "신청 규칙 예외 확인",
   });
+  expect(
+    within(dialog).getByText("대상 회원: 박민수 (M020)"),
+  ).toBeInTheDocument();
   expect(
     within(dialog).getByText("서예 초급 1반: 시간 겹침 (요가)"),
   ).toBeInTheDocument();
 
   await user.type(within(dialog).getByLabelText(/예외 사유/), "강사 허락");
   await user.click(
-    within(dialog).getByRole("button", { name: "사유 적고 신청" }),
+    within(dialog).getByRole("button", { name: "예외로 신청하기" }),
   );
 
   expect(submitIntake).toHaveBeenLastCalledWith(1, {

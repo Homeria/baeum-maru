@@ -79,11 +79,14 @@ export function MemberApplications({
     mutationFn: ({ id, reason }: { id: number; reason: string | null }) =>
       deleteApplication(id, { reason }),
     onSuccess: () => {
-      setNotice(`지웠습니다: ${deleting ? nameOf(deleting.courseId) : ""}`);
+      setNotice(`삭제했습니다: ${deleting ? nameOf(deleting.courseId) : ""}`);
       setDeleting(null);
       setReasonError(null);
       void queryClient.invalidateQueries({
         queryKey: ["applications", termId, memberId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["course-statuses", termId],
       });
       void queryClient.invalidateQueries({
         queryKey: ["applicationCounts", termId],
@@ -120,6 +123,9 @@ export function MemberApplications({
       });
       if (result.lotteryCancelled) {
         void queryClient.invalidateQueries({
+          queryKey: ["course-statuses", termId],
+        });
+        void queryClient.invalidateQueries({
           queryKey: ["selections", termId],
         });
         void queryClient.invalidateQueries({
@@ -133,6 +139,9 @@ export function MemberApplications({
       // 그 사이 마감했거나 사유가 지워졌을 수 있어 새로 받음
       void queryClient.invalidateQueries({
         queryKey: ["applications", termId, memberId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["course-statuses", termId],
       });
       void queryClient.invalidateQueries({ queryKey: ["selections", termId] });
     },
@@ -232,7 +241,7 @@ export function MemberApplications({
                           setDeleting(application);
                         }}
                       >
-                        지우기
+                        신청 삭제
                       </Button>
                     )}
                   </div>
@@ -282,7 +291,7 @@ export function MemberApplications({
               disabled={changePriority.isPending}
               onClick={() => setPendingPriority(null)}
             >
-              그만두기
+              취소
             </Button>
             <Button
               variant="dangerSolid"

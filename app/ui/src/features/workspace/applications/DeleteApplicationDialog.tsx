@@ -6,7 +6,7 @@ import styles from "./ApplicationsPage.module.css";
 
 /** {@link DeleteApplicationDialog}의 속성. */
 export interface DeleteApplicationDialogProps {
-  /** 지울 신청의 강좌 이름. 예: 요가 초급 */
+  /** 삭제할 신청의 강좌 이름. 예: 요가 초급 */
   courseName: string;
   deleting: boolean;
   /** 호스트가 사유를 받지 않았을 때의 문장. 예: 너무 김 */
@@ -16,7 +16,7 @@ export interface DeleteApplicationDialogProps {
   onCancel: () => void;
 }
 
-/** 신청을 지우기 전에 묻고 사유를 받는 모달 대화상자(선택). 호스트가 삭제 기록을 남긴다(BR-D3). */
+/** 신청을 삭제하기 전에 묻고 사유를 받는 모달 대화상자(선택). 호스트가 삭제 기록을 남긴다(BR-D3). */
 export function DeleteApplicationDialog({
   courseName,
   deleting,
@@ -32,7 +32,7 @@ export function DeleteApplicationDialog({
     <ModalDialog
       open
       size="sm"
-      title={`${courseName} 신청을 지울까요?`}
+      title={`${courseName} 신청을 삭제할까요?`}
       busy={deleting}
       initialFocusRef={cancelRef}
       onClose={onCancel}
@@ -44,16 +44,16 @@ export function DeleteApplicationDialog({
             disabled={deleting}
             onClick={onCancel}
           >
-            그만두기
+            취소
           </Button>
           <Button
             type="submit"
             form={formId}
             variant="dangerSolid"
             busy={deleting}
-            busyLabel="지우는 중…"
+            busyLabel="삭제하는 중…"
           >
-            지우기
+            신청 삭제
           </Button>
         </>
       }

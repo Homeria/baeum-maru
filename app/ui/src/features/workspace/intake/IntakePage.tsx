@@ -263,6 +263,12 @@ export function IntakePage() {
         <RuleViolationDialog
           violations={submit.violations}
           courses={courses.data.items}
+          memberLabel={
+            values.name.trim() || values.memberNo.trim()
+              ? `${values.name.trim() || "새 회원"}${values.memberNo.trim() ? ` (${values.memberNo.trim()})` : ""}`
+              : undefined
+          }
+          showBuilding={showBuilding}
           maxApplications={current.maxApplications}
           canOverride={canOverride}
           saving={submit.isPending}

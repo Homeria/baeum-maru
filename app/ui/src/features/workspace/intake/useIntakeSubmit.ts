@@ -90,6 +90,9 @@ export function useIntakeSubmit({
       onFocusField("memberNo");
       void queryClient.invalidateQueries({ queryKey: ["members"] });
       void queryClient.invalidateQueries({
+        queryKey: ["course-statuses", termId],
+      });
+      void queryClient.invalidateQueries({
         queryKey: ["applicationCounts", termId],
       });
       void queryClient.invalidateQueries({

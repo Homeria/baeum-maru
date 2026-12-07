@@ -7,11 +7,10 @@ import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { MemberResponse } from "../../../api/generated/MemberResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { setSession, type Session } from "../../../api/session";
-import { listApplicationCounts, listCourses, listSelections } from "../courses";
+import { listCourses, listCourseStatuses } from "../courses";
 import { getMember, searchMembers } from "../members";
 import { listPriorityReasons } from "../priority-reasons";
 import { listRooms } from "../rooms";
-import { listClosedCourses } from "../selection-results";
 import { listTerms } from "../terms";
 import {
   deleteApplication,
@@ -34,8 +33,7 @@ vi.mock("../terms/api", () => ({
 
 vi.mock("../courses/api", () => ({
   listCourses: vi.fn(),
-  listApplicationCounts: vi.fn(),
-  listSelections: vi.fn(),
+  listCourseStatuses: vi.fn(),
 }));
 
 vi.mock("../members/api", () => ({
@@ -49,10 +47,6 @@ vi.mock("../rooms/api", () => ({
 
 vi.mock("../priority-reasons/api", () => ({
   listPriorityReasons: vi.fn(),
-}));
-
-vi.mock("../selection-results/api", () => ({
-  listClosedCourses: vi.fn(),
 }));
 
 const SAMPLE_TERM: TermResponse = {
@@ -144,24 +138,28 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(listTerms).mockResolvedValue({ items: [SAMPLE_TERM] });
   vi.mocked(listCourses).mockResolvedValue({ items: SAMPLE_COURSES });
-  vi.mocked(listApplicationCounts).mockResolvedValue({
-    items: [
-      { courseId: 100, count: 5 },
-      { courseId: 101, count: 14 },
-    ],
-  });
-  vi.mocked(listSelections).mockResolvedValue({
-    items: [{ courseId: 101, stage: "closed" }],
-  });
-  vi.mocked(listClosedCourses).mockResolvedValue({
+  vi.mocked(listCourseStatuses).mockResolvedValue({
     items: [
       {
+        courseId: 100,
+        applicationCount: 5,
+        guaranteedCount: 0,
+        selectionStage: "not_drawn",
+        selectionSummary: null,
+      },
+      {
         courseId: 101,
-        capacity: 15,
-        selected: 14,
-        waitlisted: 0,
-        openSeats: 1,
-        nextAdditional: { kind: "selected" },
+        applicationCount: 14,
+        guaranteedCount: 0,
+        selectionStage: "closed",
+        selectionSummary: {
+          selected: 14,
+          unconfirmed: 0,
+          waitlisted: 0,
+          withdrawn: 0,
+          openSeats: 1,
+          nextAdditional: { kind: "selected" },
+        },
       },
     ],
   });
@@ -247,13 +245,17 @@ test("신청 규칙 위반 시 예외 사유 대화상자가 열리고 사유를
   await user.click(screen.getByRole("button", { name: "1건 신청하기" }));
 
   const dialog = await screen.findByRole("dialog", {
-    name: "신청 규칙을 어긴 강좌가 있습니다",
+    name: "신청 규칙 예외 확인",
   });
+  expect(
+    within(dialog).getByText("대상 회원: 홍길동 (M001)"),
+  ).toBeInTheDocument();
+  expect(within(dialog).getByText("어기는 규칙 (1건)")).toBeInTheDocument();
   expect(within(dialog).getByLabelText("예외 사유")).toHaveFocus();
 
   await user.type(within(dialog).getByLabelText("예외 사유"), "강사 허락");
   await user.click(
-    within(dialog).getByRole("button", { name: "사유 적고 신청" }),
+    within(dialog).getByRole("button", { name: "예외로 신청하기" }),
   );
 
   expect(submitApplications).toHaveBeenLastCalledWith(1, {
@@ -298,7 +300,7 @@ test("최대 신청 개수 위반(otherCourseId null)을 한도와 함께 보여
   await user.click(screen.getByRole("button", { name: "1건 신청하기" }));
 
   const dialog = await screen.findByRole("dialog", {
-    name: "신청 규칙을 어긴 강좌가 있습니다",
+    name: "신청 규칙 예외 확인",
   });
   expect(
     within(dialog).getByText("서예 초급 1반: 최대 신청 개수 초과 (최대 2개)"),
@@ -306,7 +308,7 @@ test("최대 신청 개수 위반(otherCourseId null)을 한도와 함께 보여
 
   await user.type(within(dialog).getByLabelText("예외 사유"), "원장 승인");
   await user.click(
-    within(dialog).getByRole("button", { name: "사유 적고 신청" }),
+    within(dialog).getByRole("button", { name: "예외로 신청하기" }),
   );
 
   expect(submitApplications).toHaveBeenLastCalledWith(1, {
@@ -333,16 +335,14 @@ test("고른 회원의 신청을 지우기 대화상자에서 확인해 삭제�
   renderPage("admin");
 
   await user.click(await screen.findByText("홍길동"));
-  await user.click(await screen.findByRole("button", { name: "지우기" }));
+  await user.click(await screen.findByRole("button", { name: "신청 삭제" }));
 
   const dialog = screen.getByRole("dialog", {
-    name: "서예 초급 1반 신청을 지울까요?",
+    name: "서예 초급 1반 신청을 삭제할까요?",
   });
-  expect(
-    within(dialog).getByRole("button", { name: "그만두기" }),
-  ).toHaveFocus();
+  expect(within(dialog).getByRole("button", { name: "취소" })).toHaveFocus();
   await user.type(within(dialog).getByLabelText("사유 (선택)"), "단순 변심");
-  await user.click(within(dialog).getByRole("button", { name: "지우기" }));
+  await user.click(within(dialog).getByRole("button", { name: "신청 삭제" }));
 
   expect(deleteApplication).toHaveBeenCalledWith(500, { reason: "단순 변심" });
 });
@@ -370,7 +370,7 @@ test("조회 전용 역할에게는 신청 막대와 신청 지우기 버튼을 
     screen.queryByRole("button", { name: /신청하기/ }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: "지우기" }),
+    screen.queryByRole("button", { name: "신청 삭제" }),
   ).not.toBeInTheDocument();
 });
 

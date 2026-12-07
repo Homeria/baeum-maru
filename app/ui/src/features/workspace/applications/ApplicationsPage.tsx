@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import type { MemberListItem } from "../../../api/generated/MemberListItem";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { useCan } from "../../gate/auth";
@@ -27,7 +28,13 @@ import { useTermApplicationData } from "./useTermApplicationData";
  */
 export function ApplicationsPage() {
   const [selectedTermId, setSelectedTermId] = useState<number | null>(null);
-  const [memberId, setMemberId] = useState<number | null>(null);
+  const [selectedMember, setSelectedMember] = useState<MemberListItem | null>(
+    null,
+  );
+  const memberId = selectedMember?.id ?? null;
+  const memberLabel = selectedMember
+    ? `${selectedMember.name} (${selectedMember.memberNo})`
+    : undefined;
   const [chosen, setChosen] = useState<readonly number[]>([]);
   const [priorities, setPriorities] = useState<ChosenPriorities>(new Map());
   const canTake = useCan("takeApplications");
@@ -97,8 +104,8 @@ export function ApplicationsPage() {
         <div className={styles.memberSide}>
           <MemberList
             selectedId={memberId}
-            onSelect={(id) => {
-              setMemberId(id);
+            onSelect={(_id, member) => {
+              setSelectedMember(member);
               clearChoices();
             }}
           />
@@ -162,6 +169,8 @@ export function ApplicationsPage() {
                   key={`${current.id}-${memberId ?? "none"}`}
                   termId={current.id}
                   memberId={memberId}
+                  memberLabel={memberLabel}
+                  showBuilding={showBuilding}
                   chosen={chosen}
                   courses={courses.data.items}
                   maxApplications={current.maxApplications}
