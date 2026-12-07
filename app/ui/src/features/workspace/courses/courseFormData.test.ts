@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { HostError } from "../../../api/client";
+import type { CourseResponse } from "../../../api/generated/CourseResponse";
+import type { RoomResponse } from "../../../api/generated/RoomResponse";
 import type { ScheduleResponse } from "../../../api/generated/ScheduleResponse";
 import {
   EMPTY_COURSE_FORM,
@@ -7,13 +9,19 @@ import {
   courseFormErrorsFrom,
   courseFormValuesFrom,
   courseName,
+  findRoomScheduleConflicts,
   scheduleSummary,
   toCourseRequest,
+  toggleScheduleWeekday,
   usedTimeRanges,
 } from "./courseFormData";
 
 const ROOM_201 = { id: 3, building: "본관", name: "201호" };
 const ROOM_302 = { id: 4, building: "별관", name: "302호" };
+const ROOM_LIST: RoomResponse[] = [
+  { id: 3, building: "본관", floor: 2, name: "201호" },
+  { id: 4, building: "별관", floor: 3, name: "302호" },
+];
 
 function schedule(
   weekday: number,
@@ -24,15 +32,22 @@ function schedule(
   return { weekday, start, end, room };
 }
 
+describe("toggleScheduleWeekday", () => {
+  test("요일을 추가하면 오름차순으로 정렬하고, 이미 있으면 뺀다", () => {
+    expect(toggleScheduleWeekday([3], 1)).toEqual([1, 3]);
+    expect(toggleScheduleWeekday([1, 3], 3)).toEqual([1]);
+  });
+});
+
 describe("addScheduleRow", () => {
-  test("앞 줄의 시각과 강의실을 쓰고 요일은 다음 날로", () => {
+  test("앞 묶음의 시각과 강의실을 쓰고 아직 안 쓴 다음 요일을 고른다", () => {
     const rows = [
-      { key: 1, weekday: "1", start: "10:00", end: "11:00", roomId: "3" },
+      { key: 1, weekdays: [1, 3], start: "10:00", end: "11:00", roomId: "3" },
     ];
 
     expect(addScheduleRow(rows)[1]).toEqual({
       key: 2,
-      weekday: "2",
+      weekdays: [4],
       start: "10:00",
       end: "11:00",
       roomId: "3",
@@ -40,13 +55,13 @@ describe("addScheduleRow", () => {
   });
 
   test("일요일 다음은 월요일", () => {
-    const rows = [{ key: 5, weekday: "7", start: "", end: "", roomId: "" }];
+    const rows = [{ key: 5, weekdays: [7], start: "", end: "", roomId: "" }];
 
-    expect(addScheduleRow(rows)[1]).toMatchObject({ key: 6, weekday: "1" });
+    expect(addScheduleRow(rows)[1]).toMatchObject({ key: 6, weekdays: [1] });
   });
 });
 
-describe("toCourseRequest", () => {
+describe("courseFormValuesFrom과 toCourseRequest", () => {
   test("고르지 않은 값은 null, 숫자 칸은 숫자로", () => {
     expect(toCourseRequest(EMPTY_COURSE_FORM)).toEqual({
       subjectId: null,
@@ -58,28 +73,97 @@ describe("toCourseRequest", () => {
     });
   });
 
-  test("고칠 강좌로 채운 값을 그대로 보내면 같은 내용", () => {
+  test("시각·강의실이 같은 요일은 한 묶음으로 합치고 저장 시 요일별로 펼친다", () => {
     const values = courseFormValuesFrom({
       id: 1,
       termId: 1,
       subjectId: 2,
-      subjectName: "요가",
+      subjectName: "서예",
       level: "초급",
-      section: null,
-      capacity: 20,
+      section: "A반",
+      capacity: 15,
       instructorId: 7,
-      instructorName: "김강사",
-      schedules: [schedule(1, "10:00", "11:00", ROOM_201)],
+      instructorName: "박서예",
+      schedules: [
+        schedule(1, "10:00", "11:30", ROOM_201),
+        schedule(3, "10:00", "11:30", ROOM_201),
+      ],
     });
+
+    expect(values.schedules).toEqual([
+      { key: 1, weekdays: [1, 3], start: "10:00", end: "11:30", roomId: "3" },
+    ]);
 
     expect(toCourseRequest(values)).toEqual({
       subjectId: 2,
       level: "초급",
-      section: "",
-      capacity: 20,
+      section: "A반",
+      capacity: 15,
       instructorId: 7,
-      schedules: [{ weekday: 1, start: "10:00", end: "11:00", roomId: 3 }],
+      schedules: [
+        { weekday: 1, start: "10:00", end: "11:30", roomId: 3 },
+        { weekday: 3, start: "10:00", end: "11:30", roomId: 3 },
+      ],
     });
+  });
+});
+
+describe("findRoomScheduleConflicts", () => {
+  const otherCourse: CourseResponse = {
+    id: 2,
+    termId: 1,
+    subjectId: 9,
+    subjectName: "한국화",
+    level: "중급",
+    section: null,
+    capacity: 15,
+    instructorId: null,
+    instructorName: null,
+    schedules: [schedule(1, "10:30", "12:00", ROOM_201)],
+  };
+
+  test("같은 강의실·요일에 겹치는 다른 강좌가 있으면 충돌 목록을 돌려준다", () => {
+    const result = findRoomScheduleConflicts(
+      [{ key: 1, weekdays: [1, 3], start: "10:00", end: "11:30", roomId: "3" }],
+      [otherCourse],
+      ROOM_LIST,
+      true,
+    );
+
+    expect(result).toEqual({
+      kind: "conflict",
+      conflicts: [
+        {
+          roomName: "본관 201호",
+          courseTitle: "한국화 중급",
+          weekday: 1,
+          start: "10:30",
+          end: "12:00",
+        },
+      ],
+    });
+  });
+
+  test("겹치는 다른 강좌가 없으면 확인된 강의실 이름을 돌려준다", () => {
+    const result = findRoomScheduleConflicts(
+      [{ key: 1, weekdays: [2, 4], start: "10:00", end: "11:30", roomId: "3" }],
+      [otherCourse],
+      ROOM_LIST,
+      true,
+    );
+
+    expect(result).toEqual({ kind: "ok", roomNames: ["본관 201호"] });
+  });
+
+  test("강의실이나 시각이 비어 있으면 대기 상태를 돌려준다", () => {
+    const result = findRoomScheduleConflicts(
+      [{ key: 1, weekdays: [1], start: "10:00", end: "11:30", roomId: "" }],
+      [otherCourse],
+      ROOM_LIST,
+      true,
+    );
+
+    expect(result).toEqual({ kind: "idle" });
   });
 });
 

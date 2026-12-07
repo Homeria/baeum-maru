@@ -4,31 +4,103 @@
   gap: var(--space-4);
 }
 
-.hint,
-.empty {
+.twoCol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.fieldLabel,
+.groupLabel {
   margin: 0;
+  font-size: var(--font-size);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.requiredMark {
+  color: var(--color-bad);
+  font-weight: var(--font-weight-bold);
+}
+
+.capacityField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.capacityWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.capacityInput {
+  inline-size: 100%;
+  min-block-size: var(--control-min-height);
+  padding: 0 36px 0 var(--space-3);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.capacityInput:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.capacityInput[aria-invalid="true"] {
+  border-color: var(--color-bad);
+}
+
+.unitSuffix {
+  position: absolute;
+  inset-inline-end: var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.fieldError {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-bad);
+}
+
+.empty {
+  margin: 6px 0 0;
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
   line-height: 1.45;
 }
 
-.fieldset {
+.schedulePanel {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  border: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-page);
 }
 
-.legendRow {
+.scheduleHeader {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
-  padding: 0;
-  font-size: var(--font-size-sm);
-  font-weight: 700;
-  color: var(--color-text);
 }
 
 .rows {
@@ -37,59 +109,186 @@
   gap: var(--space-2);
 }
 
-.row {
+.slotCard {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+  flex-direction: column;
+  gap: var(--space-3);
   padding: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   background: var(--color-bg);
 }
 
-.rowNumber {
-  min-width: 1.5em;
-  font-size: var(--font-size-sm);
-  font-weight: 700;
-  color: var(--color-text-muted);
-  text-align: right;
+.slotTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
 }
 
-.control {
-  min-height: var(--row-action-height);
+.dayChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dayChip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 36px;
+  min-block-size: 34px;
   padding: 0 var(--space-2);
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-bg);
   color: var(--color-text);
-  font: inherit;
   font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  cursor: pointer;
+  user-select: none;
+}
+
+.dayChip:hover {
+  background: var(--color-control-hover);
+}
+
+.dayChipSelected {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.dayChipSelected:hover {
+  background: var(--color-primary-hover);
+}
+
+.dayChipDisabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dayChip:has(input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* 전용 숨김 체크박스: 초점을 받아도 레이아웃에 노출되지 않는다 */
+.dayInput {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.deleteSlotButton {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-bad);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  cursor: pointer;
+}
+
+.deleteSlotButton:hover:not(:disabled) {
+  background: var(--color-bad-bg);
+}
+
+.deleteSlotButton:disabled {
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
+.deleteSlotButton:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.slotBottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.timePair {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tilde {
+  color: var(--color-text-muted);
+}
+
+.control {
+  min-block-size: 38px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .control:focus-visible {
-  outline: 3px solid var(--color-primary);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .room {
-  flex: 1 1 120px;
+  flex: 1 1 160px;
+  min-inline-size: 140px;
 }
 
-.addButton {
-  align-self: flex-start;
+.conflictOk,
+.conflictWarn {
+  margin: 0;
+  padding: 10px var(--space-3);
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.45;
+}
+
+.conflictOk {
+  background: var(--color-ok-bg);
+  color: var(--color-ok);
+}
+
+.conflictWarn {
+  background: var(--color-turn-bg);
+  color: var(--color-turn);
 }
 
 .errors {
   margin: 0;
-  padding-left: var(--space-4);
+  padding-inline-start: var(--space-4);
   color: var(--color-bad);
   font-size: var(--font-size-sm);
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
 }
 
 .confirmText {
   margin: 0;
   color: var(--color-text);
   line-height: 1.5;
+}
+
+@media (max-width: 560px) {
+  .twoCol {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

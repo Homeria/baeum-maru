@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Drawer } from "../../../components/overlay/Drawer";
+import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
@@ -222,9 +222,13 @@ export function CoursesPage({
             <CourseForm
               key={`${current.id}-${drawer.mode === "edit" ? drawer.id : "new"}`}
               termId={current.id}
+              termName={current.name}
               subjects={subjects.data.items}
               rooms={rooms.data.items}
               instructors={instructors.data.items}
+              otherCourses={courses.data.items.filter(
+                (course) => course.id !== selectedCourseId,
+              )}
               showBuilding={showBuilding}
               usedTimes={usedTimeRanges(courses.data.items)}
               editing={
@@ -237,11 +241,12 @@ export function CoursesPage({
               onClose={closeDrawer}
             />
           ) : (
-            <Drawer
+            <ModalDialog
               open
-              title={drawer.mode === "edit" ? "강좌 고치기" : "새 강좌 등록"}
+              size="sm"
+              title={drawer.mode === "edit" ? "강좌 고치기" : "새 강좌 추가"}
               onClose={closeDrawer}
-              footerRight={<Button onClick={closeDrawer}>닫기</Button>}
+              footer={<Button onClick={closeDrawer}>닫기</Button>}
             >
               {subjects.isError || rooms.isError || instructors.isError ? (
                 <NoticeBanner
@@ -257,7 +262,7 @@ export function CoursesPage({
               ) : (
                 <NoticeBanner message="과목·강의실·강사 정보를 불러오는 중입니다…" />
               )}
-            </Drawer>
+            </ModalDialog>
           )}
         </>
       )}

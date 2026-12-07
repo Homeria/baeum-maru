@@ -134,7 +134,7 @@ beforeEach(() => {
   vi.mocked(deleteCourse).mockResolvedValue(undefined);
 });
 
-test("여러 시간대 강좌와 신청 현황을 보여 주고 강좌 추가 서랍과 닫기 확인이 동작한다", async () => {
+test("강좌 추가 대화상자에서 요일 묶음·강의실 시간 확인·닫기 확인이 동작한다", async () => {
   const user = userEvent.setup();
   renderPage("admin");
 
@@ -144,35 +144,52 @@ test("여러 시간대 강좌와 신청 현황을 보여 주고 강좌 추가 �
   expect(screen.getByText("24 / 20명")).toBeInTheDocument();
   expect(screen.getByText("총 1개 강좌 · 신청 24건")).toBeInTheDocument();
   expect(screen.getByText(/회원당 최대 4개 신청/)).toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", { name: "학기 고치기" }),
-  ).not.toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "+ 강좌 추가" }));
-  const drawer = screen.getByRole("dialog", { name: "새 강좌 등록" });
+  const dialog = screen.getByRole("dialog", { name: "새 강좌 추가" });
 
-  await user.selectOptions(within(drawer).getByLabelText("과목"), "10");
-  await user.type(within(drawer).getByLabelText("정원"), "15");
-  await user.type(within(drawer).getByLabelText("1번째 시작 시각"), "09:00");
-  await user.type(within(drawer).getByLabelText("1번째 종료 시각"), "10:00");
+  await user.selectOptions(within(dialog).getByLabelText("과목"), "10");
+  await user.type(within(dialog).getByLabelText("정원"), "15");
+  await user.click(within(dialog).getByLabelText("1번째 수요일"));
+  await user.type(within(dialog).getByLabelText("1번째 시작 시각"), "10:00");
+  await user.type(within(dialog).getByLabelText("1번째 종료 시각"), "11:00");
+  await user.selectOptions(within(dialog).getByLabelText("1번째 강의실"), "20");
 
-  await user.click(within(drawer).getByRole("button", { name: "그만두기" }));
+  // 기존 강좌(서예 초급 1반 월 10:00~11:00 201호)와 겹침을 바로 알린다
+  expect(
+    within(dialog).getByText(
+      /강의실 시간 확인: 201호에 겹치는 강좌가 있습니다/,
+    ),
+  ).toBeInTheDocument();
+
+  // 체육관으로 바꾸면 겹침 없음으로 바뀐다
+  await user.selectOptions(within(dialog).getByLabelText("1번째 강의실"), "21");
+  expect(
+    within(dialog).getByText(
+      "강의실 시간 확인: 체육관에 겹치는 다른 강좌가 없습니다.",
+    ),
+  ).toBeInTheDocument();
+
+  await user.click(within(dialog).getByRole("button", { name: "취소" }));
   expect(
     screen.getByRole("dialog", { name: "저장하지 않은 내용이 있습니다" }),
   ).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "계속 편집" }));
 
-  await user.click(within(drawer).getByRole("button", { name: "등록" }));
+  await user.click(within(dialog).getByRole("button", { name: "강좌 추가" }));
   expect(createCourse).toHaveBeenCalledWith(1, {
     subjectId: 10,
     level: "",
     section: "",
     capacity: 15,
     instructorId: null,
-    schedules: [{ weekday: 1, start: "09:00", end: "10:00", roomId: null }],
+    schedules: [
+      { weekday: 1, start: "10:00", end: "11:00", roomId: 21 },
+      { weekday: 3, start: "10:00", end: "11:00", roomId: 21 },
+    ],
   });
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "등록했습니다: 서예",
+    "추가했습니다: 서예",
   );
 });
 
@@ -221,18 +238,15 @@ test("목록 필터와 주간 시간표 전환 및 카드 클릭 고치기가 �
   expect(screen.getByText("요가")).toBeInTheDocument();
   expect(screen.getByText("총 2개 강좌 · 신청 36건")).toBeInTheDocument();
 
-  // 강사 미지정만 필터
   await user.click(screen.getByLabelText("강사 미지정만"));
   expect(screen.getByText("서예 초급 1반")).toBeInTheDocument();
   expect(screen.queryByText("요가")).not.toBeInTheDocument();
 
-  // 필터를 풀고 강의실 필터 적용
   await user.click(screen.getByLabelText("강사 미지정만"));
   await user.selectOptions(screen.getByLabelText("강의실 필터"), "21");
   expect(screen.getByText("요가")).toBeInTheDocument();
   expect(screen.queryByText("서예 초급 1반")).not.toBeInTheDocument();
 
-  // 강의실 필터 해제 후 주간 시간표 전환
   await user.selectOptions(screen.getByLabelText("강의실 필터"), "");
   await user.click(screen.getByRole("button", { name: "주간 시간표" }));
 
@@ -246,34 +260,31 @@ test("목록 필터와 주간 시간표 전환 및 카드 클릭 고치기가 �
   expect(within(timetable).getByText("체육관 · 이강사")).toBeInTheDocument();
   expect(within(timetable).getByText("12 / 15명")).toBeInTheDocument();
 
-  // 시간표 카드를 누르면 강좌 고치기가 열린다
   await user.click(within(timetable).getByRole("button", { name: /요가/ }));
   expect(
     screen.getByRole("dialog", { name: "강좌 고치기" }),
   ).toBeInTheDocument();
 });
 
-test("강좌 지우기 확인 대화상자가 동작한다", async () => {
+test("강좌 삭제 확인 대화상자가 동작한다", async () => {
   const user = userEvent.setup();
   renderPage("admin");
 
   expect(await screen.findByText("서예 초급 1반")).toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "고치기" }));
-  const drawer = screen.getByRole("dialog", { name: "강좌 고치기" });
-  await user.click(within(drawer).getByRole("button", { name: "지우기" }));
+  const dialog = screen.getByRole("dialog", { name: "강좌 고치기" });
+  await user.click(within(dialog).getByRole("button", { name: "강좌 삭제" }));
 
   const confirm = screen.getByRole("dialog", {
-    name: "서예 초급 1반 강좌를 지울까요?",
+    name: "서예 초급 1반 강좌를 삭제할까요?",
   });
-  expect(
-    within(confirm).getByRole("button", { name: "그만두기" }),
-  ).toHaveFocus();
-  await user.click(within(confirm).getByRole("button", { name: "지우기" }));
+  expect(within(confirm).getByRole("button", { name: "취소" })).toHaveFocus();
+  await user.click(within(confirm).getByRole("button", { name: "강좌 삭제" }));
 
   expect(deleteCourse).toHaveBeenCalledWith(100, expect.anything());
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "지웠습니다: 서예 초급 1반",
+    "삭제했습니다: 서예 초급 1반",
   );
 });
 
@@ -323,15 +334,15 @@ test("동명이인 강사를 휴대전화 뒷자리로 구분해 보이고 강�
   expect(screen.getByText("김강사(9001)")).toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "고치기" }));
-  const drawer = screen.getByRole("dialog", { name: "강좌 고치기" });
-  const instructorSelect = within(drawer).getByLabelText("강사");
+  const dialog = screen.getByRole("dialog", { name: "강좌 고치기" });
+  const instructorSelect = within(dialog).getByLabelText("강사");
   expect(instructorSelect).toHaveValue("30");
   expect(
     within(instructorSelect).getByRole("option", { name: "김강사(9002)" }),
   ).toBeInTheDocument();
 
   await user.selectOptions(instructorSelect, "");
-  await user.click(within(drawer).getByRole("button", { name: "저장" }));
+  await user.click(within(dialog).getByRole("button", { name: "강좌 저장" }));
 
   expect(updateCourse).toHaveBeenCalledWith(100, {
     subjectId: 10,

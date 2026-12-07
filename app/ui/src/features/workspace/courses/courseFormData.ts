@@ -1,6 +1,7 @@
 import { HostError } from "../../../api/client";
 import type { CourseRequest } from "../../../api/generated/CourseRequest";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
+import type { RoomResponse } from "../../../api/generated/RoomResponse";
 import type { ScheduleResponse } from "../../../api/generated/ScheduleResponse";
 import {
   firstErrorField as firstOf,
@@ -19,11 +20,16 @@ export function weekdayLabel(weekday: number): string {
 /** 입력 칸 이름. 호스트 오류의 `field`와 같다. */
 export type CourseField = keyof CourseRequest;
 
-/** 수업 시간 한 줄의 입력 값. `key`는 줄을 지워도 다른 줄의 입력이 섞이지 않게 붙이는 번호. */
+/**
+ * 수업 시간 묶음 한 줄의 입력 값.
+ *
+ * 같은 시각·강의실을 쓰는 여러 요일(예: 월·수)을 한 묶음으로 편집하고,
+ * 저장할 때 요일별 일정으로 펼쳐 호스트에 보낸다.
+ */
 export interface ScheduleRowValues {
   key: number;
-  /** "1"~"7" */
-  weekday: string;
+  /** 선택된 요일 번호 목록(1=월 … 7=일, 오름차순). */
+  weekdays: number[];
   /** HH:MM, 비웠으면 `""` */
   start: string;
   end: string;
@@ -42,7 +48,7 @@ export interface CourseFormValues {
 }
 
 const EMPTY_ROW: Omit<ScheduleRowValues, "key"> = {
-  weekday: "1",
+  weekdays: [1],
   start: "",
   end: "",
   roomId: "",
@@ -67,24 +73,84 @@ export const COURSE_FIELDS: readonly CourseField[] = [
   "schedules",
 ];
 
+/** 수업 시간 묶음에서 요일 하나를 켜거나 끈다. 결과는 오름차순. */
+export function toggleScheduleWeekday(
+  weekdays: readonly number[],
+  day: number,
+): number[] {
+  if (weekdays.includes(day)) {
+    return weekdays.filter((item) => item !== day);
+  }
+  return [...weekdays, day].sort((a, b) => a - b);
+}
+
 /**
- * 수업 시간 줄을 하나 더한다. 앞 줄의 시각과 강의실을 그대로 쓰고 요일만 다음 날로.
- *
- * 월·수처럼 같은 시간에 요일만 다른 강좌가 많아서다. 겹치지 않게 요일은 바꿔 둔다.
+ * 수업 시간 묶음을 하나 더한다. 앞 묶음의 시각과 강의실을 이어받고 아직 쓰지 않은 다음 요일을 고른다.
  */
 export function addScheduleRow(
   rows: readonly ScheduleRowValues[],
 ): ScheduleRowValues[] {
   const key = Math.max(0, ...rows.map((row) => row.key)) + 1;
   const last = rows.at(-1);
-  const next = last
-    ? { ...last, key, weekday: String((Number(last.weekday) % 7) + 1) }
-    : { key, ...EMPTY_ROW };
-  return [...rows, next];
+  if (!last) {
+    return [...rows, { key, ...EMPTY_ROW }];
+  }
+  const used = new Set(rows.flatMap((row) => row.weekdays));
+  const anchor = last.weekdays.at(-1) ?? 1;
+  let nextDay = (anchor % 7) + 1;
+  for (let step = 0; step < 7; step += 1) {
+    const candidate = ((anchor + step) % 7) + 1;
+    if (!used.has(candidate)) {
+      nextDay = candidate;
+      break;
+    }
+  }
+  return [
+    ...rows,
+    {
+      key,
+      weekdays: [nextDay],
+      start: last.start,
+      end: last.end,
+      roomId: last.roomId,
+    },
+  ];
 }
 
-/** 고칠 강좌로 입력 칸을 채운다. */
+/**
+ * 고칠 강좌로 입력 칸을 채운다.
+ *
+ * 시각과 강의실이 같은 요일은 하나의 묶음으로 합쳐 편집하기 쉽게 만든다.
+ */
 export function courseFormValuesFrom(course: CourseResponse): CourseFormValues {
+  const groups = new Map<string, ScheduleRowValues>();
+  let nextKey = 1;
+
+  for (const schedule of course.schedules) {
+    const roomId = schedule.room ? String(schedule.room.id) : "";
+    const groupKey = `${schedule.start}|${schedule.end}|${roomId}`;
+    const existing = groups.get(groupKey);
+    if (existing) {
+      if (!existing.weekdays.includes(schedule.weekday)) {
+        existing.weekdays = [...existing.weekdays, schedule.weekday].sort(
+          (a, b) => a - b,
+        );
+      }
+    } else {
+      groups.set(groupKey, {
+        key: nextKey,
+        weekdays: [schedule.weekday],
+        start: schedule.start,
+        end: schedule.end,
+        roomId,
+      });
+      nextKey += 1;
+    }
+  }
+
+  const schedules =
+    groups.size > 0 ? [...groups.values()] : [{ key: 1, ...EMPTY_ROW }];
+
   return {
     subjectId: String(course.subjectId),
     level: course.level ?? "",
@@ -92,18 +158,23 @@ export function courseFormValuesFrom(course: CourseResponse): CourseFormValues {
     capacity: String(course.capacity),
     instructorId:
       course.instructorId === null ? "" : String(course.instructorId),
-    schedules: course.schedules.map((schedule, index) => ({
-      key: index + 1,
-      weekday: String(schedule.weekday),
-      start: schedule.start,
-      end: schedule.end,
-      roomId: schedule.room ? String(schedule.room.id) : "",
-    })),
+    schedules,
   };
 }
 
-/** 입력 칸 값을 요청 본문으로. 고르지 않은 값은 `null`. 확인은 호스트가 한다. */
+/** 입력 칸 값을 요청 본문으로. 묶음의 요일마다 일정 한 줄로 펼쳐 보낸다. 확인은 호스트가 한다. */
 export function toCourseRequest(values: CourseFormValues): CourseRequest {
+  const schedules = values.schedules.flatMap((row) =>
+    [...row.weekdays]
+      .sort((a, b) => a - b)
+      .map((weekday) => ({
+        weekday,
+        start: row.start,
+        end: row.end,
+        roomId: row.roomId === "" ? null : Number(row.roomId),
+      })),
+  );
+
   return {
     subjectId: values.subjectId === "" ? null : Number(values.subjectId),
     level: values.level,
@@ -111,16 +182,11 @@ export function toCourseRequest(values: CourseFormValues): CourseRequest {
     capacity: values.capacity === "" ? null : Number(values.capacity),
     instructorId:
       values.instructorId === "" ? null : Number(values.instructorId),
-    schedules: values.schedules.map((row) => ({
-      weekday: Number(row.weekday),
-      start: row.start,
-      end: row.end,
-      roomId: row.roomId === "" ? null : Number(row.roomId),
-    })),
+    schedules,
   };
 }
 
-/** 강좌 이름. 예: `요가 초급 1반`. 지우기 확인과 알림에 쓴다. */
+/** 강좌 이름. 예: `요가 초급 1반`. 삭제 확인과 알림에 쓴다. */
 export function courseName(
   course: Pick<CourseResponse, "subjectName" | "level" | "section">,
 ): string {
@@ -213,10 +279,135 @@ export function usedTimeRanges(
   );
 }
 
+/** 강의실 시간 겹침 한 건. */
+export interface RoomScheduleConflict {
+  roomName: string;
+  courseTitle: string;
+  weekday: number;
+  start: string;
+  end: string;
+}
+
+/** 강의실 시간 확인 결과. */
+export type RoomScheduleCheck =
+  | { kind: "idle" }
+  | { kind: "ok"; roomNames: string[] }
+  | { kind: "conflict"; conflicts: RoomScheduleConflict[] };
+
+function toMinutes(time: string): number | null {
+  const match = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!match) {
+    return null;
+  }
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) {
+    return null;
+  }
+  return hour * 60 + minute;
+}
+
+/**
+ * 현재 편집 중인 수업 시간이 같은 학기의 다른 강좌와 같은 강의실·시간에 겹치는지 미리 확인한다.
+ *
+ * 저장 시 최종 검증은 호스트가 수행하며, 이 결과는 입력 중 즉시 안내하는 용도다.
+ */
+export function findRoomScheduleConflicts(
+  rows: readonly ScheduleRowValues[],
+  otherCourses: readonly CourseResponse[],
+  rooms: readonly RoomResponse[],
+  showBuilding: boolean,
+): RoomScheduleCheck {
+  const roomNameById = new Map(
+    rooms.map((room) => [room.id, roomLabel(room, showBuilding)]),
+  );
+
+  const activeSlots: {
+    rowKey: number;
+    weekday: number;
+    startMin: number;
+    endMin: number;
+    roomId: number;
+    roomName: string;
+  }[] = [];
+
+  for (const row of rows) {
+    if (row.roomId === "" || row.weekdays.length === 0) {
+      continue;
+    }
+    const startMin = toMinutes(row.start);
+    const endMin = toMinutes(row.end);
+    if (startMin === null || endMin === null || startMin >= endMin) {
+      continue;
+    }
+    const roomId = Number(row.roomId);
+    const roomName = roomNameById.get(roomId);
+    if (!roomName) {
+      continue;
+    }
+    for (const weekday of row.weekdays) {
+      activeSlots.push({
+        rowKey: row.key,
+        weekday,
+        startMin,
+        endMin,
+        roomId,
+        roomName,
+      });
+    }
+  }
+
+  if (activeSlots.length === 0) {
+    return { kind: "idle" };
+  }
+
+  const conflicts: RoomScheduleConflict[] = [];
+  const seen = new Set<string>();
+
+  for (const slot of activeSlots) {
+    for (const other of otherCourses) {
+      for (const otherSchedule of other.schedules) {
+        if (
+          otherSchedule.room?.id !== slot.roomId ||
+          otherSchedule.weekday !== slot.weekday
+        ) {
+          continue;
+        }
+        const otherStart = toMinutes(otherSchedule.start);
+        const otherEnd = toMinutes(otherSchedule.end);
+        if (otherStart === null || otherEnd === null) {
+          continue;
+        }
+        if (slot.startMin < otherEnd && otherStart < slot.endMin) {
+          const title = courseName(other);
+          const dedupeKey = `${slot.roomId}-${other.id}-${slot.weekday}-${otherSchedule.start}-${otherSchedule.end}`;
+          if (!seen.has(dedupeKey)) {
+            seen.add(dedupeKey);
+            conflicts.push({
+              roomName: slot.roomName,
+              courseTitle: title,
+              weekday: slot.weekday,
+              start: otherSchedule.start,
+              end: otherSchedule.end,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  if (conflicts.length > 0) {
+    return { kind: "conflict", conflicts };
+  }
+
+  const roomNames = [...new Set(activeSlots.map((slot) => slot.roomName))];
+  return { kind: "ok", roomNames };
+}
+
 export type CourseFormErrors = FormErrors<CourseField>;
 
 /**
- * 저장·지우기 실패를 칸에 나눠 붙인다.
+ * 저장·삭제 실패를 칸에 나눠 붙인다.
  *
  * 수업 시간 오류는 줄마다 여러 개일 수 있어 모두 줄을 바꿔 이어 붙인다. 문장에 줄 번호가 있다.
  * 같은 강좌 겹침(BR-T3)은 과목·수준·반 세 칸에 걸쳐 있어 칸이 아닌 전체 문구로.
