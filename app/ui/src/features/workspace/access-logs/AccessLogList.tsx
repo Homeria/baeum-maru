@@ -6,10 +6,11 @@ import {
   DataTable,
   type DataTableColumn,
 } from "../../../components/surface/DataTable";
+import listStyles from "../../../components/surface/ListCard.module.css";
 import { Button } from "../../../components/ui/Button";
 import { StatusPill } from "../../../components/ui/StatusPill";
 import { formatLocalDateTime } from "../../../lib/dates";
-import { ACCESS_EVENT_LABELS, isFailure } from "./accessLogData";
+import { ACCESS_EVENT_LABELS, accessEventTone } from "./accessLogData";
 import { listAccessLogs } from "./api";
 import styles from "./AccessLogList.module.css";
 
@@ -31,10 +32,10 @@ export function AccessLogList() {
     {
       key: "occurredAt",
       header: "시각",
-      width: "210px",
+      width: "215px",
       isRowHeader: true,
       render: (item) => (
-        <span className={styles.nowrapCell}>
+        <span className={`${styles.nowrapCell} ${listStyles.mutedCell}`}>
           {formatLocalDateTime(item.occurredAt)}
         </span>
       ),
@@ -44,8 +45,25 @@ export function AccessLogList() {
       header: "직원",
       width: "22%",
       render: (item) => (
-        <span className={styles.nowrapCell}>
+        <span
+          className={[
+            styles.nowrapCell,
+            item.staffName ? listStyles.primaryCell : listStyles.mutedCell,
+          ].join(" ")}
+        >
           {item.staffName ?? "(고른 직원 없음)"}
+        </span>
+      ),
+    },
+    {
+      key: "event",
+      header: "종류",
+      width: "200px",
+      render: (item) => (
+        <span className={styles.nowrapCell}>
+          <StatusPill tone={accessEventTone(item.event)}>
+            {ACCESS_EVENT_LABELS[item.event]}
+          </StatusPill>
         </span>
       ),
     },
@@ -54,67 +72,61 @@ export function AccessLogList() {
       header: "기기",
       render: (item) => item.deviceName ?? "호스트 PC",
     },
-    {
-      key: "event",
-      header: "일",
-      width: "220px",
-      render: (item) => (
-        <span className={styles.nowrapCell}>
-          <StatusPill tone={isFailure(item.event) ? "bad" : "neutral"}>
-            {ACCESS_EVENT_LABELS[item.event]}
-          </StatusPill>
-        </span>
-      ),
-    },
   ];
 
   return (
     <Card padding="none">
-      <div className={styles.toolbar}>
-        <div className={styles.headingGroup}>
-          <h2 className={styles.title}>접속 기록</h2>
-          {data && <p className={styles.count}>모두 {data.total}줄</p>}
+      <div className={listStyles.toolbar}>
+        <p className={styles.toolbarHint}>
+          최근 기록부터 한 쪽에 {PAGE_SIZE}건씩 표시합니다.
+        </p>
+        <div className={listStyles.toolbarRight}>
+          {data && <p className={listStyles.count}>총 {data.total}건</p>}
+          <Button size="sm" variant="secondary" onClick={() => void refetch()}>
+            새로고침
+          </Button>
         </div>
-        <Button size="sm" variant="secondary" onClick={() => void refetch()}>
-          새로 보기
-        </Button>
       </div>
 
-      <div className={styles.tableWrap} aria-busy={isPlaceholderData}>
-        <DataTable
-          caption="접속 기록 목록"
-          columns={columns}
-          rows={data?.items ?? []}
-          getRowKey={(item) => item.id}
-          loading={isPending}
-          loadingText="접속 기록을 불러오는 중입니다…"
-          error={isError ? error.message : null}
-          onRetry={() => void refetch()}
-          emptyMessage="접속 기록이 없습니다."
-        />
+      <div className={listStyles.tableWrap} aria-busy={isPlaceholderData}>
+        <div className={listStyles.tableBox}>
+          <DataTable
+            caption="접속 기록 목록"
+            columns={columns}
+            rows={data?.items ?? []}
+            getRowKey={(item) => item.id}
+            loading={isPending}
+            loadingText="접속 기록을 불러오는 중입니다…"
+            error={isError ? error.message : null}
+            onRetry={() => void refetch()}
+            emptyMessage="접속 기록이 없습니다."
+          />
+        </div>
       </div>
 
       {data && data.total > 0 && (
-        <div className={styles.pager}>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setPage(page - 1)}
-            disabled={page <= 1}
-          >
-            이전
-          </Button>
+        <div className={styles.footer}>
           <span className={styles.pageInfo}>
-            {page} / {lastPage}쪽 · 모두 {data.total}줄
+            {`${page} / ${lastPage}쪽 (최근 기록부터 표시)`}
           </span>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setPage(page + 1)}
-            disabled={page >= lastPage}
-          >
-            다음
-          </Button>
+          <div className={styles.pagerButtons}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setPage(page - 1)}
+              disabled={page <= 1}
+            >
+              이전
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setPage(page + 1)}
+              disabled={page >= lastPage}
+            >
+              다음
+            </Button>
+          </div>
         </div>
       )}
     </Card>

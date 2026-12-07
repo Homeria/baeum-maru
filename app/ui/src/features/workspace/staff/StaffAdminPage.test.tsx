@@ -183,15 +183,17 @@ test("잠긴 직원 고치기에서 잠김 경고 배너와 PIN 초기화 모달
   });
 });
 
-test("접속 기록 하위 탭에서 표와 실패 꼬리표를 보여 주고 새로 보기가 동작한다", async () => {
+test("접속 기록 하위 탭에서 표·사건 배지·쪽 이동 푸터를 보여 주고 새로고침이 동작한다", async () => {
   const user = userEvent.setup();
   renderPage();
 
   await user.click(screen.getByRole("tab", { name: "접속 기록" }));
   expect(await screen.findByText("로그인 실패")).toBeInTheDocument();
   expect(screen.getByText("호스트 PC")).toBeInTheDocument();
+  expect(screen.getByText("총 1건")).toBeInTheDocument();
+  expect(screen.getByText("1 / 1쪽 (최근 기록부터 표시)")).toBeInTheDocument();
 
-  await user.click(screen.getByRole("button", { name: "새로 보기" }));
+  await user.click(screen.getByRole("button", { name: "새로고침" }));
   expect(listAccessLogs).toHaveBeenCalledTimes(2);
   expect(screen.queryByRole("tab", { name: "기기" })).not.toBeInTheDocument();
   expect(screen.queryByRole("tab", { name: "백업" })).not.toBeInTheDocument();

@@ -1,4 +1,5 @@
 import type { AccessEventCode } from "../../../api/generated/AccessEventCode";
+import type { StatusPillTone } from "../../../components/ui/StatusPill";
 
 /** 접속 기록에 남은 일의 화면 이름. */
 export const ACCESS_EVENT_LABELS: Record<AccessEventCode, string> = {
@@ -25,4 +26,22 @@ export function isFailure(event: AccessEventCode): boolean {
     event === "unlock_failed" ||
     event === "device_approval_failed"
   );
+}
+
+/** 접속 기록 종류별 배지 색 성격. */
+export function accessEventTone(event: AccessEventCode): StatusPillTone {
+  if (isFailure(event)) {
+    return "bad";
+  }
+  if (event === "login") {
+    return "ok";
+  }
+  if (
+    event === "device_approved" ||
+    event === "restore" ||
+    event === "take_over"
+  ) {
+    return "primary";
+  }
+  return "neutral";
 }
