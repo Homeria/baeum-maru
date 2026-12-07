@@ -18,14 +18,6 @@ vi.mock("../access-logs/api", () => ({
   listAccessLogs: vi.fn(),
 }));
 
-vi.mock("../backups/BackupPanel", () => ({
-  BackupPanel: () => <p>백업 화면</p>,
-}));
-
-vi.mock("../devices/DevicePanel", () => ({
-  DevicePanel: () => <p>기기 화면</p>,
-}));
-
 const SAMPLE_STAFF: StaffResponse[] = [
   {
     id: 1,
@@ -167,4 +159,6 @@ test("접속 기록 하위 탭에서 표와 실패 꼬리표를 보여 주고 �
 
   await user.click(screen.getByRole("button", { name: "새로 보기" }));
   expect(listAccessLogs).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("tab", { name: "기기" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("tab", { name: "백업" })).not.toBeInTheDocument();
 });

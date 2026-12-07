@@ -124,12 +124,7 @@ const ALLOWED_FEATURE_DEPS = {
     "workspace/courses",
     "workspace/terms",
   ],
-  "workspace/staff": [
-    "gate/auth",
-    "workspace/access-logs",
-    "workspace/backups",
-    "workspace/devices",
-  ],
+  "workspace/staff": ["gate/auth", "workspace/access-logs"],
   "workspace/subjects": ["gate/auth"],
   "workspace/terms": [],
 };

@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type ReactNode } from "react";
+import appIconUrl from "./appIcon.png";
 import { BottomAlertStack, type BottomAlertItem } from "./BottomAlertStack";
 import styles from "./AppShell.module.css";
 
@@ -81,6 +82,8 @@ export interface AppShellProps<K extends string> {
   headerStatus?: ReactNode;
   /** 머리줄 오른쪽에 둘 주 버튼이나 작은 탭. */
   headerActions?: ReactNode;
+  /** 왼쪽 메뉴 맨 위 브랜드 아래에 둘 기관 이름. 없으면 배움마루만 보여 준다. */
+  organizationName?: string | null;
   /** 왼쪽 메뉴 맨 위 브랜드 아래에 둘 호스트 연결 상태. */
   hostStatus?: ReactNode;
   /** 왼쪽 메뉴 맨 아래에 둘 로그인 직원·잠금·로그아웃 영역. */
@@ -112,6 +115,7 @@ export function AppShell<K extends string>({
   pageTitle,
   headerStatus,
   headerActions,
+  organizationName,
   hostStatus,
   sidebarFooter,
   alerts = [],
@@ -155,7 +159,33 @@ export function AppShell<K extends string>({
         <aside className={styles.sidebar} aria-label="주 메뉴">
           <div className={styles.sidebarTop}>
             <div className={styles.brandRow}>
-              <span className={styles.brand}>배움마루</span>
+              <div className={styles.brandBlock}>
+                <div className={styles.appMark}>
+                  <img
+                    src={appIconUrl}
+                    alt=""
+                    aria-hidden="true"
+                    className={[
+                      styles.brandIcon,
+                      organizationName ? styles.brandIconSm : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  />
+                  <span
+                    className={
+                      organizationName ? styles.brandAppSubtle : styles.brand
+                    }
+                  >
+                    배움마루
+                  </span>
+                </div>
+                {organizationName && (
+                  <span className={styles.organizationName}>
+                    {organizationName}
+                  </span>
+                )}
+              </div>
               <button
                 ref={collapseButtonRef}
                 type="button"

@@ -1,11 +1,31 @@
 .status {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-}
-
-.version {
+  align-items: center;
+  gap: var(--space-2);
   font-size: var(--font-size-sm);
   color: var(--color-bar-muted);
+  line-height: 1.4;
+}
+
+.dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+
+.dotOk {
+  background: var(--color-bar-ok);
+}
+
+.dotBad {
+  background: var(--color-bar-bad);
+}
+
+.dotMuted {
+  background: var(--color-bar-muted);
+}
+
+.label {
+  min-inline-size: 0;
 }

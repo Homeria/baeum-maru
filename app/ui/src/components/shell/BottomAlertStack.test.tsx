@@ -42,6 +42,7 @@ test("위험 알림은 alert, 정보·일반 알림은 status 영역에 표시�
     {
       id: "conn",
       tone: "danger",
+      badge: "연결 끊김",
       message: "호스트 연결이 끊겼습니다. 다시 연결하는 중입니다.",
     },
     {
@@ -64,6 +65,7 @@ test("위험 알림은 alert, 정보·일반 알림은 status 영역에 표시�
   expect(screen.getByRole("alert")).toHaveTextContent(
     "호스트 연결이 끊겼습니다.",
   );
+  expect(screen.getByRole("alert")).toHaveTextContent("연결 끊김");
   const statusRegion = screen.getByRole("status");
   expect(statusRegion).toHaveTextContent(
     "승인을 기다리는 기기가 1대 있습니다.",

@@ -10,6 +10,8 @@ export interface BottomAlertItem {
   id: string;
   /** 색과 화면 읽기 프로그램 알림 수준. `danger`는 `alert`, 나머지는 `status`. */
   tone: BottomAlertTone;
+  /** 메시지 앞에 붙일 짧은 분류 꼬리표(예: "연결 끊김", "기기 승인 요청"). */
+  badge?: string;
   /** 직원에게 보여 줄 상태 문구. */
   message: string;
   /** 확인·이동 버튼 문구(예: "확인하기"). */
@@ -67,13 +69,28 @@ export function BottomAlertStack({ items, className }: BottomAlertStackProps) {
 function AlertRow({ item }: { item: BottomAlertItem }) {
   return (
     <div className={[styles.item, styles[item.tone]].join(" ")}>
-      <p className={styles.message}>{item.message}</p>
+      <div className={styles.lead}>
+        {item.badge && (
+          <span
+            className={[styles.badge, styles[`${item.tone}Badge`]].join(" ")}
+          >
+            {item.badge}
+          </span>
+        )}
+        <p className={styles.message}>{item.message}</p>
+      </div>
       {(item.actionLabel || item.onDismiss) && (
         <div className={styles.actions}>
           {item.actionLabel && item.onAction && (
             <Button
               size="sm"
-              variant={item.tone === "info" ? "primary" : "secondary"}
+              variant={
+                item.tone === "danger"
+                  ? "dangerSolid"
+                  : item.tone === "info"
+                    ? "primary"
+                    : "secondary"
+              }
               onClick={item.onAction}
             >
               {item.actionLabel}
