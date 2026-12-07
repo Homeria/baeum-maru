@@ -29,6 +29,10 @@
   outline-offset: -2px;
 }
 
+.option:has(input:checked) .optionTitle {
+  color: var(--color-primary);
+}
+
 .option input {
   inline-size: 20px;
   block-size: 20px;

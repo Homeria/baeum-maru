@@ -36,17 +36,17 @@ test("모드를 고르지 않고 시작을 누르면 오류를 보여 주고, �
   expect(screen.getByRole("alert")).toHaveTextContent("하나를 골라 주세요");
   expect(chooseRunMode).not.toHaveBeenCalled();
 
-  await user.click(screen.getByText("이 PC에서 새로 시작"));
+  await user.click(screen.getByText("이 PC를 호스트로 시작하기"));
   await user.click(screen.getByRole("button", { name: "이렇게 시작" }));
   expect(chooseRunMode).toHaveBeenCalledWith("host", expect.anything());
 });
 
-test("넘겨받은 파일로 호스트 시작을 고르면 넘겨받기 화면으로 바뀐다", async () => {
+test("넘기기 파일로 새 호스트 시작하기를 고르면 넘겨받기 화면으로 바뀐다", async () => {
   const user = userEvent.setup();
 
   renderWithQuery(<ChooseRunModePage />);
 
-  await user.click(screen.getByText("넘겨받은 파일로 호스트 시작"));
+  await user.click(screen.getByText("넘기기 파일로 새 호스트 시작하기"));
   await user.click(screen.getByRole("button", { name: "이렇게 시작" }));
 
   expect(

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { APP_VERSION } from "../../../api/client";
 import { chooseRunMode } from "../../../api/runMode";
 import { SplitAuthLayout } from "../../../components/shell/SplitAuthLayout";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
@@ -16,18 +17,18 @@ type Choice = ChoosableRunMode | "take_over";
 const OPTIONS: readonly { mode: Choice; title: string; body: string }[] = [
   {
     mode: "host",
-    title: "이 PC에서 새로 시작",
-    body: "이 PC에 데이터를 둡니다. 기관에서 처음 설치하는 PC라면 이것을 고르세요.",
+    title: "이 PC를 호스트로 시작하기",
+    body: "회원·강좌·신청 데이터를 이 PC에 저장하고 다른 PC의 접속을 받습니다.",
   },
   {
     mode: "remote",
-    title: "다른 PC에 접속",
-    body: "이미 배움마루를 쓰는 PC(호스트)에 접속해 같은 데이터를 씁니다.",
+    title: "다른 PC의 호스트에 접속하기",
+    body: "이미 켜져 있는 호스트 PC의 주소를 넣고 승인받아 함께 사용합니다.",
   },
   {
     mode: "take_over",
-    title: "넘겨받은 파일로 호스트 시작",
-    body: "옛 호스트 PC에서 [호스트 넘기기]로 저장한 파일이 있을 때 고르세요. 이 PC가 새 호스트가 됩니다.",
+    title: "넘기기 파일로 새 호스트 시작하기",
+    body: "기존 호스트 PC에서 내보낸 넘기기 파일을 불러와 데이터를 이어받습니다.",
   },
 ];
 
@@ -64,11 +65,11 @@ export function ChooseRunModePage() {
 
   return (
     <SplitAuthLayout
-      panelTitle="처음 실행 안내"
-      panelDescription="이 PC가 데이터를 직접 보관할지, 다른 호스트 PC에 접속할지 먼저 정합니다."
-      panelFooter="나중에 실행 모드를 바꾸려면 관리자 PIN이 필요합니다."
-      cardTitle="배움마루 시작하기"
-      cardSubtitle="이 PC를 어떻게 쓸까요?"
+      panelTitle="실행 모드"
+      panelDescription="기관에 호스트 PC는 한 대만 둡니다. 다른 PC는 접속 PC로 연결해 함께 씁니다."
+      panelFooter={`배움마루 · ${APP_VERSION}`}
+      cardTitle="실행 모드 고르기"
+      cardSubtitle="처음 한 번만 고르면 다음에 켤 때 바로 이어집니다."
       cardWidth="lg"
     >
       <form className={authStyles.form} onSubmit={onSubmit} noValidate>
@@ -77,7 +78,7 @@ export function ChooseRunModePage() {
           aria-invalid={missing || undefined}
           aria-describedby={missing ? "run-mode-error" : undefined}
         >
-          <legend className="visually-hidden">이 PC를 어떻게 쓸까요?</legend>
+          <legend className="visually-hidden">실행 모드 고르기</legend>
           <div className={runModeStyles.options}>
             {OPTIONS.map((option) => (
               <label key={option.mode} className={runModeStyles.option}>

@@ -1,6 +1,6 @@
 .layout {
   display: grid;
-  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-columns: 360px minmax(0, 1fr);
   min-block-size: 100dvh;
   background: var(--color-page);
 }
@@ -18,7 +18,37 @@
 .brand {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
+  padding-block-end: var(--space-4);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.brandPrimaryRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.brandMetaRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.brandIcon {
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.brandIconSm {
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 4px;
+  flex-shrink: 0;
 }
 
 .brandName {
@@ -32,6 +62,23 @@
   margin: 0;
   font-size: var(--font-size-sm);
   color: var(--color-bar-muted);
+}
+
+.brandMetaText {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-bar-muted);
+  line-height: 1.3;
+}
+
+.organizationName {
+  margin: 0;
+  font-size: var(--font-size-page-title);
+  font-weight: var(--font-weight-bold);
+  color: #ffffff;
+  line-height: 1.3;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .panelBody {
@@ -184,6 +231,10 @@
   max-inline-size: 680px;
 }
 
+.cardDanger {
+  border-color: var(--color-bad);
+}
+
 .cardHeader {
   padding-block-end: var(--space-4);
   border-bottom: 1px solid var(--color-border);
@@ -196,6 +247,10 @@
   font-weight: var(--font-weight-bold);
   color: var(--color-text);
   line-height: 1.3;
+}
+
+.cardTitleDanger {
+  color: var(--color-bad);
 }
 
 .cardSubtitle {

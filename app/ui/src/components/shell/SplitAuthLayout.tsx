@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import appIconUrl from "./appIcon.png";
 import styles from "./SplitAuthLayout.module.css";
 
 /** 좌측 남색 안내 패널에 표시할 진행 단계 하나. */
@@ -19,8 +20,10 @@ export interface SplitAuthLayoutProps {
   panelTitle: string;
   /** 좌측 남색 패널 설명 문장. */
   panelDescription?: string;
-  /** 브랜드 아래 보조 문구. 기본값은 "소규모 기관 수강 사무 프로그램". */
+  /** 브랜드 아래·옆에 붙일 보조 문구. 기본값은 "수강 사무". */
   brandSubtitle?: string;
+  /** 브랜드 영역에 보여 줄 기관 이름. 없으면 배움마루만 보여 준다. */
+  organizationName?: string | null;
   /** 처음 설정처럼 여러 단계를 거칠 때 표시할 단계 목록. */
   steps?: readonly SplitAuthStep[];
   /** 좌측 남색 패널 맨 아래에 둘 보조 영역. */
@@ -29,6 +32,8 @@ export interface SplitAuthLayoutProps {
   cardTitle?: string;
   /** 오른쪽 흰 카드 제목 아래 보조 설명. */
   cardSubtitle?: string;
+  /** 오른쪽 카드 강조 성격. 손상 복구 같은 경고 화면은 `"danger"`. */
+  cardTone?: "default" | "danger";
   /** 카드 넓이. 기본 입력은 `"md"`, 넓은 단일 카드는 `"lg"`. */
   cardWidth?: "md" | "lg";
   /** 오른쪽 영역을 단일 흰 카드로 감싸지 않고 넓은 다중 카드 작업 공간으로 쓴다. */
@@ -47,11 +52,13 @@ export function SplitAuthLayout({
   panelBadge,
   panelTitle,
   panelDescription,
-  brandSubtitle = "소규모 기관 수강 사무 프로그램",
+  brandSubtitle = "수강 사무",
+  organizationName,
   steps,
   panelFooter,
   cardTitle,
   cardSubtitle,
+  cardTone = "default",
   cardWidth = "md",
   frameless = false,
   cardFooter,
@@ -63,8 +70,35 @@ export function SplitAuthLayout({
     <div className={styles.layout}>
       <aside className={styles.panel} aria-label="안내">
         <div className={styles.brand}>
-          <p className={styles.brandName}>배움마루</p>
-          <p className={styles.brandSubtitle}>{brandSubtitle}</p>
+          {organizationName ? (
+            <>
+              <div className={styles.brandMetaRow}>
+                <img
+                  src={appIconUrl}
+                  alt=""
+                  aria-hidden="true"
+                  className={styles.brandIconSm}
+                />
+                <p className={styles.brandMetaText}>
+                  배움마루 · {brandSubtitle}
+                </p>
+              </div>
+              <p className={styles.organizationName}>{organizationName}</p>
+            </>
+          ) : (
+            <div className={styles.brandPrimaryRow}>
+              <img
+                src={appIconUrl}
+                alt=""
+                aria-hidden="true"
+                className={styles.brandIcon}
+              />
+              <p className={styles.brandName}>배움마루</p>
+              {brandSubtitle && (
+                <p className={styles.brandSubtitle}>{brandSubtitle}</p>
+              )}
+            </div>
+          )}
         </div>
 
         <div className={styles.panelBody}>
@@ -119,11 +153,23 @@ export function SplitAuthLayout({
             className={[
               styles.card,
               cardWidth === "lg" ? styles.cardLg : styles.cardMd,
-            ].join(" ")}
+              cardTone === "danger" ? styles.cardDanger : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
           >
             {cardTitle && (
               <header className={styles.cardHeader}>
-                <h1 className={styles.cardTitle}>{cardTitle}</h1>
+                <h1
+                  className={[
+                    styles.cardTitle,
+                    cardTone === "danger" ? styles.cardTitleDanger : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  {cardTitle}
+                </h1>
                 {cardSubtitle && (
                   <p className={styles.cardSubtitle}>{cardSubtitle}</p>
                 )}
