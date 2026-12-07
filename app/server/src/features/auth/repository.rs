@@ -282,6 +282,12 @@ pub async fn delete_sessions(
     Ok(())
 }
 
+/// 모든 직원의 세션을 지운다. 백업으로 되돌릴 때 쓴다(BR-K19).
+pub async fn delete_all_sessions(pool: &SqlitePool) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM sessions").execute(pool).await?;
+    Ok(())
+}
+
 // 복구 코드
 
 /// 저장된 복구 코드의 해시. 처음 설정 전이면 `None`.

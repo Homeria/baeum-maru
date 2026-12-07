@@ -7,7 +7,7 @@
 //! 2. 바꾸기([`apply_pending`]): 다음 시작 때 DB를 열기 전에 받아 둔 파일로 바꾼다.
 //!    실패하면 지금 DB를 그대로 둔다.
 //! 3. 기록([`record`]): DB를 연 뒤 되돌리기 전의 묶음 ID와 세대 번호를 다시 써 넣고(BR-H4),
-//!    되돌린 DB의 접속 기록에 남긴다.
+//!    모두 로그아웃시키고(BR-K19), 되돌린 DB의 접속 기록에 남긴다.
 //!
 //! DB가 깨졌을 때([`restore_broken`])는 DB를 쥔 곳이 없어서 그 자리에서 바꾼다. 깨진 DB는
 //! 복원 직전 백업을 만들 수 없으니 데이터 폴더에 `baeum-maru.broken.db` 하나로 남긴다.
@@ -20,6 +20,7 @@ use sqlx::SqlitePool;
 use time::{OffsetDateTime, PrimitiveDateTime};
 
 use super::inspect::{BackupPreview, inspect};
+use crate::features::auth::repository as auth;
 use crate::features::backups::error::{BrokenRestoreError, PrepareError};
 use crate::infra::access_log::{self, AccessEvent};
 use crate::infra::backup_file::name::{BackupKind, BackupName};
@@ -180,7 +181,9 @@ pub async fn install_copy(data_dir: &Path, source: &Path) -> std::io::Result<()>
     swapped
 }
 
-/// 되돌렸으면 되돌리기 전의 묶음 ID와 세대 번호를 다시 써 넣고(BR-H4) 접속 기록에 남긴다.
+/// 되돌렸으면 되돌리기 전의 묶음 ID와 세대 번호를 다시 써 넣고(BR-H4), 모두 로그아웃시키고(BR-K19),
+/// 접속 기록에 남긴다.
+///
 /// 복원한 관리자가 되돌린 DB에 없으면 직원 칸을 비운다. DB를 열어 구조 변경을 적용한 뒤 부른다.
 pub async fn record(pool: &SqlitePool, outcome: RestoreOutcome, now: OffsetDateTime) {
     let RestoreOutcome::Restored {
@@ -194,6 +197,10 @@ pub async fn record(pool: &SqlitePool, outcome: RestoreOutcome, now: OffsetDateT
     {
         // 앱을 멈추지는 않는다. 접속 PC가 옛 세대로 보고 막으면 관리자가 알아챈다
         tracing::error!(%error, "되돌리기 전 데이터 묶음 정보를 다시 쓰지 못했습니다");
+    }
+    // 백업에 담긴 로그인이 되살아나지 않게 한다(BR-K19)
+    if let Err(error) = auth::delete_all_sessions(pool).await {
+        tracing::error!(%error, "되돌린 DB의 로그인을 끊지 못했습니다");
     }
     let result = async {
         let known = match staff_id {

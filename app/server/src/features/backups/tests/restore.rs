@@ -14,6 +14,7 @@ use crate::infra::db::{self};
 
 use time::macros::datetime;
 
+use crate::features::auth::service::{end, start};
 use crate::features::backups::error::{BrokenRestoreError, PrepareError};
 use crate::features::backups::service::restore::*;
 use crate::infra::db::open_temp;
@@ -125,6 +126,62 @@ async fn br_h4_restore_keeps_bundle_id_and_generation() {
     record(&pool, outcome, NOW).await;
 
     assert_eq!(data_bundle::read(&pool).await.unwrap(), now);
+}
+
+async fn session_count(pool: &SqlitePool) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM sessions")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn br_k19_restore_logs_everyone_out() {
+    let (dir, pool) = open_temp().await;
+    let admin = insert_staff(&pool, "관리자", "admin", None).await.unwrap();
+    start(&pool, admin, None, &[1; 32], NOW).await.unwrap();
+    let backups = crate::infra::backup_file::dir(dir.path());
+    let logged_in = store::create(
+        &pool,
+        &backups,
+        BackupKind::Daily,
+        datetime!(2026-11-22 09:00),
+    )
+    .await
+    .unwrap();
+    end(&pool, &[1; 32], NOW).await.unwrap();
+
+    prepare(
+        &pool,
+        dir.path(),
+        &backups.join(logged_in.to_string()),
+        admin,
+        NOW,
+    )
+    .await
+    .unwrap();
+    pool.close().await;
+    let outcome = apply_pending(dir.path(), NOW).await.unwrap();
+    let pool = db::open(dir.path()).await.unwrap();
+    assert_eq!(session_count(&pool).await, 1);
+    record(&pool, outcome, NOW).await;
+
+    assert_eq!(session_count(&pool).await, 0);
+}
+
+#[tokio::test]
+async fn br_k19_restoring_broken_db_logs_everyone_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = db::open(dir.path()).await.unwrap();
+    let admin = insert_staff(&pool, "관리자", "admin", None).await.unwrap();
+    start(&pool, admin, None, &[1; 32], NOW).await.unwrap();
+    pool.close().await;
+    let backup = broken_with_backup(dir.path()).await;
+
+    restore_broken(dir.path(), &backup, NOW).await.unwrap();
+
+    let pool = db::open(dir.path()).await.unwrap();
+    assert_eq!(session_count(&pool).await, 0);
 }
 
 #[tokio::test]
