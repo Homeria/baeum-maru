@@ -149,7 +149,7 @@ pub async fn end(
 /// 한 트랜잭션에서 다음을 함께 한다.
 /// - 복구 코드 해시를 `used_code_hash`에서 `new_code_hash`로 바꾼다. 그사이 다른 요청이
 ///   먼저 썼으면 바뀌는 줄이 없어서 아무것도 하지 않고 `false`를 돌려준다.
-/// - 관리자 PIN을 바꾸고 틀린 횟수와 잠금(BR-K7)을 푼다.
+/// - 관리자 PIN을 바꾸고 틀린 횟수와 잠금(BR-K7)을 푼다. 그 관리자의 로그인을 모두 끊는다.
 /// - 접속 기록에 복구 코드 사용을 남긴다 (BR-K13).
 pub async fn use_code(
     pool: &SqlitePool,
@@ -166,6 +166,7 @@ pub async fn use_code(
         return Ok(false);
     }
     repository::set_admin_pin(&mut tx, staff_id, new_pin_hash, &now).await?;
+    repository::delete_sessions(&mut tx, staff_id, None).await?;
     access_log::insert(&mut tx, Some(staff_id), AccessEvent::RecoveryUsed, &now).await?;
 
     tx.commit().await?;

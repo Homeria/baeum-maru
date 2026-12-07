@@ -7,7 +7,7 @@ use time::{Date, OffsetDateTime};
 use crate::features::auth::repository::get_login_account;
 use crate::features::auth::service::count_attempt;
 use crate::features::staff::error::SaveStaffError;
-use crate::features::staff::repository::{StaffRecord, get, insert, list, reset_pin};
+use crate::features::staff::repository::{StaffRecord, get, insert, list};
 use crate::features::staff::service::*;
 use crate::infra::access_log::{self, AccessEvent};
 use crate::infra::db::open_temp;
@@ -155,12 +155,12 @@ async fn reset_pin_replaces_hash_and_unlocks() {
         count_attempt(&pool, id, now()).await.unwrap();
     }
 
-    assert!(reset_pin(&pool, id, "new-hash", now()).await.unwrap());
+    assert!(reset_pin(&pool, id, "new-hash", None, now()).await.unwrap());
 
     let account = get_login_account(&pool, id).await.unwrap().unwrap();
     assert_eq!(account.pin_hash, "new-hash");
     assert!(count_attempt(&pool, id, now()).await.unwrap().is_some());
-    assert!(!reset_pin(&pool, 999, "h", now()).await.unwrap());
+    assert!(!reset_pin(&pool, 999, "h", None, now()).await.unwrap());
 }
 
 #[tokio::test]

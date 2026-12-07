@@ -7,7 +7,7 @@ use axum::Router;
 use axum::extract::FromRef;
 use axum::extract::rejection::{JsonRejection, PathRejection};
 use axum::extract::{Path, State};
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use baeum_domain::{Action, NewStaff, Pin, StaffProfile};
@@ -22,7 +22,7 @@ use super::dto::{
 use super::error::SaveStaffError;
 use super::repository;
 use super::service;
-use crate::features::auth::middleware::CurrentStaff;
+use crate::features::auth::middleware::{CurrentStaff, bearer_token};
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::{ApiError, ErrorResponse};
 use crate::infra::clock::local_today;
@@ -198,6 +198,8 @@ async fn update_staff(
 
 /// BR-K10: `id`인 직원의 PIN을 새로 정한다. 계정 잠금도 풀린다. 성공하면 204(본문 없음).
 ///
+/// 그 직원의 로그인은 끊긴다. 자기 PIN이면 요청한 화면의 로그인만 남는다.
+///
 /// PIN 길이는 그 직원의 역할로 확인한다 (BR-K4: 관리자는 6자리 이상).
 #[utoipa::path(
     post,
@@ -217,6 +219,7 @@ async fn update_staff(
 async fn reset_staff_pin(
     State(db): State<SqlitePool>,
     current: CurrentStaff,
+    headers: HeaderMap,
     id: Result<Path<i64>, PathRejection>,
     body: Result<Json<ResetPinRequest>, JsonRejection>,
 ) -> Result<StatusCode, ApiError> {
@@ -234,7 +237,9 @@ async fn reset_staff_pin(
         .await
         .map_err(ApiError::internal)?
         .map_err(ApiError::internal)?;
-    let changed = repository::reset_pin(&db, id, &pin_hash, OffsetDateTime::now_utc())
+    let session = bearer_token(&headers).map(|token| token.hash());
+    let now = OffsetDateTime::now_utc();
+    let changed = service::reset_pin(&db, id, &pin_hash, session.as_ref(), now)
         .await
         .map_err(ApiError::internal)?;
     if !changed {

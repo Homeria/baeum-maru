@@ -267,6 +267,21 @@ pub(super) async fn delete_session(
         .await
 }
 
+/// 직원의 세션을 모두 지운다(BR-K10, BR-K12). 증표 해시가 `keep`인 세션만 남긴다.
+pub async fn delete_sessions(
+    conn: &mut SqliteConnection,
+    staff_id: i64,
+    keep: Option<&[u8; 32]>,
+) -> Result<(), sqlx::Error> {
+    // keep이 NULL이면 IS NOT이 늘 참이라 모두 지운다
+    sqlx::query("DELETE FROM sessions WHERE staff_id = ? AND token_hash IS NOT ?")
+        .bind(staff_id)
+        .bind(keep.map(|hash| hash.as_slice()))
+        .execute(conn)
+        .await?;
+    Ok(())
+}
+
 // 복구 코드
 
 /// 저장된 복구 코드의 해시. 처음 설정 전이면 `None`.

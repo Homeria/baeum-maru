@@ -154,8 +154,8 @@ pub(super) async fn has_active_admin(
 
 /// BR-K10: `id`인 직원의 PIN을 새 해시로 바꾼다. 틀린 횟수와 계정 잠금도 푼다.
 /// 바꿨으면 `true`, 없으면 `false`.
-pub async fn reset_pin(
-    pool: &SqlitePool,
+pub(super) async fn set_pin(
+    conn: &mut SqliteConnection,
     id: i64,
     pin_hash: &str,
     now: OffsetDateTime,
@@ -167,7 +167,7 @@ pub async fn reset_pin(
     .bind(pin_hash)
     .bind(timestamp_text(now))
     .bind(id)
-    .execute(pool)
+    .execute(conn)
     .await?;
     Ok(result.rows_affected() > 0)
 }

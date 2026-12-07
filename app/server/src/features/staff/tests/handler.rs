@@ -1,8 +1,9 @@
 //! 직원 요청 처리 테스트.
 
 use axum::Router;
-use axum::http::StatusCode;
+use axum::http::{HeaderValue, StatusCode, header};
 use serde_json::{Value, json};
+use tower_http::set_header::SetRequestHeaderLayer;
 
 use crate::test_support::http::{app, app_as, create, get, json_body, patch, post};
 
@@ -260,4 +261,52 @@ async fn login_shows_as_last_login() {
     let at = one["lastLoginAt"].as_str().unwrap();
     assert!(at.ends_with('Z'), "{at}");
     assert_eq!(updated["lastLoginAt"], at);
+}
+
+/// `staff_id`로 로그인하고 그 세션 증표를 실은 라우터를 돌려준다. `app()`의 증표보다 먼저 쓰인다.
+async fn signed_in(router: Router, staff_id: i64, pin: &str) -> Router {
+    let body = json!({ "staffId": staff_id, "pin": pin }).to_string();
+    let response = json_body(post(router.clone(), "/api/login", &body).await).await;
+    let token = format!("Bearer {}", response["token"].as_str().unwrap());
+    router.layer(SetRequestHeaderLayer::overriding(
+        header::AUTHORIZATION,
+        HeaderValue::from_str(&token).unwrap(),
+    ))
+}
+
+async fn members_status(router: Router) -> StatusCode {
+    get(router, "/api/members").await.status()
+}
+
+#[tokio::test]
+async fn br_k10_new_pin_ends_logins_of_that_staff_only() {
+    let (_dir, _db, router) = app().await;
+    let mut ids = Vec::new();
+    for name in ["직원1", "직원2"] {
+        let body = new_staff(name, "staff", None, "1234");
+        let created = json_body(post(router.clone(), "/api/staff", &body).await).await;
+        ids.push(created["id"].as_i64().unwrap());
+    }
+    let changed = signed_in(router.clone(), ids[0], "1234").await;
+    let other = signed_in(router.clone(), ids[1], "1234").await;
+
+    let uri = format!("/api/staff/{}/pin", ids[0]);
+    post(router, &uri, r#"{"pin":"5678"}"#).await;
+
+    assert_eq!(members_status(changed).await, StatusCode::UNAUTHORIZED);
+    assert_eq!(members_status(other).await, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn br_k10_changing_own_pin_keeps_only_this_login() {
+    let (_dir, _db, router) = app().await;
+    let id = admin_id(router.clone()).await;
+    let uri = format!("/api/staff/{id}/pin");
+    post(router.clone(), &uri, r#"{"pin":"111111"}"#).await;
+    let elsewhere = signed_in(router.clone(), id, "111111").await;
+
+    post(router.clone(), &uri, r#"{"pin":"222222"}"#).await;
+
+    assert_eq!(members_status(router).await, StatusCode::OK);
+    assert_eq!(members_status(elsewhere).await, StatusCode::UNAUTHORIZED);
 }

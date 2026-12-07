@@ -392,6 +392,18 @@ async fn code_resets_admin_pin_once_and_gives_new_code() {
 }
 
 #[tokio::test]
+async fn br_k12_recovery_ends_logins_of_that_admin() {
+    let (_dir, db, router) = app_without_staff().await;
+    let (admin_id, code) = setup_admin_with_code(router.clone()).await;
+    login(router.clone(), admin_id, "123456").await;
+    assert_eq!(session_count(&db).await, 1);
+
+    recover(router, admin_id, &code, "654321").await;
+
+    assert_eq!(session_count(&db).await, 0);
+}
+
+#[tokio::test]
 async fn wrong_code_changes_nothing() {
     let (_dir, _db, router) = app_without_staff().await;
     let (admin_id, _code) = setup_admin_with_code(router.clone()).await;

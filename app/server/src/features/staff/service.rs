@@ -1,4 +1,4 @@
-//! 직원 계정 바꾸기(BR-K9). 마지막 관리자 확인을 트랜잭션 하나에서 한다.
+//! 직원 계정 바꾸기(BR-K9)와 PIN 새로 정하기(BR-K10)의 트랜잭션.
 
 use baeum_domain::StaffProfile;
 use sqlx::SqlitePool;
@@ -6,6 +6,7 @@ use time::{Date, OffsetDateTime};
 
 use super::error::SaveStaffError;
 use super::repository::{self, StaffRecord};
+use crate::features::auth::repository as auth;
 
 /// `id`인 직원의 이름·역할·유효기간·사용 중지를 바꾸고 바꾼 뒤 모습을 돌려준다. 없으면 `None`.
 ///
@@ -31,4 +32,24 @@ pub async fn update(
 
     tx.commit().await?;
     Ok(Some(StaffRecord::try_from(row)?))
+}
+
+/// BR-K10: `id`인 직원의 PIN을 새 해시로 바꾸고 계정 잠금을 푼 뒤, 그 직원의 로그인을 끊는다.
+/// 없으면 `false`.
+///
+/// 관리자가 자기 PIN을 바꿀 때 지금 쓰는 화면은 남도록, 증표 해시가 `keep`인 세션은 끊지 않는다.
+pub async fn reset_pin(
+    pool: &SqlitePool,
+    id: i64,
+    pin_hash: &str,
+    keep: Option<&[u8; 32]>,
+    now: OffsetDateTime,
+) -> Result<bool, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    if !repository::set_pin(&mut tx, id, pin_hash, now).await? {
+        return Ok(false);
+    }
+    auth::delete_sessions(&mut tx, id, keep).await?;
+    tx.commit().await?;
+    Ok(true)
 }
