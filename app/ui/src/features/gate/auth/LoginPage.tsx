@@ -167,7 +167,7 @@ export function LoginPage({
                             type="radio"
                             name="staff"
                             value={item.id}
-                            className="visually-hidden"
+                            className={authStyles.staffChipInput}
                             checked={staffId === item.id}
                             onChange={() => choose(item.id)}
                           />

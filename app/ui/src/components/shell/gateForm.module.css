@@ -287,6 +287,7 @@
 }
 
 .staffChip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -298,6 +299,18 @@
   color: var(--color-text);
   font-size: var(--font-size);
   cursor: pointer;
+}
+
+.staffChipInput {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
 }
 
 .staffChip:hover {
