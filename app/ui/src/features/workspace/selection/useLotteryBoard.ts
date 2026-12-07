@@ -136,7 +136,7 @@ export function useLotteryBoard(
 
   /** 시작: 지금 순서부터 섞기 시작한다. 섞을 까닭이 없으면 바로 뽑는다. */
   const start = (current: CourseLotteryResponse) => {
-    updateState(() => ({ error: null }));
+    updateState(() => ({ error: null, lastDrawnAt: null }));
     if (needsShuffle(current)) {
       updateState(() => ({ shown: shuffled(drawPool(current.entrants)) }));
     } else {

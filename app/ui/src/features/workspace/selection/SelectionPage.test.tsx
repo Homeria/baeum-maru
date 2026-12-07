@@ -223,7 +223,7 @@ test("접속 PC에서는 조회 안내만 띄우고 동작 버튼과 신청자 �
   expect(within(winners).getByText("우선")).toBeInTheDocument();
 });
 
-test("공개 참관 모드에서는 신청자 우선 배지와 다시 추첨을 숨기고 결과와 추첨 시각을 보여 준다", async () => {
+test("공개 참관 모드에서는 신청자 우선 배지를 숨기고 마감 전 다시 추첨과 편집 복귀가 동작한다", async () => {
   const user = userEvent.setup();
   renderPage(true);
 
@@ -246,14 +246,39 @@ test("공개 참관 모드에서는 신청자 우선 배지와 다시 추첨을 
   await user.click(within(audience).getByRole("button", { name: "멈춤" }));
 
   expect(
-    within(audience).queryByRole("button", { name: "다시 추첨" }),
-  ).not.toBeInTheDocument();
+    within(audience).getByRole("button", { name: "다시 추첨" }),
+  ).toBeEnabled();
   expect(
     within(audience).getByRole("button", { name: "선발 마감" }),
   ).toBeEnabled();
   expect(
     within(audience).getByText(/추첨 시각: .* · 결과 자동 저장됨/),
   ).toBeInTheDocument();
+
+  // 선발 마감 전에는 확인 창을 거쳐 다시 섞고 재추첨할 수 있다(BR-L4)
+  await user.click(within(audience).getByRole("button", { name: "다시 추첨" }));
+  const redrawDialog = screen.getByRole("dialog", {
+    name: "서예 초급 1반을(를) 다시 추첨할까요?",
+  });
+  expect(
+    within(redrawDialog).getByRole("button", { name: "취소" }),
+  ).toHaveFocus();
+  await user.click(
+    within(redrawDialog).getByRole("button", { name: "다시 추첨" }),
+  );
+  // 확인 직후 바로 결정되지 않고 섞는 중 상태에 들어간다
+  expect(runLottery).toHaveBeenCalledTimes(1);
+  expect(within(audience).getByText("섞는 중")).toBeInTheDocument();
+  expect(
+    within(audience).getByRole("region", { name: "당첨자" }),
+  ).toHaveAttribute("data-shuffling", "true");
+  const stopAfterRedraw = within(audience).getByRole("button", {
+    name: "멈춤",
+  });
+  expect(stopAfterRedraw).toBeEnabled();
+  expect(stopAfterRedraw).not.toHaveFocus();
+  await user.click(stopAfterRedraw);
+  expect(runLottery).toHaveBeenCalledTimes(2);
 
   await user.click(
     within(audience).getByRole("button", { name: "편집 화면으로 돌아가기" }),

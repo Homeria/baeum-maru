@@ -111,7 +111,7 @@ export function shuffled<T>(
 
 /** 추첨 화면의 상태에 맞는 동작 묶음. */
 export type LotteryButtons =
-  "start" | "selectAll" | "redraw" | "overCapacity" | "none";
+  "start" | "selectAll" | "redraw" | "closeOnly" | "overCapacity" | "none";
 
 /** 추첨 화면의 상태에 맞는 버튼. */
 export function lotteryButtons(lottery: CourseLotteryResponse): LotteryButtons {
@@ -125,7 +125,7 @@ export function lotteryButtons(lottery: CourseLotteryResponse): LotteryButtons {
     return "none";
   }
   if (lottery.stage === "drawn") {
-    return "redraw";
+    return needsShuffle(lottery) ? "redraw" : "closeOnly";
   }
   return needsShuffle(lottery) ? "start" : "selectAll";
 }

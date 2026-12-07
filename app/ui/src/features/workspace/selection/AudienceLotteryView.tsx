@@ -39,8 +39,8 @@ function formatDrawTimestamp(date: Date): string {
 /**
  * 프로젝터·큰 화면으로 신청자들과 함께 보는 전체 화면 공개 추첨 모드.
  *
- * 신청자 칸의 `우선` 배지와 `다시 추첨` 버튼을 숨기고, 추첨 완료 시 당첨자·대기자 칸을
- * 선명하게 강조한다.
+ * 신청자 칸의 `우선` 배지를 숨기고, 추첨 완료 시 당첨자·대기자 칸을 선명하게 강조한다.
+ * 선발 마감 전까지는 `다시 추첨`으로 몇 번이든 다시 섞을 수 있다(BR-L4, BR-L5).
  */
 export function AudienceLotteryView({
   termId,
@@ -122,8 +122,8 @@ export function AudienceLotteryView({
             : "선발이 마감되었습니다."
         : data.stage === "drawn"
           ? lastDrawnAt
-            ? `추첨 시각: ${formatDrawTimestamp(lastDrawnAt)} · 결과 자동 저장됨`
-            : "추첨 완료 · 결과 자동 저장됨"
+            ? `추첨 시각: ${formatDrawTimestamp(lastDrawnAt)} · 결과 자동 저장됨 · 마감 전 다시 추첨 가능`
+            : "추첨 완료 · 결과 자동 저장됨 · 마감 전 다시 추첨 가능"
           : "공개 참관 모드 · '추첨 시작'을 누르면 신청자 목록이 화면에서 섞입니다.";
 
   return (
@@ -267,6 +267,7 @@ export function AudienceLotteryView({
             {data &&
               (shuffling ? (
                 <Button
+                  key="stop"
                   type="button"
                   variant="dangerSolid"
                   busy={draw.isPending}
@@ -278,6 +279,7 @@ export function AudienceLotteryView({
                 </Button>
               ) : buttons === "start" ? (
                 <Button
+                  key="start"
                   type="button"
                   variant="primary"
                   busy={draw.isPending}
@@ -289,6 +291,7 @@ export function AudienceLotteryView({
                 </Button>
               ) : buttons === "selectAll" ? (
                 <Button
+                  key="select-all"
                   type="button"
                   variant="primary"
                   busy={draw.isPending}
@@ -297,6 +300,16 @@ export function AudienceLotteryView({
                   onClick={() => start(data)}
                 >
                   전원 당첨
+                </Button>
+              ) : buttons === "redraw" ? (
+                <Button
+                  key="redraw"
+                  type="button"
+                  variant="secondary"
+                  disabled={actionDisabled}
+                  onClick={() => setAsking("redraw")}
+                >
+                  다시 추첨
                 </Button>
               ) : null)}
 
@@ -332,6 +345,45 @@ export function AudienceLotteryView({
           </div>
         </footer>
       </div>
+
+      <ModalDialog
+        open={asking === "redraw"}
+        size="sm"
+        title={`${title}을(를) 다시 추첨할까요?`}
+        busy={draw.isPending}
+        initialFocusRef={cancelAskRef}
+        onClose={() => setAsking(null)}
+        footer={
+          <>
+            <Button
+              ref={cancelAskRef}
+              variant="secondary"
+              disabled={draw.isPending}
+              onClick={() => setAsking(null)}
+            >
+              취소
+            </Button>
+            <Button
+              variant="dangerSolid"
+              busy={draw.isPending}
+              busyLabel="처리하는 중…"
+              onClick={() => {
+                setAsking(null);
+                if (data) {
+                  start(data);
+                }
+              }}
+            >
+              다시 추첨
+            </Button>
+          </>
+        }
+      >
+        <NoticeBanner
+          tone="error"
+          message="지금 결과는 취소됨으로 기록에 남고, 신청자 모두를 처음부터 다시 뽑습니다."
+        />
+      </ModalDialog>
 
       <ModalDialog
         open={asking === "close"}

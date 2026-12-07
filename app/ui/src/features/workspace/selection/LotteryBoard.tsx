@@ -153,6 +153,7 @@ export function LotteryBoard({
                 <>
                   {shuffling ? (
                     <Button
+                      key="stop"
                       type="button"
                       variant="dangerSolid"
                       busy={draw.isPending}
@@ -164,6 +165,7 @@ export function LotteryBoard({
                     </Button>
                   ) : buttons === "start" ? (
                     <Button
+                      key="start"
                       type="button"
                       variant="primary"
                       busy={draw.isPending}
@@ -175,6 +177,7 @@ export function LotteryBoard({
                     </Button>
                   ) : buttons === "selectAll" ? (
                     <Button
+                      key="select-all"
                       type="button"
                       variant="primary"
                       busy={draw.isPending}
@@ -186,6 +189,7 @@ export function LotteryBoard({
                     </Button>
                   ) : buttons === "redraw" ? (
                     <Button
+                      key="redraw"
                       type="button"
                       variant="secondary"
                       disabled={busy}
