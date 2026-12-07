@@ -13,6 +13,7 @@ mod handover;
 mod instructor;
 mod lottery;
 mod member;
+mod organization;
 mod priority;
 mod recovery_code;
 mod room;
@@ -39,6 +40,7 @@ pub use lottery::{
     Allocation, LotteryDraw, LotterySeed, LotteryVersion, OverCapacity, allocate, draw_lottery,
 };
 pub use member::{Gender, MemberError, MemberInput, MemberName, MemberNo, NewMember};
+pub use organization::{OrganizationError, OrganizationName};
 pub use priority::{NewPriorityReason, PriorityError, PriorityMethod, PriorityReasonName};
 pub use recovery_code::RecoveryCode;
 pub use room::{BuildingName, Floor, NewRoom, RoomError, RoomInput, RoomName};

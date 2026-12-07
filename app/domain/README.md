@@ -25,6 +25,7 @@ server와 launcher는 `baeum_domain::Capacity`처럼 `lib.rs`가 내보낸 이�
 
 | 폴더 | 맡는 것 | 주요 규칙 |
 |---|---|---|
+| `organization/` | 기관: 이름 | BR-O1 |
 | `member/` | 회원: 회원번호, 이름, 성별, 새 회원 확인 | BR-M4 |
 | `subject/` | 과목: 이름, 분류 | BR-J1 |
 | `room/` | 강의실: 이름, 건물, 층 | BR-R1 |
@@ -72,6 +73,7 @@ flowchart TB
         recovery_code
         handover
     end
+    organization
     roster
 
     application -- "수업 시간" --> course
@@ -83,6 +85,7 @@ flowchart TB
     학기와강좌 -.-> shared
     신청 -.-> shared
     priority -.-> shared
+    organization -.-> shared
     roster -.-> shared
     staff -.-> shared
     device -.-> shared

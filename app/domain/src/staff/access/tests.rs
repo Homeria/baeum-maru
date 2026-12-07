@@ -17,6 +17,7 @@ fn br_k3_role_table() {
         CorrectWithdrawals,
         ExportRawRoster,
         ExportAttendanceSheet,
+        EditOrganization,
         ManagePriorityReasons,
         ManageStaff,
         ViewAccessLog,

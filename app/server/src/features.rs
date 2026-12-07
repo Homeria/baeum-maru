@@ -13,6 +13,7 @@ pub(crate) mod handover;
 pub(crate) mod instructors;
 pub(crate) mod lotteries;
 pub(crate) mod members;
+pub(crate) mod organization;
 pub(crate) mod priority_reasons;
 pub(crate) mod rooms;
 pub(crate) mod rosters;

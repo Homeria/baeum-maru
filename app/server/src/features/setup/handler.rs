@@ -15,6 +15,7 @@ use time::OffsetDateTime;
 use super::error::SetupError;
 use super::repository;
 use super::service;
+use crate::features::organization::repository as organization;
 use crate::features::staff::dto::field_name;
 use crate::http::error::{ApiError, ErrorResponse};
 use crate::infra::secret::AdminSecrets;
@@ -30,7 +31,7 @@ where
     Router::new().route("/api/setup", get(get_setup_status).post(setup))
 }
 
-/// 처음 설정이 필요한지 알려 준다. 화면이 처음 설정과 로그인 중 무엇을 띄울지 정한다.
+/// 처음 설정이 필요한지와 기관 이름을 알려 준다. 화면이 처음 설정과 로그인 중 무엇을 띄울지 정한다.
 #[utoipa::path(
     get,
     path = "/api/setup",
@@ -47,7 +48,11 @@ async fn get_setup_status(
     let needed = repository::is_setup_needed(&db)
         .await
         .map_err(ApiError::internal)?;
-    Ok(Json(SetupStatusResponse { needed }))
+    let organization_name = organization::name(&db).await.map_err(ApiError::internal)?;
+    Ok(Json(SetupStatusResponse {
+        needed,
+        organization_name,
+    }))
 }
 
 /// 첫 관리자와 복구 코드를 만든다. 성공하면 201과 복구 코드를 돌려준다.

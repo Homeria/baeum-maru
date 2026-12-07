@@ -242,6 +242,7 @@ test("StaffFlow는 처음 설정 1→2→3단계를 거쳐 메인 화면으로 �
   let setupDone = false;
   vi.mocked(fetchSetupStatus).mockImplementation(async () => ({
     needed: !setupDone,
+    organizationName: null,
   }));
   vi.mocked(setup).mockImplementation(async () => {
     setupDone = true;
@@ -291,7 +292,10 @@ test("StaffFlow는 처음 설정 1→2→3단계를 거쳐 메인 화면으로 �
 
 test("StaffFlow는 PIN 복구 뒤 3단계 기초 정보 화면을 띄우지 않고 로그인으로 돌아간다", async () => {
   const user = userEvent.setup();
-  vi.mocked(fetchSetupStatus).mockResolvedValue({ needed: false });
+  vi.mocked(fetchSetupStatus).mockResolvedValue({
+    needed: false,
+    organizationName: null,
+  });
   vi.mocked(listLoginStaff).mockResolvedValue({
     items: [{ id: 1, name: "관리자1", role: "admin" }],
   });

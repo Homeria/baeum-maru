@@ -13,7 +13,8 @@ use tower_http::set_header::SetResponseHeaderLayer;
 use crate::features::backups::service::Backups;
 use crate::features::{
     access_logs, applications, auth, backups, courses, devices, handover, instructors, lotteries,
-    members, priority_reasons, rooms, rosters, selection_results, setup, staff, subjects, terms,
+    members, organization, priority_reasons, rooms, rosters, selection_results, setup, staff,
+    subjects, terms,
 };
 use crate::http::changes::ChangeNotices;
 use crate::http::version;
@@ -89,6 +90,7 @@ pub fn router(state: AppState) -> Router {
     // BR-K1: 로그인한 요청만 받는다. 데이터를 바꾸는 주소에는 변경 알림을 붙인다 (ADR 0008)
     let signed_in = Router::new()
         .merge(auth::handler::routes())
+        .merge(organization::handler::routes())
         .merge(members::handler::routes(&notices))
         .merge(rooms::handler::routes(&notices))
         .merge(priority_reasons::handler::routes(&notices))

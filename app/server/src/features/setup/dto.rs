@@ -9,10 +9,13 @@ use utoipa::ToSchema;
 
 /// `GET /api/setup` 응답.
 #[derive(Debug, Serialize, TS, ToSchema)]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SetupStatusResponse {
     /// 직원이 하나도 없어서 처음 설정을 해야 하면 `true`.
     pub needed: bool,
+    /// 기관 이름. 로그인 전에도 보인다(BR-O2). 아직 넣지 않았으면 `null`.
+    pub organization_name: Option<String>,
 }
 
 /// `POST /api/setup` 본문: 첫 관리자. 확인 전이라 글자 그대로다.

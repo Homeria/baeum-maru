@@ -42,6 +42,8 @@ pub enum Action {
     ExportRawRoster,
     /// 출석부 내보내기(BR-P10). 원본 명단과 역할은 같지만 할 일이 달라 따로 둔다.
     ExportAttendanceSheet,
+    /// 기관 이름 고치기(BR-O1).
+    EditOrganization,
     /// 우선 배정 사유 목록 바꾸기(BR-S10).
     ManagePriorityReasons,
     /// 직원 계정 관리.
@@ -84,6 +86,7 @@ impl Role {
             (
                 Role::Staff,
                 Action::CorrectWithdrawals
+                | Action::EditOrganization
                 | Action::ManagePriorityReasons
                 | Action::ManageStaff
                 | Action::ViewAccessLog

@@ -55,6 +55,7 @@ flowchart LR
 
 | 폴더 | 맡는 것 | service |
 |---|---|---|
+| `organization` | 기관 이름 | |
 | `members` | 회원 | |
 | `subjects` | 과목 | |
 | `rooms` | 강의실 | |
@@ -112,6 +113,7 @@ flowchart LR
     devices --> auth
     staff --> auth
     setup --> staff
+    setup --> organization
 ```
 
 - 다른 기능의 `repository`, `service`, `dto`, `error`와 auth의 `middleware`만 부른다. `handler`는 부르지 않는다.

@@ -7,4 +7,8 @@ export type SetupStatusResponse = {
 /**
  * 직원이 하나도 없어서 처음 설정을 해야 하면 `true`.
  */
-needed: boolean, };
+needed: boolean, 
+/**
+ * 기관 이름. 로그인 전에도 보인다(BR-O2). 아직 넣지 않았으면 `null`.
+ */
+organizationName: string | null, };

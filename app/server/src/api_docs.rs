@@ -9,7 +9,8 @@ use utoipa::{Modify, OpenApi};
 
 use crate::features::{
     access_logs, applications, auth, backups, courses, devices, handover, instructors, lotteries,
-    members, priority_reasons, rooms, rosters, selection_results, setup, staff, subjects, terms,
+    members, organization, priority_reasons, rooms, rosters, selection_results, setup, staff,
+    subjects, terms,
 };
 use crate::http::changes::ChangeKind;
 use crate::http::error::ErrorResponse;
@@ -96,6 +97,7 @@ use crate::http::version;
         staff::handler::reset_staff_pin,
         setup::handler::get_setup_status,
         setup::handler::setup,
+        organization::handler::update_organization,
         devices::handler::request_approval,
         devices::handler::approval_status,
         devices::handler::list_device_requests,
@@ -132,6 +134,7 @@ use crate::http::version;
         (name = "auth", description = "로그인, 잠금 풀기, 로그아웃, 복구 코드 (BR-K1, BR-K5~K8, BR-K11~K13, ADR 0014)"),
         (name = "staff", description = "직원 (BR-K2~K6, BR-K9, BR-K10)"),
         (name = "setup", description = "처음 설정 (BR-K11)"),
+        (name = "organization", description = "기관 이름 (BR-O1)"),
         (name = "devices", description = "기기 승인 (BR-K14~K16, ADR 0003)"),
         (name = "access-logs", description = "접속 기록 보기 (BR-K13)"),
         (name = "backups", description = "백업, 두 번째 위치, 복원 (ADR 0011)"),
