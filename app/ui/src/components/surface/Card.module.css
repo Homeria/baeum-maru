@@ -1,4 +1,6 @@
 .card {
+  display: flex;
+  flex-direction: column;
   background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
@@ -43,9 +45,17 @@
 }
 
 .body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
   padding: var(--space-4);
 }
 
 .bodyFlush {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
   padding: 0;
 }

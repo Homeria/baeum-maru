@@ -2,6 +2,26 @@ import type { ReactNode } from "react";
 import appIconUrl from "./appIcon.png";
 import styles from "./SplitAuthLayout.module.css";
 
+function StepCheckIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 14 14"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M3 7.2L5.7 9.9L11 4.3"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /** 좌측 남색 안내 패널에 표시할 진행 단계 하나. */
 export interface SplitAuthStep {
   /** 단계 이름(예: "관리자 계정 만들기"). */
@@ -129,22 +149,24 @@ export function SplitAuthLayout({
                         " ",
                       )}
                     >
-                      <div className={styles.stepLine}>
-                        <span className={styles.stepIndex} aria-hidden="true">
-                          {index + 1}.
-                        </span>
-                        <span className={styles.stepLabel}>{step.label}</span>
-                        {statusText && (
-                          <span className={styles.stepStatus}>
-                            {statusText}
+                      <span className={styles.stepMarker} aria-hidden="true">
+                        {step.status === "done" ? <StepCheckIcon /> : index + 1}
+                      </span>
+                      <div className={styles.stepContent}>
+                        <div className={styles.stepLine}>
+                          <span className={styles.stepLabel}>{step.label}</span>
+                          {statusText && (
+                            <span className={styles.stepStatus}>
+                              {statusText}
+                            </span>
+                          )}
+                        </div>
+                        {step.description && (
+                          <span className={styles.stepDescription}>
+                            {step.description}
                           </span>
                         )}
                       </div>
-                      {step.description && (
-                        <span className={styles.stepDescription}>
-                          {step.description}
-                        </span>
-                      )}
                     </li>
                   );
                 })}

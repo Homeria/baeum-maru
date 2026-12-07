@@ -127,6 +127,7 @@ export function SubjectsCard({
 
   return (
     <Card
+      className={styles.stepCard}
       title="과목 등록 (선택)"
       actions={
         <span className={styles.countBadge}>총 {subjects.length}개</span>

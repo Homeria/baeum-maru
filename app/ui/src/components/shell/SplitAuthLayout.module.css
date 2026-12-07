@@ -125,15 +125,37 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .stepItem {
   display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  font-size: var(--font-size);
+  line-height: 1.4;
+}
+
+.stepMarker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  flex-shrink: 0;
+}
+
+.stepContent {
+  display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: var(--font-size-sm);
-  line-height: 1.45;
+  min-inline-size: 0;
 }
 
 .stepLine {
@@ -143,29 +165,46 @@
   gap: var(--space-1);
 }
 
-.stepIndex {
-  flex-shrink: 0;
+.done {
+  color: rgba(255, 255, 255, 0.88);
 }
 
-.done {
-  color: var(--color-bar-muted);
+.done .stepMarker {
+  background: var(--color-ok);
+  border-color: var(--color-ok);
+  color: #ffffff;
 }
 
 .current {
+  background: var(--color-bar-hover);
+  box-shadow: inset 3px 0 0 #ffffff;
   color: #ffffff;
   font-weight: var(--font-weight-bold);
 }
 
+.current .stepMarker {
+  background: var(--color-primary);
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
 .upcoming {
-  color: rgba(255, 255, 255, 0.56);
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .stepLabel {
-  line-height: 1.45;
+  line-height: 1.4;
 }
 
 .stepStatus {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-bar-muted);
   flex-shrink: 0;
+}
+
+.current .stepStatus {
+  color: #ffffff;
 }
 
 .stepDescription {
@@ -190,12 +229,16 @@
 }
 
 .mainFrameless {
-  align-items: flex-start;
+  block-size: 100dvh;
+  align-items: stretch;
+  overflow: hidden;
 }
 
 .workspace {
   inline-size: 100%;
   max-inline-size: 920px;
+  block-size: 100%;
+  min-block-size: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);

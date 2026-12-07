@@ -1,10 +1,23 @@
 .topUtilityBar {
   display: flex;
   justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+.stepRegion {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .stepRegion:focus {
   outline: none;
+}
+
+.stepCard {
+  flex: 1 1 auto;
+  min-block-size: 0;
 }
 
 .countBadge {
@@ -14,6 +27,8 @@
 }
 
 .cardStack {
+  flex: 1 1 auto;
+  min-block-size: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -48,7 +63,8 @@
 }
 
 .tableScroll {
-  max-block-size: 360px;
+  flex: 1 1 auto;
+  min-block-size: 140px;
   overflow-y: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
@@ -110,6 +126,6 @@
 
 @media (max-height: 720px) {
   .tableScroll {
-    max-block-size: 240px;
+    min-block-size: 120px;
   }
 }

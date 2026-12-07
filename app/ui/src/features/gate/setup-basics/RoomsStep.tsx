@@ -133,6 +133,7 @@ export function RoomsStep({ rooms, loading, error, onRetry }: RoomsStepProps) {
 
   return (
     <Card
+      className={styles.stepCard}
       title="강의실 등록 (선택)"
       actions={<span className={styles.countBadge}>총 {rooms.length}개</span>}
     >

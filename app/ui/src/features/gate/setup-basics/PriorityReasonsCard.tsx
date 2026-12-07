@@ -112,6 +112,7 @@ export function PriorityReasonsCard({
 
   return (
     <Card
+      className={styles.stepCard}
       title="우선 배정 사유 등록 (선택)"
       actions={<span className={styles.countBadge}>총 {reasons.length}개</span>}
     >
