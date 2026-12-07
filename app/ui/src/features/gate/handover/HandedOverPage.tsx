@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { APP_VERSION } from "../../../api/client";
 import { changeRunMode } from "../../../api/runMode";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { SplitAuthLayout } from "../../../components/shell/SplitAuthLayout";
@@ -22,19 +23,19 @@ export function HandedOverPage() {
 
   return (
     <SplitAuthLayout
-      panelTitle="호스트 넘김 완료"
-      panelDescription="이 PC의 데이터는 지우지 않았고, 접수는 받지 않습니다. 이 PC도 계속 쓰려면 새 호스트에 접속하는 모드로 바꿔 주세요."
-      cardTitle="이 PC는 호스트를 넘겼습니다"
-      cardSubtitle="새 호스트 PC에서 배움마루를 써 주세요. 이 PC도 계속 쓰려면 새 호스트 PC에 접속하는 모드로 바꿔 주세요."
+      panelTitle="호스트 넘기기 완료"
+      panelDescription="데이터 충돌을 막기 위해 이 PC에서는 더 이상 데이터를 바꿀 수 없습니다."
+      panelFooter={`호스트 넘기기 완료 · ${APP_VERSION}`}
+      cardTitle="호스트 역할을 넘겼습니다"
+      cardSubtitle="이 PC의 데이터는 지우지 않았고, 더 이상 바꿀 수 없습니다."
     >
       <div className={authStyles.stack}>
-        <NoticeBanner message="이 PC의 데이터는 지우지 않았고, 쓰지도 않습니다." />
-        <div className={authStyles.actionsBetween}>
-          <Button variant="secondary" onClick={() => setDialog("cancel")}>
-            넘기기 취소
-          </Button>
+        <div className={authStyles.fullActions}>
           <Button variant="primary" onClick={() => setDialog("remote")}>
-            다른 PC에 접속하는 모드로 바꾸기
+            새 호스트에 접속하기
+          </Button>
+          <Button variant="danger" onClick={() => setDialog("cancel")}>
+            호스트 넘기기 취소 (관리자 PIN 필요)
           </Button>
         </div>
       </div>

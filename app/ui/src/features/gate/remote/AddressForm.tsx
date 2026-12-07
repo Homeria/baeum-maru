@@ -32,8 +32,7 @@ export function AddressForm({ current, onSaved, onCancel }: AddressFormProps) {
   return (
     <form className={authStyles.form} onSubmit={onSubmit} noValidate>
       <p className={authStyles.intro}>
-        호스트 PC의 &quot;직원 관리 &gt; 기기&quot; 탭에 나온 접속 주소를 넣어
-        주세요.
+        호스트 PC의 [기기·백업 &gt; 기기] 탭에 나온 접속 주소를 넣어 주세요.
       </p>
       <TextField
         id="host-address"
@@ -41,6 +40,10 @@ export function AddressForm({ current, onSaved, onCancel }: AddressFormProps) {
         placeholder="예: 192.168.0.12"
         inputMode="decimal"
         autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        enterKeyHint="done"
         autoFocus
         value={address}
         error={save.isError ? save.error.message : undefined}

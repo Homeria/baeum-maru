@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { pickBackupFile } from "../../../api/appCommands";
+import { APP_VERSION } from "../../../api/client";
 import type { RestorePreviewResponse } from "../../../api/generated/RestorePreviewResponse";
 import type { StartupStateResponse } from "../../../api/generated/StartupStateResponse";
 import { SplitAuthLayout } from "../../../components/shell/SplitAuthLayout";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import { SelectField } from "../../../components/ui/SelectField";
 import { formatHostDateTime } from "../../../lib/dates";
 import {
   type RestoreSource,
@@ -84,25 +84,25 @@ export function BrokenDbPage({ startup }: BrokenDbPageProps) {
 
   return (
     <SplitAuthLayout
-      panelTitle="데이터 복원"
-      panelDescription="백업으로 되돌려도 손상된 기존 파일은 데이터 폴더에 그대로 남겨 둡니다."
-      cardTitle="데이터 파일이 손상되었습니다"
-      cardSubtitle="정전이나 디스크 문제로 데이터 파일을 읽을 수 없습니다. 백업으로 되돌리면 다시 쓸 수 있습니다."
+      panelTitle="긴급 백업 복원"
+      panelDescription="로그인 없이 기존 백업 파일로 데이터를 되돌립니다."
+      panelFooter={`호스트 PC · ${APP_VERSION}`}
+      cardTitle="데이터 파일을 열 수 없습니다"
+      cardSubtitle="복원할 백업을 고르면 현재 손상 파일은 따로 보관한 뒤 되돌립니다."
+      cardTone="danger"
       cardWidth="lg"
     >
       <div className={authStyles.stack}>
         {chosen === null ? (
           <NoticeBanner
             tone="error"
-            message="쓸 수 있는 백업을 찾지 못했습니다. 두 번째 위치나 USB에 있는 백업 파일을 골라 주세요."
+            message="쓸 수 있는 백업을 찾지 못했습니다. 외장 드라이브 등 다른 곳의 백업 파일을 골라 주세요."
           />
         ) : (
           <Card
             headingLevel={3}
             title={
-              chosen.suggested
-                ? "가장 최근 정상 백업으로 되돌릴까요?"
-                : "이 백업으로 되돌릴까요?"
+              chosen.suggested ? "가장 최근 정상 백업" : "선택한 백업 미리보기"
             }
           >
             <div className={authStyles.stack}>
@@ -116,10 +116,10 @@ export function BrokenDbPage({ startup }: BrokenDbPageProps) {
                   variant="primary"
                   disabled={busy}
                   busy={restore.isPending}
-                  busyLabel="되돌리는 중…"
+                  busyLabel="복원하는 중…"
                   onClick={() => restore.mutate(chosen.source)}
                 >
-                  되돌리기
+                  이 백업으로 복원
                 </Button>
               </div>
             </div>
@@ -131,28 +131,53 @@ export function BrokenDbPage({ startup }: BrokenDbPageProps) {
         )}
 
         {startup.backups.length > 0 && (
-          <SelectField
-            id="broken-db-backup"
-            label="다른 백업 고르기"
-            disabled={busy}
-            value=""
-            onChange={(event) => {
-              if (event.target.value !== "") {
-                choose.mutate({ fileName: event.target.value });
-              }
-            }}
-          >
-            <option value="">백업 목록에서 고르기</option>
-            {startup.backups.map((backup) => (
-              <option key={backup.fileName} value={backup.fileName}>
-                {formatHostDateTime(backup.takenAt)} ·{" "}
-                {BACKUP_KIND_LABELS[backup.kind]}
-              </option>
-            ))}
-          </SelectField>
+          <ul className={authStyles.backupRows} aria-label="저장된 백업 목록">
+            {startup.backups.map((backup, index) => {
+              const isSelected =
+                chosen !== null &&
+                "fileName" in chosen.source &&
+                chosen.source.fileName === backup.fileName;
+              return (
+                <li
+                  key={backup.fileName}
+                  className={[
+                    authStyles.backupRow,
+                    index === 0 ? authStyles.backupRowLatest : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  <span
+                    className={
+                      index === 0
+                        ? authStyles.backupLabelBold
+                        : authStyles.backupLabel
+                    }
+                  >
+                    {formatHostDateTime(backup.takenAt)} ·{" "}
+                    {BACKUP_KIND_LABELS[backup.kind]}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant={isSelected ? "primary" : "secondary"}
+                    disabled={busy}
+                    onClick={() => {
+                      if (isSelected && chosen !== null) {
+                        restore.mutate(chosen.source);
+                      } else {
+                        choose.mutate({ fileName: backup.fileName });
+                      }
+                    }}
+                  >
+                    {isSelected ? "이 백업으로 복원" : "이 백업 고르기"}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
         )}
 
-        <div className={authStyles.actions}>
+        <div className={authStyles.fullActions}>
           <Button
             variant="secondary"
             disabled={busy}
@@ -160,7 +185,7 @@ export function BrokenDbPage({ startup }: BrokenDbPageProps) {
             busyLabel="확인하는 중…"
             onClick={() => choose.mutate("pick")}
           >
-            다른 곳의 백업 파일 고르기
+            외장 드라이브 등 다른 곳의 백업 파일 고르기
           </Button>
         </div>
       </div>
