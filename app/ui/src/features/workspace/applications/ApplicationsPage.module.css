@@ -4,10 +4,10 @@
   gap: var(--space-4);
 }
 
-/* 왼쪽: 회원 찾기 + 고른 회원의 신청 / 오른쪽: 강좌 선택 표 + 신청 막대 */
+/* 왼쪽: 3열 회원 고르기 / 오른쪽: 단계형 강좌 고르기 */
 .content {
   display: grid;
-  grid-template-columns: minmax(340px, 0.92fr) minmax(0, 1.08fr);
+  grid-template-columns: minmax(340px, 390px) minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
 }
