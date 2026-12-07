@@ -175,3 +175,44 @@ test("StrictMode에서 비동기 close 이벤트가 뒤늦게 와도 조건부 �
     HTMLDialogElement.prototype.close = originalClose;
   }
 });
+
+test("오른쪽 위 닫기(×) 버튼으로 닫을 수 있고 busy가 참이면 비활성화된다", async () => {
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+
+  const { rerender } = render(
+    <ModalDialog
+      open
+      title="회원 고치기"
+      onClose={onClose}
+      footerLeft={<Button variant="danger">회원 삭제</Button>}
+      footer={
+        <>
+          <Button variant="secondary">취소</Button>
+          <Button variant="primary">회원 저장</Button>
+        </>
+      }
+    >
+      <p>입력 폼</p>
+    </ModalDialog>,
+  );
+
+  expect(screen.getByRole("button", { name: "회원 삭제" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "회원 저장" })).toBeInTheDocument();
+
+  const closeButton = screen.getByRole("button", { name: "대화상자 닫기" });
+  expect(closeButton).toBeEnabled();
+  await user.click(closeButton);
+  expect(onClose).toHaveBeenCalledTimes(1);
+
+  rerender(
+    <ModalDialog open busy title="회원 고치기" onClose={onClose}>
+      <p>저장하는 중…</p>
+    </ModalDialog>,
+  );
+
+  const disabledClose = screen.getByRole("button", { name: "대화상자 닫기" });
+  expect(disabledClose).toBeDisabled();
+  await user.click(disabledClose);
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
