@@ -22,6 +22,8 @@ export interface MemberFieldsProps {
   onInputRef?: (field: MemberField, element: HTMLInputElement | null) => void;
   /** 저장 중 등으로 입력을 막을지. */
   disabled?: boolean;
+  /** 입력 칸 배치. 모달은 2열(`"two-column"`), 좁은 세로 카드는 1열(`"stack"`). */
+  layout?: "two-column" | "stack";
 }
 
 /**
@@ -36,13 +38,15 @@ export function MemberFields({
   onChange,
   onInputRef,
   disabled = false,
+  layout = "two-column",
 }: MemberFieldsProps) {
   const genderName = useId();
   const genderLabelId = useId();
+  const rowClass = layout === "stack" ? styles.stackCol : styles.twoCol;
 
   return (
     <>
-      <div className={styles.twoCol}>
+      <div className={rowClass}>
         <TextField
           ref={(element) => onInputRef?.("memberNo", element)}
           label="회원번호"
@@ -69,7 +73,7 @@ export function MemberFields({
         />
       </div>
 
-      <div className={styles.twoCol}>
+      <div className={rowClass}>
         <TextField
           ref={(element) => onInputRef?.("phoneNumber", element)}
           label="연락처"

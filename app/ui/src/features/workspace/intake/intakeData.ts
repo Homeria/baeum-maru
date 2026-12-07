@@ -2,6 +2,7 @@ import { HostError } from "../../../api/client";
 import type { AdditionalOutcomeResponse } from "../../../api/generated/AdditionalOutcomeResponse";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { IntakeRequest } from "../../../api/generated/IntakeRequest";
+import type { MemberListItem } from "../../../api/generated/MemberListItem";
 import type { SubmittedResponse } from "../../../api/generated/SubmittedResponse";
 import {
   priorityRequests,
@@ -115,4 +116,54 @@ export function intakeSubmittedNotice(
     ];
   }
   return [`${label}님을 등록했습니다`, ...summaryLines];
+}
+
+/** 강좌 없이 새 회원만 등록했을 때의 완료 안내 문구. */
+export function memberOnlyNotice(memberName: string, memberNo: string): string {
+  return `${memberName.trim()} (${memberNo.trim()})님을 새 회원으로 등록했습니다`;
+}
+
+/** 신규 접수 입력 중 기존 회원 중복 판별 결과. */
+export interface DuplicateMemberMatch {
+  kind: "memberNo" | "nameAndPhone";
+  member: MemberListItem;
+}
+
+/** 문자열에서 숫자만 뽑는다. 하이픈 유무와 관계없이 연락처를 비교할 때 쓴다. */
+export function phoneDigitsOnly(value: string): string {
+  return value.replace(/\D/g, "");
+}
+
+/**
+ * 검색된 기존 회원 목록에서 같은 회원번호 또는 같은 이름·연락처 회원을 찾는다.
+ */
+export function findDuplicateMember(
+  items: readonly MemberListItem[],
+  input: Pick<MemberFormValues, "memberNo" | "name" | "phoneNumber">,
+): DuplicateMemberMatch | null {
+  const memberNo = input.memberNo.trim().toLowerCase();
+  const name = input.name.trim();
+  const phone = phoneDigitsOnly(input.phoneNumber);
+
+  if (memberNo !== "") {
+    const byNo = items.find(
+      (item) => item.memberNo.trim().toLowerCase() === memberNo,
+    );
+    if (byNo) {
+      return { kind: "memberNo", member: byNo };
+    }
+  }
+
+  if (name !== "" && phone.length >= 8) {
+    const byNameAndPhone = items.find(
+      (item) =>
+        item.name.trim() === name &&
+        phoneDigitsOnly(item.phoneNumber) === phone,
+    );
+    if (byNameAndPhone) {
+      return { kind: "nameAndPhone", member: byNameAndPhone };
+    }
+  }
+
+  return null;
 }

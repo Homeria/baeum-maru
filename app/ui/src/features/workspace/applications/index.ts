@@ -1,6 +1,5 @@
 export { ApplicationsPage } from "./ApplicationsPage";
-export { CourseChoiceList } from "./CourseChoiceList";
-export { PriorityChoices } from "./PriorityChoices";
+export { CourseSlotList, type CourseSlotListProps } from "./CourseSlotList";
 export { RuleViolationDialog } from "./RuleViolationDialog";
 export { useTermApplicationData } from "./useTermApplicationData";
 export {
@@ -12,3 +11,8 @@ export {
   togglePriority,
   type ChosenPriorities,
 } from "./applicationsData";
+export {
+  clearSlotFrom,
+  pickSlotCourse,
+  prunePriorities,
+} from "./courseSlotData";

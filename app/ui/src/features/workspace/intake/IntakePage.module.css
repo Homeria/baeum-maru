@@ -4,10 +4,10 @@
   gap: var(--space-4);
 }
 
-/* 왼쪽: 새 회원 정보 입력 / 오른쪽: 강좌 선택 표 + 신규 접수 막대 */
+/* 왼쪽: 새 회원 정보 입력 / 오른쪽: 단계형 강좌 고르기 */
 .content {
   display: grid;
-  grid-template-columns: minmax(340px, 0.92fr) minmax(0, 1.08fr);
+  grid-template-columns: minmax(340px, 390px) minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
 }
@@ -26,59 +26,45 @@
   min-width: 0;
 }
 
-.memberForm {
+.memberCard {
+  display: flex;
+  flex-direction: column;
+}
+
+.memberCardBody {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
 
-.intakeDock {
+.memberForm {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
 }
 
-.chosenPriorities {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.chosenPriority {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
+.duplicateBox,
+.duplicateWarn {
+  padding: 10px var(--space-3);
   border-radius: var(--radius-control);
-  background: var(--color-bg);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
 }
 
-.courseName {
-  font-weight: 700;
-  color: var(--color-text);
+.duplicateBox {
+  background: var(--color-page);
+  color: var(--color-text-muted);
 }
 
-.intakeBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.intakeStatus {
-  flex: 1 1 220px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+.duplicateWarn {
+  border: 1px solid var(--color-turn-line);
+  background: var(--color-turn-bg);
+  color: var(--color-turn);
+  font-weight: var(--font-weight-bold);
 }
 
 .muted {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
 }

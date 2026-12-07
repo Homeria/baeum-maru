@@ -6,10 +6,10 @@ import { HostError } from "../../../api/client";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { setSession, type Session } from "../../../api/session";
-import { listApplicationCounts, listCourses, listSelections } from "../courses";
+import { listCourses, listCourseStatuses } from "../courses";
+import { createMember, searchMembers } from "../members";
 import { listPriorityReasons } from "../priority-reasons";
 import { listRooms } from "../rooms";
-import { listClosedCourses } from "../selection-results";
 import { listTerms } from "../terms";
 import { submitIntake } from "./api";
 import { IntakePage } from "./IntakePage";
@@ -24,8 +24,12 @@ vi.mock("../terms/api", () => ({
 
 vi.mock("../courses/api", () => ({
   listCourses: vi.fn(),
-  listApplicationCounts: vi.fn(),
-  listSelections: vi.fn(),
+  listCourseStatuses: vi.fn(),
+}));
+
+vi.mock("../members/api", () => ({
+  searchMembers: vi.fn(),
+  createMember: vi.fn(),
 }));
 
 vi.mock("../rooms/api", () => ({
@@ -36,10 +40,6 @@ vi.mock("../priority-reasons/api", () => ({
   listPriorityReasons: vi.fn(),
 }));
 
-vi.mock("../selection-results/api", () => ({
-  listClosedCourses: vi.fn(),
-}));
-
 const SAMPLE_TERM: TermResponse = {
   id: 1,
   name: "2026년 2학기",
@@ -48,8 +48,8 @@ const SAMPLE_TERM: TermResponse = {
   confirmationRequired: false,
   timeOverlapRule: true,
   sameSubjectRule: true,
-  maxApplications: null,
-  courseCount: 0,
+  maxApplications: 4,
+  courseCount: 2,
 };
 
 const SAMPLE_COURSES: CourseResponse[] = [
@@ -61,8 +61,8 @@ const SAMPLE_COURSES: CourseResponse[] = [
     level: "초급",
     section: "1반",
     capacity: 20,
-    instructorId: null,
-    instructorName: null,
+    instructorId: 30,
+    instructorName: "박서예",
     schedules: [
       {
         weekday: 1,
@@ -112,24 +112,28 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(listTerms).mockResolvedValue({ items: [SAMPLE_TERM] });
   vi.mocked(listCourses).mockResolvedValue({ items: SAMPLE_COURSES });
-  vi.mocked(listApplicationCounts).mockResolvedValue({
-    items: [
-      { courseId: 100, count: 5 },
-      { courseId: 101, count: 14 },
-    ],
-  });
-  vi.mocked(listSelections).mockResolvedValue({
-    items: [{ courseId: 101, stage: "closed" }],
-  });
-  vi.mocked(listClosedCourses).mockResolvedValue({
+  vi.mocked(listCourseStatuses).mockResolvedValue({
     items: [
       {
+        courseId: 100,
+        applicationCount: 5,
+        guaranteedCount: 0,
+        selectionStage: "not_drawn",
+        selectionSummary: null,
+      },
+      {
         courseId: 101,
-        capacity: 15,
-        selected: 14,
-        waitlisted: 0,
-        openSeats: 1,
-        nextAdditional: { kind: "selected" },
+        applicationCount: 14,
+        guaranteedCount: 0,
+        selectionStage: "closed",
+        selectionSummary: {
+          selected: 14,
+          unconfirmed: 0,
+          waitlisted: 0,
+          withdrawn: 0,
+          openSeats: 1,
+          nextAdditional: { kind: "selected" },
+        },
       },
     ],
   });
@@ -141,6 +145,13 @@ beforeEach(() => {
       { id: 7, name: "지난 학기 반장", method: "guaranteed", usageCount: 0 },
     ],
   });
+  vi.mocked(searchMembers).mockResolvedValue({
+    items: [],
+    total: 0,
+    page: 1,
+    pageSize: 20,
+  });
+  vi.mocked(createMember).mockResolvedValue({ id: 50 });
   vi.mocked(submitIntake).mockResolvedValue({
     memberId: 42,
     items: [
@@ -150,7 +161,7 @@ beforeEach(() => {
   });
 });
 
-test("새 회원 정보와 일반·마감 강좌를 함께 저장하면 요약을 알리고 입력을 비운 뒤 회원번호 칸으로 커서를 돌린다", async () => {
+test("새 회원 정보와 일반·마감 강좌를 단계형 슬롯으로 골라 저장하면 요약을 알리고 입력을 비운다", async () => {
   const user = userEvent.setup();
   renderPage();
 
@@ -161,29 +172,31 @@ test("새 회원 정보와 일반·마감 강좌를 함께 저장하면 요약�
   await user.type(screen.getByLabelText(/생년월일/), "19550315");
   await user.click(screen.getByRole("radio", { name: "여성" }));
 
-  // 마감 강좌는 추가 신청 미리 보기 꼬리표가 보인다
-  expect(await screen.findByText("추가 신청: 바로 당첨")).toBeInTheDocument();
+  // 실시간 중복 확인 결과가 표시된다
+  expect(
+    await screen.findByText("같은 이름·연락처 중복 확인됨 (기존 회원 없음)"),
+  ).toBeInTheDocument();
 
+  // 1번째 강좌: 일반 강좌(서예)
+  await user.click(screen.getByRole("button", { name: /1번째 강좌 고르기/ }));
+  expect(screen.getByText("추가 신청: 바로 당첨")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: /서예 초급 1반/ }));
+
+  // 2번째 강좌: 마감 강좌(요가)
+  await user.click(screen.getByRole("button", { name: /2번째 강좌 고르기/ }));
+  await user.click(screen.getByRole("button", { name: /요가/ }));
+
+  // 마감 강좌(요가)에는 우선 배정 선택기가 없고 일반 강좌(서예)에만 보인다
+  expect(
+    screen.queryByRole("button", { name: /요가 우선 배정/ }),
+  ).not.toBeInTheDocument();
   await user.click(
-    screen.getByRole("checkbox", { name: "서예 초급 1반 고르기" }),
+    screen.getByRole("button", { name: /서예 초급 1반 우선 배정/ }),
   );
-  await user.click(screen.getByRole("checkbox", { name: "요가 고르기" }));
-
-  // 마감 강좌(요가)에는 우선 배정 사유를 붙이지 않고 일반 강좌(서예)에만 보인다
-  const priorityList = screen.getByRole("list", {
-    name: "고른 강좌의 우선 배정",
-  });
-  expect(within(priorityList).getByText("서예 초급 1반")).toBeInTheDocument();
-  expect(within(priorityList).queryByText("요가")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("checkbox", { name: "지난 학기 반장" }));
 
   await user.click(
-    within(priorityList).getByRole("checkbox", {
-      name: "지난 학기 반장",
-    }),
-  );
-
-  await user.click(
-    screen.getByRole("button", { name: "등록하고 2건 신청하기" }),
+    screen.getByRole("button", { name: "회원 등록하고 신청하기" }),
   );
 
   expect(submitIntake).toHaveBeenCalledWith(1, {
@@ -204,9 +217,60 @@ test("새 회원 정보와 일반·마감 강좌를 함께 저장하면 요약�
   ).toBeInTheDocument();
   expect(memberNoInput).toHaveValue("");
   expect(memberNoInput).toHaveFocus();
+});
+
+test("강좌를 고르지 않고 제출하면 회원만 등록한다", async () => {
+  const user = userEvent.setup();
+  renderPage();
+
+  const memberNoInput = await screen.findByLabelText(/회원번호/);
+  await user.type(memberNoInput, "26-00148");
+  await user.type(screen.getByLabelText(/이름/), "한소라");
+  await user.type(screen.getByLabelText(/연락처/), "010-8234-5678");
+
+  await user.click(screen.getByRole("button", { name: "회원만 등록하기" }));
+
+  expect(createMember).toHaveBeenCalledWith({
+    memberNo: "26-00148",
+    name: "한소라",
+    phoneNumber: "010-8234-5678",
+    birthDate: null,
+    gender: null,
+  });
+  expect(submitIntake).not.toHaveBeenCalled();
   expect(
-    screen.getByRole("checkbox", { name: "서예 초급 1반 고르기" }),
-  ).not.toBeChecked();
+    await screen.findByText("한소라 (26-00148)님을 새 회원으로 등록했습니다"),
+  ).toBeInTheDocument();
+  expect(memberNoInput).toHaveValue("");
+});
+
+test("같은 이름·연락처의 기존 회원이 있으면 중복 경고를 보여 준다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(searchMembers).mockResolvedValue({
+    items: [
+      {
+        id: 1,
+        memberNo: "26-00141",
+        name: "김가나",
+        phoneNumber: "01012345678",
+        birthDate: null,
+        gender: "female",
+      },
+    ],
+    total: 1,
+    page: 1,
+    pageSize: 20,
+  });
+  renderPage();
+
+  await user.type(await screen.findByLabelText(/이름/), "김가나");
+  await user.type(screen.getByLabelText(/연락처/), "010-1234-5678");
+
+  expect(
+    await screen.findByText(
+      /이미 등록된 회원이 있습니다: 김가나 \(26-00141 · 010-1234-5678\)/,
+    ),
+  ).toBeInTheDocument();
 });
 
 test("회원번호 중복 오류면 회원번호 칸에 오류를 띄우고 커서를 옮기며 고른 강좌는 유지한다", async () => {
@@ -220,23 +284,23 @@ test("회원번호 중복 오류면 회원번호 칸에 오류를 띄우고 커�
   await user.type(memberNoInput, "M001");
   await user.type(screen.getByLabelText(/이름/), "홍길동");
   await user.type(screen.getByLabelText(/연락처/), "010-1234-5678");
-  const courseCheck = await screen.findByRole("checkbox", {
-    name: "서예 초급 1반 고르기",
-  });
-  await user.click(courseCheck);
+  await user.click(
+    await screen.findByRole("button", { name: /1번째 강좌 고르기/ }),
+  );
+  await user.click(screen.getByRole("button", { name: /서예 초급 1반/ }));
 
   await user.click(
-    screen.getByRole("button", { name: "등록하고 1건 신청하기" }),
+    screen.getByRole("button", { name: "회원 등록하고 신청하기" }),
   );
 
   expect(
     await screen.findByText("이미 있는 회원번호입니다"),
   ).toBeInTheDocument();
   expect(memberNoInput).toHaveFocus();
-  expect(courseCheck).toBeChecked();
+  expect(screen.getByText(/새 회원 \+ 강좌 1개 신청/)).toBeInTheDocument();
 });
 
-test("신청 규칙을 어기면 규칙 위반 창을 띄우고 예외 사유를 적어 같은 회원 정보로 다시 저장한다", async () => {
+test("신청 규칙을 어기면 규칙 예외 확인 창을 띄우고 사유를 적어 다시 저장한다", async () => {
   const user = userEvent.setup();
   vi.mocked(submitIntake)
     .mockRejectedValueOnce(
@@ -266,23 +330,27 @@ test("신청 규칙을 어기면 규칙 위반 창을 띄우고 예외 사유를
   await user.type(screen.getByLabelText(/이름/), "박민수");
   await user.type(screen.getByLabelText(/연락처/), "010-2222-3333");
   await user.click(
-    await screen.findByRole("checkbox", { name: "서예 초급 1반 고르기" }),
+    await screen.findByRole("button", { name: /1번째 강좌 고르기/ }),
   );
+  await user.click(screen.getByRole("button", { name: /서예 초급 1반/ }));
 
   await user.click(
-    screen.getByRole("button", { name: "등록하고 1건 신청하기" }),
+    screen.getByRole("button", { name: "회원 등록하고 신청하기" }),
   );
 
   const dialog = await screen.findByRole("dialog", {
-    name: "신청 규칙을 어긴 강좌가 있습니다",
+    name: "신청 규칙 예외 확인",
   });
+  expect(
+    within(dialog).getByText("대상 회원: 박민수 (M020)"),
+  ).toBeInTheDocument();
   expect(
     within(dialog).getByText("서예 초급 1반: 시간 겹침 (요가)"),
   ).toBeInTheDocument();
 
   await user.type(within(dialog).getByLabelText(/예외 사유/), "강사 허락");
   await user.click(
-    within(dialog).getByRole("button", { name: "사유 적고 신청" }),
+    within(dialog).getByRole("button", { name: "예외로 신청하기" }),
   );
 
   expect(submitIntake).toHaveBeenLastCalledWith(1, {
@@ -300,21 +368,24 @@ test("신청 규칙을 어기면 규칙 위반 창을 띄우고 예외 사유를
   ).toBeInTheDocument();
 });
 
-test("임시 직원에게는 우선 배정 사유 칸을 숨기고 입력 비우기로 내용을 초기화한다", async () => {
+test("임시 직원에게는 우선 배정 선택기를 숨기고 입력 비우기로 내용을 초기화한다", async () => {
   const user = userEvent.setup();
   renderPage("temp_staff");
 
   const memberNoInput = await screen.findByLabelText(/회원번호/);
-  const clearButton = screen.getByRole("button", { name: "입력 비우기" });
+  const clearButton = await screen.findByRole("button", {
+    name: "입력 비우기",
+  });
   expect(clearButton).toBeDisabled();
 
   await user.type(memberNoInput, "M030");
   await user.click(
-    await screen.findByRole("checkbox", { name: "서예 초급 1반 고르기" }),
+    await screen.findByRole("button", { name: /1번째 강좌 고르기/ }),
   );
+  await user.click(screen.getByRole("button", { name: /서예 초급 1반/ }));
 
   expect(
-    screen.queryByRole("list", { name: "고른 강좌의 우선 배정" }),
+    screen.queryByRole("button", { name: /서예 초급 1반 우선 배정/ }),
   ).not.toBeInTheDocument();
   expect(clearButton).toBeEnabled();
 
@@ -322,30 +393,6 @@ test("임시 직원에게는 우선 배정 사유 칸을 숨기고 입력 비우
   expect(memberNoInput).toHaveValue("");
   expect(memberNoInput).toHaveFocus();
   expect(
-    screen.getByRole("checkbox", { name: "서예 초급 1반 고르기" }),
-  ).not.toBeChecked();
-});
-
-test("신규 접수에서 강좌를 고르면 최대 신청 개수·같은 과목 규칙 안내가 바로 바뀐다", async () => {
-  const user = userEvent.setup();
-  vi.mocked(listTerms).mockResolvedValue({
-    items: [{ ...SAMPLE_TERM, maxApplications: 1 }],
-  });
-
-  renderPage("temp_staff");
-  const calligraphy = await screen.findByRole("checkbox", {
-    name: "서예 초급 1반 고르기",
-  });
-  const yoga = screen.getByRole("checkbox", { name: "요가 고르기" });
-
-  expect(yoga).toBeEnabled();
-  await user.click(calligraphy);
-
-  expect(yoga).toBeDisabled();
-  expect(yoga).toHaveAccessibleDescription(/최대 1개를 넘음/);
-
-  // 이미 고른 강좌는 언제든 해제할 수 있고, 해제하면 제한이 바로 풀린다
-  await user.click(calligraphy);
-  expect(calligraphy).not.toBeChecked();
-  expect(yoga).toBeEnabled();
+    screen.getByRole("button", { name: /1번째 강좌 고르기/ }),
+  ).toBeInTheDocument();
 });

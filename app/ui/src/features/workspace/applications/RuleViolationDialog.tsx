@@ -4,15 +4,19 @@ import type { RuleViolationResponse } from "../../../api/generated/RuleViolation
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import { TextField } from "../../../components/ui/TextField";
+import { courseName, scheduleSummary } from "../courses";
 import { violationMessage } from "./applicationsData";
 import styles from "./ApplicationsPage.module.css";
 
 /** {@link RuleViolationDialog}의 속성. */
 export interface RuleViolationDialogProps {
   violations: readonly RuleViolationResponse[];
-  /** 이 학기의 강좌. 강좌 이름을 찾는다. */
+  /** 이 학기의 강좌. 강좌 이름과 수업 시간을 찾는다. */
   courses: readonly CourseResponse[];
+  /** 대상 회원 표시(예: `김영희 (26-00143)`). 있으면 요약 상자에 함께 보여 준다. */
+  memberLabel?: string;
+  /** 강의실 이름에 건물을 붙일지. */
+  showBuilding?: boolean;
   /** 학기 최대 신청 개수(BR-A3). 제한 없음이면 `null`. */
   maxApplications?: number | null;
   /** 규칙 예외를 줄 수 있는 역할인지 (BR-K3). */
@@ -34,6 +38,8 @@ export interface RuleViolationDialogProps {
 export function RuleViolationDialog({
   violations,
   courses,
+  memberLabel,
+  showBuilding = false,
   maxApplications = null,
   canOverride,
   saving,
@@ -42,18 +48,46 @@ export function RuleViolationDialog({
   onCancel,
 }: RuleViolationDialogProps) {
   const formId = useId();
+  const reasonId = useId();
+  const hintId = useId();
+  const errorId = useId();
   const [reason, setReason] = useState("");
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const reasonInputRef = useRef<HTMLInputElement>(null);
+  const reasonInputRef = useRef<HTMLTextAreaElement>(null);
 
   const overridable = violations.every((violation) => violation.canOverride);
   const allowOverride = overridable && canOverride;
+
+  const targetCourseLabels: string[] = [];
+  const seenCourseIds = new Set<number>();
+  for (const violation of violations) {
+    if (seenCourseIds.has(violation.courseId)) {
+      continue;
+    }
+    seenCourseIds.add(violation.courseId);
+    const course = courses.find((item) => item.id === violation.courseId);
+    if (!course) {
+      continue;
+    }
+    const summary = scheduleSummary(course.schedules, showBuilding);
+    const detail = [summary.times, summary.room].filter(Boolean).join(" · ");
+    targetCourseLabels.push(
+      detail ? `${courseName(course)} (${detail})` : courseName(course),
+    );
+  }
+
+  const subtitle = allowOverride
+    ? "직원이 사유를 적고 규칙 예외로 신청합니다."
+    : !overridable
+      ? "이미 신청한 강좌는 예외 없이 다시 신청할 수 없습니다."
+      : "임시 직원은 규칙 예외를 줄 수 없습니다.";
 
   return (
     <ModalDialog
       open
       size="md"
-      title="신청 규칙을 어긴 강좌가 있습니다"
+      title="신청 규칙 예외 확인"
+      subtitle={subtitle}
       busy={saving}
       initialFocusRef={allowOverride ? reasonInputRef : cancelRef}
       onClose={onCancel}
@@ -65,7 +99,7 @@ export function RuleViolationDialog({
             disabled={saving}
             onClick={onCancel}
           >
-            강좌 다시 고르기
+            취소
           </Button>
           {allowOverride && (
             <Button
@@ -76,22 +110,40 @@ export function RuleViolationDialog({
               busyLabel="신청하는 중…"
               disabled={reason.trim() === ""}
             >
-              사유 적고 신청
+              예외로 신청하기
             </Button>
           )}
         </>
       }
     >
       <div className={styles.dialogBody}>
-        <ul className={styles.violations}>
-          {violations.map((violation) => (
-            <li
-              key={`${violation.courseId}-${violation.rule}-${violation.otherCourseId}`}
-            >
-              {violationMessage(violation, courses, maxApplications)}
-            </li>
-          ))}
-        </ul>
+        {(memberLabel || targetCourseLabels.length > 0) && (
+          <div className={styles.targetSummary}>
+            {memberLabel && (
+              <p className={styles.targetMember}>대상 회원: {memberLabel}</p>
+            )}
+            {targetCourseLabels.length > 0 && (
+              <p className={styles.targetCourse}>
+                신청 강좌: {targetCourseLabels.join(", ")}
+              </p>
+            )}
+          </div>
+        )}
+
+        <div className={styles.violationBox} role="alert">
+          <p className={styles.violationHeading}>
+            어기는 규칙 ({violations.length}건)
+          </p>
+          <ul className={styles.violations}>
+            {violations.map((violation) => (
+              <li
+                key={`${violation.courseId}-${violation.rule}-${violation.otherCourseId}`}
+              >
+                {violationMessage(violation, courses, maxApplications)}
+              </li>
+            ))}
+          </ul>
+        </div>
 
         {!overridable ? (
           <NoticeBanner
@@ -103,6 +155,7 @@ export function RuleViolationDialog({
         ) : (
           <form
             id={formId}
+            className={styles.reasonForm}
             onSubmit={(event) => {
               event.preventDefault();
               if (!saving && reason.trim() !== "") {
@@ -111,17 +164,41 @@ export function RuleViolationDialog({
             }}
             noValidate
           >
-            <TextField
+            <div className={styles.reasonLabelRow}>
+              <label htmlFor={reasonId} className={styles.reasonLabel}>
+                예외 사유
+              </label>
+              <span className={styles.requiredMark} aria-hidden="true">
+                *
+              </span>
+            </div>
+            <textarea
               ref={reasonInputRef}
-              label="예외 사유"
-              required
-              hint="사유를 적으면 그대로 신청합니다."
-              placeholder="예: 강사 허락"
+              id={reasonId}
+              className={styles.reasonTextarea}
+              rows={3}
               maxLength={100}
+              required
+              disabled={saving}
+              placeholder="예: 강사 허락, 담당자 구두 확인 완료"
               value={reason}
+              aria-invalid={reasonError ? true : undefined}
+              aria-describedby={
+                [hintId, reasonError ? errorId : undefined]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
               onChange={(event) => setReason(event.target.value)}
-              error={reasonError ?? undefined}
             />
+            {reasonError && (
+              <p id={errorId} className={styles.reasonError} role="alert">
+                {reasonError}
+              </p>
+            )}
+            <p id={hintId} className={styles.reasonHint}>
+              입력한 예외 사유는 신청 기록에 남으며 추첨·결과 화면에서도
+              표시됩니다.
+            </p>
           </form>
         )}
       </div>

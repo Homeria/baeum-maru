@@ -7,11 +7,10 @@ import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { MemberResponse } from "../../../api/generated/MemberResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { setSession, type Session } from "../../../api/session";
-import { listApplicationCounts, listCourses, listSelections } from "../courses";
-import { getMember, searchMembers } from "../members";
+import { listCourses, listCourseStatuses } from "../courses";
+import { searchMembers } from "../members";
 import { listPriorityReasons } from "../priority-reasons";
 import { listRooms } from "../rooms";
-import { listClosedCourses } from "../selection-results";
 import { listTerms } from "../terms";
 import {
   deleteApplication,
@@ -34,8 +33,7 @@ vi.mock("../terms/api", () => ({
 
 vi.mock("../courses/api", () => ({
   listCourses: vi.fn(),
-  listApplicationCounts: vi.fn(),
-  listSelections: vi.fn(),
+  listCourseStatuses: vi.fn(),
 }));
 
 vi.mock("../members/api", () => ({
@@ -51,10 +49,6 @@ vi.mock("../priority-reasons/api", () => ({
   listPriorityReasons: vi.fn(),
 }));
 
-vi.mock("../selection-results/api", () => ({
-  listClosedCourses: vi.fn(),
-}));
-
 const SAMPLE_TERM: TermResponse = {
   id: 1,
   name: "2026년 2학기",
@@ -63,8 +57,8 @@ const SAMPLE_TERM: TermResponse = {
   confirmationRequired: false,
   timeOverlapRule: true,
   sameSubjectRule: true,
-  maxApplications: null,
-  courseCount: 0,
+  maxApplications: 4,
+  courseCount: 2,
 };
 
 const SAMPLE_MEMBER: MemberResponse = {
@@ -87,8 +81,8 @@ const SAMPLE_COURSES: CourseResponse[] = [
     level: "초급",
     section: "1반",
     capacity: 20,
-    instructorId: null,
-    instructorName: null,
+    instructorId: 30,
+    instructorName: "박서예",
     schedules: [
       {
         weekday: 1,
@@ -144,24 +138,28 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(listTerms).mockResolvedValue({ items: [SAMPLE_TERM] });
   vi.mocked(listCourses).mockResolvedValue({ items: SAMPLE_COURSES });
-  vi.mocked(listApplicationCounts).mockResolvedValue({
-    items: [
-      { courseId: 100, count: 5 },
-      { courseId: 101, count: 14 },
-    ],
-  });
-  vi.mocked(listSelections).mockResolvedValue({
-    items: [{ courseId: 101, stage: "closed" }],
-  });
-  vi.mocked(listClosedCourses).mockResolvedValue({
+  vi.mocked(listCourseStatuses).mockResolvedValue({
     items: [
       {
+        courseId: 100,
+        applicationCount: 22,
+        guaranteedCount: 0,
+        selectionStage: "not_drawn",
+        selectionSummary: null,
+      },
+      {
         courseId: 101,
-        capacity: 15,
-        selected: 14,
-        waitlisted: 0,
-        openSeats: 1,
-        nextAdditional: { kind: "selected" },
+        applicationCount: 14,
+        guaranteedCount: 0,
+        selectionStage: "closed",
+        selectionSummary: {
+          selected: 14,
+          unconfirmed: 0,
+          waitlisted: 0,
+          withdrawn: 0,
+          openSeats: 1,
+          nextAdditional: { kind: "selected" },
+        },
       },
     ],
   });
@@ -177,9 +175,8 @@ beforeEach(() => {
     items: [SAMPLE_MEMBER],
     total: 1,
     page: 1,
-    pageSize: 20,
+    pageSize: 10,
   });
-  vi.mocked(getMember).mockResolvedValue(SAMPLE_MEMBER);
   vi.mocked(listApplications).mockResolvedValue({ items: [] });
   vi.mocked(submitApplications).mockResolvedValue({
     items: [{ id: 500, courseId: 100, additional: null }],
@@ -188,24 +185,34 @@ beforeEach(() => {
   vi.mocked(setPriorityReasons).mockResolvedValue({ lotteryCancelled: false });
 });
 
-test("회원을 고르고 다중 수업 시간·추가 신청 꼬리표를 확인한 뒤 우선 배정으로 신청한다", async () => {
+test("회원을 고르고 단계형 슬롯에서 강좌와 우선 배정 사유를 골라 신청한다", async () => {
   const user = userEvent.setup();
   renderPage("admin");
 
-  expect(await screen.findByText("월 10:00~11:00")).toBeInTheDocument();
-  expect(screen.getByText("수 14:00~15:00")).toBeInTheDocument();
-  expect(screen.getByText("추가 신청: 바로 당첨")).toBeInTheDocument();
+  expect(
+    await screen.findByText("앞 칸 강좌를 바꾸면 뒤 칸은 다시 고릅니다"),
+  ).toBeInTheDocument();
+  expect(screen.getByText("1. 회원 고르기")).toBeInTheDocument();
+  expect(await screen.findByText("총 1명")).toBeInTheDocument();
 
-  await user.click(await screen.findByText("홍길동"));
-  await user.click(screen.getByLabelText("서예 초급 1반 고르기"));
+  await user.click(screen.getByText("홍길동"));
 
-  const priorityGroup = screen.getByRole("group", {
-    name: "서예 초급 1반 우선 배정",
-  });
+  // 1번째 빈 슬롯을 열어 후보 확인(추가 신청 꼬리표 포함) 후 서예 선택
   await user.click(
-    within(priorityGroup).getByRole("checkbox", { name: "지난 학기 반장" }),
+    await screen.findByRole("button", { name: /1번째 강좌 고르기/ }),
   );
-  await user.click(screen.getByRole("button", { name: "1건 신청하기" }));
+  expect(screen.getByText("추가 신청: 바로 당첨")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: /서예 초급 1반/ }));
+
+  // 우선 배정 선택기에서 사유 체크
+  await user.click(
+    screen.getByRole("button", { name: /서예 초급 1반 우선 배정/ }),
+  );
+  await user.click(screen.getByRole("checkbox", { name: "지난 학기 반장" }));
+
+  await user.click(
+    screen.getByRole("button", { name: "선택한 강좌 신청하기" }),
+  );
 
   expect(submitApplications).toHaveBeenCalledWith(1, {
     memberId: 10,
@@ -216,7 +223,36 @@ test("회원을 고르고 다중 수업 시간·추가 신청 꼬리표를 확�
   expect(await screen.findByText("1건 신청했습니다")).toBeInTheDocument();
 });
 
-test("신청 규칙 위반 시 예외 사유 대화상자가 열리고 사유를 적어 다시 신청한다", async () => {
+test("앞 칸 강좌를 바꾸면 뒤 칸 선택이 비워지고 전부 비우기로 초기화된다", async () => {
+  const user = userEvent.setup();
+  renderPage("admin");
+
+  await user.click(await screen.findByText("홍길동"));
+  await user.click(
+    await screen.findByRole("button", { name: /1번째 강좌 고르기/ }),
+  );
+  await user.click(screen.getByRole("button", { name: /서예 초급 1반/ }));
+
+  await user.click(screen.getByRole("button", { name: /2번째 강좌 고르기/ }));
+  await user.click(screen.getByRole("button", { name: /요가/ }));
+  expect(screen.getByText(/강좌 2개 신청/)).toBeInTheDocument();
+
+  // 1번째 칸을 요가로 바꾸면 2번째 칸은 비워진다
+  await user.click(screen.getByRole("button", { name: /서예 초급 1반 ·/ }));
+  const firstCandidates = screen.getByRole("region", {
+    name: "1번째 강좌 후보",
+  });
+  await user.click(
+    within(firstCandidates).getByRole("button", { name: /요가/ }),
+  );
+  expect(screen.getByText(/강좌 1개 신청/)).toBeInTheDocument();
+
+  // 전부 비우기
+  await user.click(screen.getByRole("button", { name: "전부 비우기" }));
+  expect(screen.getByText(/강좌 0개 신청/)).toBeInTheDocument();
+});
+
+test("신청 규칙 위반 시 예외 확인 대화상자가 열리고 사유를 적어 다시 신청한다", async () => {
   const user = userEvent.setup();
   vi.mocked(submitApplications)
     .mockRejectedValueOnce(
@@ -243,17 +279,26 @@ test("신청 규칙 위반 시 예외 사유 대화상자가 열리고 사유를
   renderPage("staff");
 
   await user.click(await screen.findByText("홍길동"));
-  await user.click(screen.getByLabelText("서예 초급 1반 고르기"));
-  await user.click(screen.getByRole("button", { name: "1건 신청하기" }));
+  await user.click(
+    await screen.findByRole("button", { name: /1번째 강좌 고르기/ }),
+  );
+  await user.click(screen.getByRole("button", { name: /서예 초급 1반/ }));
+  await user.click(
+    screen.getByRole("button", { name: "선택한 강좌 신청하기" }),
+  );
 
   const dialog = await screen.findByRole("dialog", {
-    name: "신청 규칙을 어긴 강좌가 있습니다",
+    name: "신청 규칙 예외 확인",
   });
+  expect(
+    within(dialog).getByText("대상 회원: 홍길동 (M001)"),
+  ).toBeInTheDocument();
+  expect(within(dialog).getByText("어기는 규칙 (1건)")).toBeInTheDocument();
   expect(within(dialog).getByLabelText("예외 사유")).toHaveFocus();
 
   await user.type(within(dialog).getByLabelText("예외 사유"), "강사 허락");
   await user.click(
-    within(dialog).getByRole("button", { name: "사유 적고 신청" }),
+    within(dialog).getByRole("button", { name: "예외로 신청하기" }),
   );
 
   expect(submitApplications).toHaveBeenLastCalledWith(1, {
@@ -264,60 +309,7 @@ test("신청 규칙 위반 시 예외 사유 대화상자가 열리고 사유를
   });
 });
 
-test("최대 신청 개수 위반(otherCourseId null)을 한도와 함께 보여 주고 사유를 적어 신청한다", async () => {
-  const user = userEvent.setup();
-  vi.mocked(listTerms).mockResolvedValue({
-    items: [{ ...SAMPLE_TERM, maxApplications: 2 }],
-  });
-  vi.mocked(submitApplications)
-    .mockRejectedValueOnce(
-      new HostError(
-        409,
-        "규칙 위반",
-        "RULES_BROKEN",
-        null,
-        [],
-        [
-          {
-            courseId: 100,
-            rule: "max_applications",
-            otherCourseId: null,
-            canOverride: true,
-          },
-        ],
-      ),
-    )
-    .mockResolvedValueOnce({
-      items: [{ id: 502, courseId: 100, additional: null }],
-    });
-
-  renderPage("staff");
-
-  await user.click(await screen.findByText("홍길동"));
-  await user.click(screen.getByLabelText("서예 초급 1반 고르기"));
-  await user.click(screen.getByRole("button", { name: "1건 신청하기" }));
-
-  const dialog = await screen.findByRole("dialog", {
-    name: "신청 규칙을 어긴 강좌가 있습니다",
-  });
-  expect(
-    within(dialog).getByText("서예 초급 1반: 최대 신청 개수 초과 (최대 2개)"),
-  ).toBeInTheDocument();
-
-  await user.type(within(dialog).getByLabelText("예외 사유"), "원장 승인");
-  await user.click(
-    within(dialog).getByRole("button", { name: "사유 적고 신청" }),
-  );
-
-  expect(submitApplications).toHaveBeenLastCalledWith(1, {
-    memberId: 10,
-    courseIds: [100],
-    overrideReason: "원장 승인",
-    priorities: [],
-  });
-});
-
-test("고른 회원의 신청을 지우기 대화상자에서 확인해 삭제한다", async () => {
+test("이미 신청된 강좌 카드에서 신청 삭제 대화상자로 삭제한다", async () => {
   const user = userEvent.setup();
   vi.mocked(listApplications).mockResolvedValue({
     items: [
@@ -333,48 +325,20 @@ test("고른 회원의 신청을 지우기 대화상자에서 확인해 삭제�
   renderPage("admin");
 
   await user.click(await screen.findByText("홍길동"));
-  await user.click(await screen.findByRole("button", { name: "지우기" }));
+  expect(await screen.findByText("이미 신청됨")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "신청 삭제" }));
 
   const dialog = screen.getByRole("dialog", {
-    name: "서예 초급 1반 신청을 지울까요?",
+    name: "서예 초급 1반 신청을 삭제할까요?",
   });
-  expect(
-    within(dialog).getByRole("button", { name: "그만두기" }),
-  ).toHaveFocus();
+  expect(within(dialog).getByRole("button", { name: "취소" })).toHaveFocus();
   await user.type(within(dialog).getByLabelText("사유 (선택)"), "단순 변심");
-  await user.click(within(dialog).getByRole("button", { name: "지우기" }));
+  await user.click(within(dialog).getByRole("button", { name: "신청 삭제" }));
 
   expect(deleteApplication).toHaveBeenCalledWith(500, { reason: "단순 변심" });
 });
 
-test("조회 전용 역할에게는 신청 막대와 신청 지우기 버튼을 숨긴다", async () => {
-  const user = userEvent.setup();
-  vi.mocked(listApplications).mockResolvedValue({
-    items: [
-      {
-        id: 500,
-        courseId: 100,
-        submittedAt: "2026-06-01T00:00:00Z",
-        overriddenRules: [],
-        priorityReasonIds: [],
-      },
-    ],
-  });
-  renderPage("read_only");
-
-  await user.click(await screen.findByText("홍길동"));
-  expect(
-    await screen.findByText("홍길동 (M001)의 신청 · 1건"),
-  ).toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", { name: /신청하기/ }),
-  ).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", { name: "지우기" }),
-  ).not.toBeInTheDocument();
-});
-
-test("임시 직원은 규칙에 걸리는 강좌의 이유를 보되 체크박스와 행 클릭으로 고를 수 없다", async () => {
+test("규칙에 걸린 강좌는 기본으로 숨기고, 보기를 켜면 임시 직원은 선택 불가·관리자는 예외 선택이 가능하다", async () => {
   const user = userEvent.setup();
   const overlappingCourses: CourseResponse[] = [
     ...SAMPLE_COURSES,
@@ -398,10 +362,32 @@ test("임시 직원은 규칙에 걸리는 강좌의 이유를 보되 체크박�
       ],
     },
   ];
-  vi.mocked(listTerms).mockResolvedValue({
-    items: [{ ...SAMPLE_TERM, maxApplications: 1 }],
-  });
   vi.mocked(listCourses).mockResolvedValue({ items: overlappingCourses });
+  vi.mocked(listCourseStatuses).mockResolvedValue({
+    items: [
+      {
+        courseId: 100,
+        applicationCount: 5,
+        guaranteedCount: 0,
+        selectionStage: "not_drawn",
+        selectionSummary: null,
+      },
+      {
+        courseId: 101,
+        applicationCount: 5,
+        guaranteedCount: 0,
+        selectionStage: "not_drawn",
+        selectionSummary: null,
+      },
+      {
+        courseId: 102,
+        applicationCount: 5,
+        guaranteedCount: 0,
+        selectionStage: "not_drawn",
+        selectionSummary: null,
+      },
+    ],
+  });
   vi.mocked(listApplications).mockResolvedValue({
     items: [
       {
@@ -414,47 +400,58 @@ test("임시 직원은 규칙에 걸리는 강좌의 이유를 보되 체크박�
     ],
   });
 
-  renderPage("temp_staff");
+  const { unmount } = renderPage("temp_staff");
   await user.click(await screen.findByText("홍길동"));
 
-  const koreanCheck = await screen.findByRole("checkbox", {
-    name: "한글교실 고르기",
-  });
-  expect(koreanCheck).toBeDisabled();
-  expect(koreanCheck).toHaveAccessibleDescription(
-    /월 10:30 서예 초급 1반과 겹침.*최대 1개를 넘음/,
-  );
+  // 기본에서는 시간 겹침 강좌(한글교실)가 빠지고 개수가 안내된다
+  expect(await screen.findByText(/1개 강좌는 빠졌습니다/)).toBeInTheDocument();
 
-  // 추가 신청 미리 보기 설명과 규칙 안내 설명이 함께 연결된다
-  const yogaCheck = screen.getByRole("checkbox", { name: "요가 고르기" });
-  expect(yogaCheck).toBeDisabled();
-  expect(yogaCheck).toHaveAccessibleDescription(
-    /추가 신청: 바로 당첨.*최대 1개를 넘음/,
-  );
+  await user.click(screen.getByLabelText("규칙에 걸린 강좌도 보기"));
+  await user.click(screen.getByRole("button", { name: /2번째 강좌 고르기/ }));
 
-  // 행 클릭으로도 선택되지 않는다
-  await user.click(screen.getByText("한글교실"));
-  expect(koreanCheck).not.toBeChecked();
-  expect(screen.getByRole("button", { name: "0건 신청하기" })).toBeDisabled();
-});
+  const koreanButton = screen.getByRole("button", { name: /한글교실/ });
+  expect(koreanButton).toBeDisabled();
+  expect(screen.getByText("선택 불가")).toBeInTheDocument();
 
-test("관리자·직원은 규칙에 걸리는 강좌에 예외 필요 표시를 보면서 고를 수 있다", async () => {
-  const user = userEvent.setup();
-  vi.mocked(listTerms).mockResolvedValue({
-    items: [{ ...SAMPLE_TERM, maxApplications: 1 }],
-  });
+  unmount();
 
+  // 관리자는 규칙에 걸린 강좌도 예외 필요 표시와 함께 고를 수 있다
   renderPage("admin");
   await user.click(await screen.findByText("홍길동"));
-  await user.click(
-    screen.getByRole("checkbox", { name: "서예 초급 1반 고르기" }),
-  );
+  await user.click(await screen.findByLabelText("규칙에 걸린 강좌도 보기"));
+  await user.click(screen.getByRole("button", { name: /2번째 강좌 고르기/ }));
 
-  const yogaCheck = screen.getByRole("checkbox", { name: "요가 고르기" });
-  expect(yogaCheck).toBeEnabled();
-  expect(yogaCheck).toHaveAccessibleDescription(/최대 1개를 넘음/);
+  const adminKorean = screen.getByRole("button", { name: /한글교실/ });
+  expect(adminKorean).toBeEnabled();
   expect(screen.getByText("예외 필요")).toBeInTheDocument();
+  await user.click(adminKorean);
+  expect(screen.getByText(/강좌 1개 신청/)).toBeInTheDocument();
+});
 
-  await user.click(yogaCheck);
-  expect(yogaCheck).toBeChecked();
+test("조회 전용 역할에게는 기존 신청만 보여 주고 선택·삭제·제출 동작을 숨긴다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listApplications).mockResolvedValue({
+    items: [
+      {
+        id: 500,
+        courseId: 100,
+        submittedAt: "2026-06-01T00:00:00Z",
+        overriddenRules: [],
+        priorityReasonIds: [],
+      },
+    ],
+  });
+  renderPage("read_only");
+
+  await user.click(await screen.findByText("홍길동"));
+  expect(await screen.findByText("이미 신청됨")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /선택한 강좌 신청하기/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "신청 삭제" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /번째 강좌 고르기/ }),
+  ).not.toBeInTheDocument();
 });
