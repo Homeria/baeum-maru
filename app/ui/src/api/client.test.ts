@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { getJson, hostErrorFrom, postForFile } from "./client";
+import { connectToHost, getJson, hostErrorFrom, postForFile } from "./client";
 import {
   QUIET_AFTER_MS,
   clearSession,
@@ -222,5 +222,52 @@ describe("postForFile", () => {
     const bytes = await postForFile("/api/terms/1/roster-exports", {});
 
     expect(Array.from(bytes)).toEqual([80, 75]);
+  });
+});
+
+describe("connectToHost", () => {
+  afterEach(() => {
+    connectToHost(null, () => {});
+    clearSession();
+    vi.unstubAllGlobals();
+  });
+
+  test("항상 자기 PC 주소로 요청하고 기기 증표와 승인 취소 동작을 맞춘다", async () => {
+    const onRejected = vi.fn();
+    connectToHost("device-token", onRejected);
+    setSession({
+      token: "d".repeat(64),
+      staff: { id: 1, name: "관리자", role: "admin" },
+    });
+
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            code: "DEVICE_NOT_APPROVED",
+            message: "승인이 취소된 기기입니다",
+            rule: "BR-K16",
+            fields: [],
+          }),
+          { status: 403, headers: { "content-type": "application/json" } },
+        ),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getJson("/api/rooms")).rejects.toThrow(
+      "승인이 취소된 기기입니다",
+    );
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe("/api/rooms");
+    expect((init.headers as Record<string, string>)["x-baeum-device"]).toBe(
+      "device-token",
+    );
+    expect(getSession()).toBeNull();
+    expect(onRejected).toHaveBeenCalledOnce();
   });
 });

@@ -47,12 +47,13 @@ pub(crate) fn remember(data_dir: &Path, seen: HostIdentity) -> Result<(), String
     write(data_dir, &stored).map_err(save_failed)
 }
 
-/// 호스트와 기기 증표만 비운다. 주소와 승인받은 적 있다는 것은 둔다.
+/// 호스트와 그 인증서 지문, 기기 증표만 비운다. 주소와 승인받은 적 있다는 것은 둔다.
 pub(crate) fn forgotten(stored: Stored) -> Stored {
     Stored {
         host: None,
         device_token: None,
         approval_code: None,
+        certificate_fingerprint: None,
         ..stored
     }
 }

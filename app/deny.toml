@@ -18,6 +18,8 @@ allow = [
     "Apache-2.0",
     "BSD-3-Clause",
     "0BSD",
+    # MIT와 조건이 같다: 저작권과 허가 문구를 남긴다. rustls가 쓰는 암호 라이브러리 (ADR 0029)
+    "ISC",
     "Zlib",
     "BSL-1.0",
     "CC0-1.0",

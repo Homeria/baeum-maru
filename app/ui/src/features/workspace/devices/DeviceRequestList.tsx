@@ -125,7 +125,7 @@ function DeviceRequestItem({
         </div>
         <div className={styles.codeRow}>
           <span className={styles.muted}>
-            상대 화면의 승인 번호와 같은지 확인하세요:
+            상대 화면의 승인 번호와 같은지 확인하세요. 다르면 거절해 주세요.
           </span>
           <p className={styles.code} aria-label="승인 번호">
             {formatApprovalCode(request.code)}

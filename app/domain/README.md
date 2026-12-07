@@ -38,10 +38,10 @@ server와 launcher는 `baeum_domain::Capacity`처럼 `lib.rs`가 내보낸 이�
 | `waitlist/` | 대기: 빈자리, 연락할 차례, 포기·바로잡기, 추가 신청 | BR-W1~W8, BR-X2 |
 | `roster/` | 결과 명단: 종류, 칸, 설정, 가림 | BR-P1~P13 |
 | `staff/` | 직원: 이름, 권한, PIN, 계정·화면 잠금 | BR-K2~K8 |
-| `device/` | 기기 승인: 기기 이름, 승인 번호와 시간 | BR-K14~K16 |
+| `device/` | 기기 승인: 기기 이름, 승인 번호와 시간, 인증서 지문 | BR-K14~K16, BR-K18 |
 | `recovery_code/` | 관리자 복구 코드의 모양 | BR-K11, BR-K12 |
 | `handover/` | 호스트 넘기기: 데이터 묶음 ID, 호스트 견주기 | BR-H4, BR-H5 |
-| `shared/` | 어느 한 개념의 것이 아닌 값: 개인정보 감추기, 전화번호, 글자 칸 확인 도우미 | |
+| `shared/` | 어느 한 개념의 것이 아닌 값: 개인정보 감추기, 전화번호, 글자 칸 확인 도우미, 16진수 글자 | |
 
 ## 개념끼리 기대는 방향
 
@@ -89,9 +89,10 @@ flowchart TB
     roster -.-> shared
     staff -.-> shared
     device -.-> shared
+    handover -.-> shared
 ```
 
-`recovery_code`, `handover`, `lottery`, `waitlist`는 `shared/`를 쓰지 않는다.
+`recovery_code`, `lottery`, `waitlist`는 `shared/`를 쓰지 않는다.
 
 ## 폴더 안의 모양
 

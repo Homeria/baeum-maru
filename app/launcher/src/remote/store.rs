@@ -24,6 +24,10 @@ pub(crate) struct Stored {
     /// 승인받아 이어진 호스트. 이 칸이 생기기 전 파일이면 없고, 다음에 이어질 때 채운다.
     #[serde(default)]
     pub(crate) host: Option<StoredHost>,
+    /// 기기 증표를 준 호스트의 인증서 지문(BR-K18). 증표와 함께 기억하고 함께 버린다. 있으면 이
+    /// 호스트에만 붙는다.
+    #[serde(default)]
+    pub(crate) certificate_fingerprint: Option<String>,
 }
 
 /// 파일에 적는 호스트 묶음 ID와 세대 번호.
@@ -53,7 +57,21 @@ impl StoredHost {
 }
 
 /// 파일을 읽는다. 없거나 망가졌으면 아무것도 기억하지 않은 것으로 본다.
+///
+/// 어느 호스트의 것인지 모르는 기기 증표는 버린다(BR-K18). 암호화하기 전에 승인받은 PC에 남아 있다.
 pub(crate) fn read(data_dir: &Path) -> Stored {
+    let stored = read_file(data_dir);
+    if stored.certificate_fingerprint.is_some() {
+        return stored;
+    }
+    Stored {
+        device_token: None,
+        approval_code: None,
+        ..stored
+    }
+}
+
+fn read_file(data_dir: &Path) -> Stored {
     match std::fs::read(data_dir.join(FILE)) {
         Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|error| {
             tracing::warn!(%error, "접속 설정 파일을 읽지 못했습니다");

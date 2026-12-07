@@ -3,6 +3,7 @@ import { HostError, connectToHost } from "../../../api/client";
 import {
   checkHostIdentity,
   clearDeviceRequest,
+  connectHost,
   rememberHostIdentity,
 } from "./api";
 import { fetchHostVersion } from "../../../api/version";
@@ -11,6 +12,8 @@ import { fetchHostVersion } from "../../../api/version";
 export type Connection =
   /** 호스트에 닿지 않는다. 꺼져 있거나 주소가 바뀌었다. */
   | { kind: "unreachable" }
+  /** 승인받은 호스트와 인증서가 다르다(BR-K18). 붙지 않는다. */
+  | { kind: "otherCertificate" }
   /** 호스트와 앱의 버전이 맞지 않는다. */
   | { kind: "incompatible"; hostVersion: string }
   /** 이 PC가 쓰던 데이터의 넘기기 전 옛 호스트다(BR-H5). 붙지 않는다. */
@@ -27,18 +30,24 @@ export type Connection =
   | { kind: "ready" };
 
 /**
- * 기억한 주소의 호스트에 이 PC가 어디까지 이어졌는지 본다(ADR 0004, BR-K14, BR-K15).
+ * 기억한 주소의 호스트에 이 PC가 어디까지 이어졌는지 본다(ADR 0004, ADR 0029, BR-K14, BR-K15, BR-K18).
  *
- * 앞으로의 요청이 그 호스트로 가고 기기 증표를 싣도록 맞춘 뒤, 호스트가 응답하는지,
- * 버전이 맞는지, 쓰던 데이터의 최신 호스트인지(BR-H5), 승인받았는지를 차례로 묻는다.
- * 승인받았으면 그 호스트를 기억한다. `onRejected`는 쓰는 중에 승인이 취소되면 불린다.
+ * 먼저 앱 명령으로 암호화 통로를 잇고, 호스트가 응답하는지, 버전이 맞는지, 쓰던 데이터의 최신
+ * 호스트인지(BR-H5), 승인받았는지를 차례로 묻는다. 승인받았으면 그 호스트를 기억한다.
+ * `onRejected`는 쓰는 중에 승인이 취소되면 불린다.
  */
 export async function checkConnection(
-  address: string,
   token: string | null,
   onRejected: () => void,
 ): Promise<Connection> {
-  connectToHost(address, token, onRejected);
+  const tunnel = await connectHost();
+  if (tunnel === "unreachable") {
+    return { kind: "unreachable" };
+  }
+  if (tunnel === "other_certificate") {
+    return { kind: "otherCertificate" };
+  }
+  connectToHost(token, onRejected);
   let version;
   try {
     version = await fetchHostVersion();

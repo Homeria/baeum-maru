@@ -1,5 +1,6 @@
 //! 여러 개념이 함께 쓰는 값 (ADR 0025).
 
+pub(crate) mod hex;
 mod personal;
 mod phone;
 mod text;

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { RemoteSettingsResponse } from "../../../api/generated/RemoteSettingsResponse";
 import { APP_VERSION } from "../../../api/client";
 import {
   SplitAuthLayout,
@@ -59,10 +60,11 @@ export function RemoteGate({ leftoverData, children }: RemoteGateProps) {
 
   const connection = useQuery({
     queryKey: ["remoteConnection", address, token],
-    queryFn: () => checkConnection(address ?? "", token, onRejected),
+    queryFn: () => checkConnection(token, onRejected),
     enabled: address !== null && !editingAddress,
     retry: false,
     staleTime: Infinity,
+    gcTime: 0,
   });
 
   const ready = connection.data?.kind === "ready";
@@ -150,9 +152,14 @@ export function RemoteGate({ leftoverData, children }: RemoteGateProps) {
       <AddressForm
         current={address}
         onSaved={async () => {
-          setEditingAddress(false);
           setNotice(null);
           await reloadSettings();
+          // 같은 주소를 다시 저장해도 암호화 통로 연결을 다시 확인한다
+          await queryClient.invalidateQueries({
+            queryKey: ["remoteConnection"],
+            refetchType: "none",
+          });
+          setEditingAddress(false);
         }}
         onCancel={address === null ? null : () => setEditingAddress(false)}
       />,
@@ -182,6 +189,47 @@ export function RemoteGate({ leftoverData, children }: RemoteGateProps) {
     </div>
   );
 
+  // BR-H5, BR-K18: 다른 데이터나 다른 인증서의 호스트에 새로 승인을 요청한다
+  const reapproveActions = (
+    <div className={authStyles.actions}>
+      <Button variant="secondary" onClick={() => setEditingAddress(true)}>
+        주소 다시 입력
+      </Button>
+      <Button
+        variant="primary"
+        onClick={() => {
+          setNotice(null);
+          const previousAddress = address;
+          const previousToken = token;
+          void forgetHost()
+            .then(async () => {
+              await queryClient.invalidateQueries({
+                queryKey: ["remoteConnection"],
+                refetchType: "none",
+              });
+              await reloadSettings();
+              const next = queryClient.getQueryData<RemoteSettingsResponse>([
+                "remoteSettings",
+              ]);
+              if (
+                (next?.hostAddress ?? null) === previousAddress &&
+                (next?.deviceToken ?? null) === previousToken
+              ) {
+                await connection.refetch();
+              }
+            })
+            .catch((error: unknown) =>
+              setNotice(
+                error instanceof Error ? error.message : "처리하지 못했습니다",
+              ),
+            );
+        }}
+      >
+        이 호스트에 새로 승인 요청
+      </Button>
+    </div>
+  );
+
   if (connection.isError) {
     return page(
       <>
@@ -199,6 +247,16 @@ export function RemoteGate({ leftoverData, children }: RemoteGateProps) {
             message={`호스트 PC(${address})에 연결하지 못했습니다. 호스트 PC가 꺼져 있거나 주소가 바뀌었을 수 있습니다.`}
           />
           {retry}
+        </>,
+      );
+    case "otherCertificate":
+      return page(
+        <>
+          <NoticeBanner
+            tone="error"
+            message={`이 주소의 호스트 PC(${address})는 승인받은 호스트 PC가 아닙니다. 주소가 맞는지 확인해 주세요. 호스트 PC를 새로 설치했다면 새로 승인을 요청해 주세요.`}
+          />
+          {reapproveActions}
         </>,
       );
     case "incompatible":
@@ -228,28 +286,7 @@ export function RemoteGate({ leftoverData, children }: RemoteGateProps) {
             tone="error"
             message={`이 주소의 호스트 PC(${address})는 이 PC가 쓰던 것과 다른 데이터를 갖고 있습니다. 쓰던 호스트 PC의 주소를 넣어 주세요. 호스트 PC를 새로 설치했다면 이 호스트에 새로 승인을 요청해 주세요.`}
           />
-          <div className={authStyles.actions}>
-            <Button variant="secondary" onClick={() => setEditingAddress(true)}>
-              주소 다시 입력
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setNotice(null);
-                void forgetHost()
-                  .then(reloadSettings)
-                  .catch((error: unknown) =>
-                    setNotice(
-                      error instanceof Error
-                        ? error.message
-                        : "처리하지 못했습니다",
-                    ),
-                  );
-              }}
-            >
-              이 호스트에 새로 승인 요청
-            </Button>
-          </div>
+          {reapproveActions}
         </>,
       );
     case "request":

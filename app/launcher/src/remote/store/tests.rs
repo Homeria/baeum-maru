@@ -7,6 +7,7 @@ fn saving_one_thing_keeps_the_other() {
         dir.path(),
         &Stored {
             device_token: Some("증표".to_owned()),
+            certificate_fingerprint: Some("지문".to_owned()),
             approval_code: Some("123456".to_owned()),
             ..Stored::default()
         },
@@ -42,4 +43,18 @@ fn missing_or_broken_file_means_nothing_saved() {
 
     std::fs::write(dir.path().join(FILE), "망가진 내용").unwrap();
     assert!(read(dir.path()).host_address.is_none());
+}
+
+#[test]
+fn br_k18_token_from_unknown_host_is_dropped() {
+    let dir = tempfile::tempdir().unwrap();
+    let older = r#"{"hostAddress":"192.168.0.12","deviceToken":"증표","approvalCode":"123456","approvedOnce":true}"#;
+    std::fs::write(dir.path().join(FILE), older).unwrap();
+
+    let stored = read(dir.path());
+
+    assert!(stored.device_token.is_none());
+    assert!(stored.approval_code.is_none());
+    assert_eq!(stored.host_address.as_deref(), Some("192.168.0.12"));
+    assert!(stored.approved_once);
 }

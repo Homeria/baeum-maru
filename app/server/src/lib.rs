@@ -16,9 +16,11 @@ mod serve;
 #[cfg(test)]
 mod test_support;
 
+pub use features::auth::middleware::DEVICE_HEADER;
 pub use features::backups::service::{self as backup, broken_db};
 pub use features::devices::repository::open_request_count;
 pub use features::handover::service::{hand_over as handover, run_mode, take_over};
+pub use http::version::VERSION_HEADER;
 pub use infra::backup_file::name::BackupKind;
 pub use infra::{startup, version};
-pub use serve::serve;
+pub use serve::{PORT, TLS_PORT, serve};

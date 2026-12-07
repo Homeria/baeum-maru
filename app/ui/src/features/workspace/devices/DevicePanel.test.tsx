@@ -81,6 +81,11 @@ test("기기 탭에서 주소 복사, 승인 대기 기기 승인, 승인 취소
 
   expect(await screen.findByText("192.168.0.10:41234")).toBeInTheDocument();
   expect(screen.getByText("123 456")).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      "상대 화면의 승인 번호와 같은지 확인하세요. 다르면 거절해 주세요.",
+    ),
+  ).toBeInTheDocument();
   expect(screen.getByText("승인 대기 1대")).toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "주소 복사" }));

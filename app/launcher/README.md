@@ -48,7 +48,7 @@ flowchart TB
 | `lib.rs` | 로그 켜기, Tauri 빌더, 앱 명령 목록, 끌 때 백업 |
 | `setup.rs` | 켤 때 갈라지기(위 그림) |
 | `data_dir.rs` | 데이터 폴더 정하기: 포터블판과 설치판(ADR 0012) |
-| `remote/` | 접속 PC가 기억하는 것(`remote.json`): 호스트 주소, 기기 증표, 이어진 호스트(BR-H5). Tauri를 모른다 |
+| `remote/` | 접속 PC가 기억하는 것(`remote.json`): 호스트 주소, 기기 증표, 이어진 호스트(BR-H5)와 인증서 지문(BR-K18). 호스트로 가는 암호화 통로와 승인 요청(ADR 0029). Tauri를 모른다 |
 | `commands/` | 앱 명령. 화면이 부르는 입구다 |
 
 `commands/` 안은 하는 일마다 파일 하나다.
@@ -56,7 +56,7 @@ flowchart TB
 | 파일 | 앱 명령 | 본체 |
 |---|---|---|
 | `run_mode.rs` | 지금 모드 보기, 처음 고르기, 바꾸기 | `baeum_server::run_mode` |
-| `remote.rs` | 접속 설정 읽기·저장, 호스트 견주기·기억하기·잊기 | `crate::remote` |
+| `remote.rs` | 접속 설정 읽기·저장, 호스트에 암호화 통로 잇기, 승인 요청, 호스트 견주기·기억하기·잊기 | `crate::remote` |
 | `host_screen.rs` | 이 PC의 접속 주소, 기다리는 승인 요청 수 | `baeum_server` |
 | `save_file.rs` | 받은 파일을 저장 창으로 저장 | (Tauri 대화상자) |
 | `pick.rs` | 두 번째 위치 폴더, 백업 파일, 넘기기 파일 고르기 | (Tauri 대화상자) |

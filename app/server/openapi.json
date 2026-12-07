@@ -4928,19 +4928,19 @@
         }
       }
     },
-    "/api/approval/request": {
+    "/api/approval/start": {
       "post": {
         "tags": [
           "devices"
         ],
-        "summary": "BR-K15: 이 PC의 승인을 요청한다. 기기 증표와 승인 번호를 돌려준다.",
-        "description": "증표는 관리자가 허락한 뒤에만 쓸 수 있다. 요청이 쏟아지지 않게 기다리는 요청 수를 제한한다.",
-        "operationId": "request_approval",
+        "summary": "BR-K15, BR-K18: 이 PC의 승인 요청을 시작한다. 기기 증표와 호스트의 난수를 돌려준다.",
+        "description": "이어서 `reveal`로 난수를 밝혀야 승인 번호가 정해지고 호스트 화면에 뜬다(ADR 0029). 증표는 관리자가\n허락한 뒤에만 쓸 수 있다. 요청이 쏟아지지 않게 기다리는 요청 수를 제한한다.",
+        "operationId": "start_approval",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ApprovalRequest"
+                "$ref": "#/components/schemas/StartApprovalRequest"
               }
             }
           },
@@ -4948,11 +4948,11 @@
         },
         "responses": {
           "201": {
-            "description": "기기 증표와 승인 번호를 줌",
+            "description": "기기 증표와 호스트의 난수를 줌",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApprovalRequestResponse"
+                  "$ref": "#/components/schemas/StartApprovalResponse"
                 }
               }
             }
@@ -4968,7 +4968,7 @@
             }
           },
           "422": {
-            "description": "기기 이름이 틀림 (fields)",
+            "description": "기기 이름이나 봉인이 틀림 (fields)",
             "content": {
               "application/json": {
                 "schema": {
@@ -5000,6 +5000,76 @@
         },
         "security": [
           {}
+        ]
+      }
+    },
+    "/api/approval/reveal": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "BR-K18: 요청한 PC가 봉인한 난수를 밝힌다. 승인 번호가 정해져 호스트 화면에 뜬다. 성공하면 204.",
+        "description": "응답을 못 받아 같은 난수로 다시 보내도 번호는 같다.",
+        "operationId": "reveal_approval",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevealApprovalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "승인 번호를 정함"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "기다리는 요청이 없거나, 봉인한 난수가 아님",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "난수의 모양이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
         ]
       }
     },
@@ -6104,43 +6174,6 @@
           "no_same_subject",
           "max_applications"
         ]
-      },
-      "ApprovalRequest": {
-        "type": "object",
-        "description": "`POST /api/approval/request` 본문.",
-        "required": [
-          "name"
-        ],
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "이 PC의 이름. 호스트 화면에 보인다. 1~40자."
-          }
-        }
-      },
-      "ApprovalRequestResponse": {
-        "type": "object",
-        "description": "`POST /api/approval/request` 응답.",
-        "required": [
-          "token",
-          "code",
-          "remainingSeconds"
-        ],
-        "properties": {
-          "token": {
-            "type": "string",
-            "description": "기기 증표(16진수 64자). 허락받은 뒤에만 쓸 수 있다. 앱이 보관한다."
-          },
-          "code": {
-            "type": "string",
-            "description": "승인 번호 6자리. 이 PC 화면에 보여 준다."
-          },
-          "remainingSeconds": {
-            "type": "integer",
-            "format": "int64",
-            "description": "관리자가 허락할 수 있는 남은 시간(초). BR-K15: 5분."
-          }
-        }
       },
       "ApprovalStatusCode": {
         "type": "string",
@@ -7693,6 +7726,19 @@
           }
         }
       },
+      "RevealApprovalRequest": {
+        "type": "object",
+        "description": "`POST /api/approval/reveal` 본문.",
+        "required": [
+          "nonce"
+        ],
+        "properties": {
+          "nonce": {
+            "type": "string",
+            "description": "이 PC가 `start`에서 봉인한 난수(16진수 64자)."
+          }
+        }
+      },
       "RoleCode": {
         "type": "string",
         "description": "역할. BR-K3",
@@ -8263,6 +8309,48 @@
               "null"
             ],
             "description": "마지막으로 로그인한 때. UTC, ISO 8601. 로그인한 적이 없으면 `null`."
+          }
+        }
+      },
+      "StartApprovalRequest": {
+        "type": "object",
+        "description": "`POST /api/approval/start` 본문.",
+        "required": [
+          "name",
+          "commitment"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "이 PC의 이름. 호스트 화면에 보인다. 1~40자."
+          },
+          "commitment": {
+            "type": "string",
+            "description": "이 PC가 만든 난수의 봉인(16진수 64자). 난수는 `reveal`에서 밝힌다."
+          }
+        }
+      },
+      "StartApprovalResponse": {
+        "type": "object",
+        "description": "`POST /api/approval/start` 응답. 승인 번호는 싣지 않고 두 PC가 각자 계산한다(BR-K18).",
+        "required": [
+          "token",
+          "hostNonce",
+          "remainingSeconds"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "기기 증표(16진수 64자). 허락받은 뒤에만 쓸 수 있다. 앱이 보관한다."
+          },
+          "hostNonce": {
+            "type": "string",
+            "description": "호스트가 낸 난수(16진수 64자)."
+          },
+          "remainingSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "관리자가 허락할 수 있는 남은 시간(초). BR-K15: 5분."
           }
         }
       },

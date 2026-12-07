@@ -107,6 +107,7 @@ erDiagram
     Session["세션"]
     AccessLog["접속 기록"]
     RecoveryCode["복구 코드"]
+    HostCertificate["호스트 인증서"]
 
     Staff ||--o{ Session : "로그인한다"
     Staff |o--o{ AccessLog : "남긴다"
@@ -118,3 +119,4 @@ erDiagram
 | 세션 | 직원, 증표(해시), 시작 시각, 마지막 요청 시각. 로그아웃하면 지운다 | BR-K1, BR-K8 |
 | 접속 기록 | 시각, 직원(이름을 고르지 않은 실패면 없음), 무슨 일(로그인 성공·실패 등) | BR-K13 |
 | 복구 코드 | 코드(해시), 만든 시각. 기관에 하나뿐이다 | BR-K11, BR-K12 |
+| 호스트 인증서 | 인증서, 비밀 키, 만든 시각. 기관에 하나뿐이다 | BR-K18 |

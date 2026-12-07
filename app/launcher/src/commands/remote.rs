@@ -11,8 +11,8 @@ use ts_rs::TS;
 use baeum_server::run_mode::{RunMode, RunModeState};
 
 use crate::remote::{
-    Stored, compare, computer_name, forgotten, normalize_address, read, remember, save_failed,
-    seen_host, write,
+    HostConnection, Stored, Tunnel, compare, computer_name, forgotten, normalize_address, read,
+    remember, request_approval, save_failed, seen_host, write,
 };
 
 /// `remote_settings` 명령의 응답.
@@ -78,27 +78,74 @@ pub fn save_host_address(state: State<'_, RunModeState>, address: &str) -> Resul
     Ok(address)
 }
 
-/// 승인을 요청하며 받은 기기 증표와 승인 번호를 기억한다.
+/// 호스트에 이어 본 결과.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum HostConnectionResponse {
+    /// 이어졌다. 이 PC의 47800으로 요청하면 호스트로 간다.
+    Connected,
+    /// 호스트에 닿지 않는다.
+    Unreachable,
+    /// 승인받은 호스트가 아니다(BR-K18). 붙으려면 `forget_host` 뒤 다시 승인받는다.
+    OtherCertificate,
+}
+
+impl From<HostConnection> for HostConnectionResponse {
+    fn from(connection: HostConnection) -> Self {
+        match connection {
+            HostConnection::Connected => HostConnectionResponse::Connected,
+            HostConnection::Unreachable => HostConnectionResponse::Unreachable,
+            HostConnection::OtherCertificate => HostConnectionResponse::OtherCertificate,
+        }
+    }
+}
+
+/// 기억한 주소의 호스트에 암호화 통로를 잇는다(BR-K18). 앱을 켰을 때와 주소를 바꿨을 때 부른다.
 ///
 /// # Errors
 ///
-/// 저장하지 못하면 화면에 보여 줄 문장.
+/// 접속 모드가 아니거나, 주소를 아직 넣지 않았거나, 통로를 열지 못하면 화면에 보여 줄 문장.
 #[tauri::command]
-pub fn save_device_request(
+pub async fn connect_host(
     state: State<'_, RunModeState>,
-    token: String,
-    code: String,
-) -> Result<(), String> {
-    let data_dir = remote_data_dir(&state)?;
-    let stored = Stored {
-        device_token: Some(token),
-        approval_code: Some(code),
-        ..read(data_dir)
-    };
-    write(data_dir, &stored).map_err(save_failed)
+    tunnel: State<'_, Tunnel>,
+) -> Result<HostConnectionResponse, String> {
+    let stored = read(remote_data_dir(&state)?);
+    let address = stored
+        .host_address
+        .ok_or("호스트 주소를 먼저 넣어 주세요")?;
+    let approved = stored.certificate_fingerprint.as_deref();
+    tunnel
+        .connect(address, approved)
+        .await
+        .map(HostConnectionResponse::from)
+        .map_err(|error| {
+            tracing::error!(%error, "통로를 열지 못했습니다");
+            format!(
+                "이 PC에서 통신할 준비를 하지 못했습니다. 다른 프로그램이 포트 {}을 쓰고 있을 수 있습니다",
+                baeum_server::PORT
+            )
+        })
 }
 
-/// 기기 증표와 승인 번호를 버린다. 거절·만료되었거나 승인을 취소당했을 때.
+/// 이어진 호스트에 이 PC의 승인을 요청한다(BR-K15, BR-K18). `connect_host` 뒤에 부른다.
+///
+/// 기기 증표와 승인 번호, 호스트의 인증서를 기억한다. 화면은 `remote_settings`로 다시 읽는다.
+///
+/// # Errors
+///
+/// 접속 모드가 아니거나, 호스트가 받지 않거나, 저장하지 못하면 화면에 보여 줄 문장.
+#[tauri::command]
+pub async fn request_device_approval(
+    state: State<'_, RunModeState>,
+    tunnel: State<'_, Tunnel>,
+    name: String,
+) -> Result<(), String> {
+    request_approval(&tunnel, remote_data_dir(&state)?, &name).await
+}
+
+/// 기기 증표와 승인 번호, 호스트의 인증서 지문을 버린다. 거절·만료되었거나 승인을 취소당했을 때.
 ///
 /// # Errors
 ///
@@ -109,6 +156,7 @@ pub fn clear_device_request(state: State<'_, RunModeState>) -> Result<(), String
     let stored = Stored {
         device_token: None,
         approval_code: None,
+        certificate_fingerprint: None,
         ..read(data_dir)
     };
     write(data_dir, &stored).map_err(save_failed)

@@ -1,4 +1,5 @@
 import type { HostCheckResponse } from "../../../api/generated/HostCheckResponse";
+import type { HostConnectionResponse } from "../../../api/generated/HostConnectionResponse";
 import type { RemoteSettingsResponse } from "../../../api/generated/RemoteSettingsResponse";
 import { invokeCommand } from "../../../api/appCommands";
 
@@ -12,12 +13,17 @@ export function saveHostAddress(address: string): Promise<string> {
   return invokeCommand<string>("save_host_address", { address });
 }
 
-/** 승인을 요청하며 받은 기기 증표와 승인 번호를 기억한다. */
-export function saveDeviceRequest(token: string, code: string): Promise<void> {
-  return invokeCommand<void>("save_device_request", { token, code });
+/** 기억한 주소의 호스트에 암호화 통로를 잇는다(BR-K18, ADR 0029). */
+export function connectHost(): Promise<HostConnectionResponse> {
+  return invokeCommand<HostConnectionResponse>("connect_host");
 }
 
-/** 기기 증표와 승인 번호를 버린다. 거절·만료되었거나 승인을 취소당했을 때. */
+/** 이어진 호스트에 이 PC의 승인을 요청한다(BR-K15, BR-K18). 앱이 증표·번호·인증서를 기억한다. */
+export function requestDeviceApproval(name: string): Promise<void> {
+  return invokeCommand<void>("request_device_approval", { name });
+}
+
+/** 기기 증표와 승인 번호, 호스트 인증서 지문을 버린다. 거절·만료되었거나 승인을 취소당했을 때. */
 export function clearDeviceRequest(): Promise<void> {
   return invokeCommand<void>("clear_device_request");
 }
@@ -49,7 +55,7 @@ export function rememberHostIdentity(
   });
 }
 
-/** 기억한 호스트와 기기 증표를 버린다. 다른 데이터의 호스트에 새로 승인받을 때(BR-H5). */
+/** 기억한 호스트와 인증서, 기기 증표를 버린다. 다른 데이터나 인증서의 호스트에 새로 승인받을 때(BR-H5, BR-K18). */
 export function forgetHost(): Promise<void> {
   return invokeCommand<void>("forget_host");
 }

@@ -75,7 +75,9 @@ export function WaitingApproval({
     <div className={authStyles.stack}>
       <div className={authStyles.approvalBox}>
         <p className={authStyles.approvalHint}>
-          호스트 PC [기기·백업 &gt; 기기]에서 아래 승인 번호를 확인해 주세요
+          호스트 PC [기기·백업 &gt; 기기] 화면에 뜬 승인 번호와 아래 번호가
+          같은지 확인해 주세요. 번호가 다르면 승인하지 말고 주소를 확인해
+          주세요.
         </p>
         {code && (
           <p className={authStyles.approvalCode} aria-label="승인 번호">
