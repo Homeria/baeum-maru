@@ -137,7 +137,7 @@ export function needsShuffle(lottery: CourseLotteryResponse): boolean {
   return drawPool(lottery.entrants).length > remainingSeats(lottery);
 }
 
-/** 강좌가 추첨 끝남(선발 마감) 탭에 속하는지. */
+/** 강좌가 선발 마감 탭에 속하는지. */
 export function isCourseDone(stage: SelectionStageCode): boolean {
   return stage === "closed";
 }

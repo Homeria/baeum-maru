@@ -34,7 +34,7 @@ export interface SelectionPageProps {
 }
 
 /**
- * 추첨 탭. 왼쪽에 추첨 남음·끝남 강좌 목록을 두고, 오른쪽에 고른 강좌의 3열 추첨 보드를 보여 준다.
+ * 추첨 탭. 왼쪽에 마감 전·선발 마감 강좌 목록을 두고, 오른쪽에 고른 강좌의 3열 추첨 보드를 보여 준다.
  */
 export function SelectionPage({
   isHost = true,
@@ -126,6 +126,23 @@ export function SelectionPage({
     selectedCourse,
   );
 
+  const remainingOptions = remainingCourses.map((course) => ({
+    course,
+    badgeLabel: lotteryCourseBadge(
+      statusMap.get(course.id),
+      course.capacity,
+      shufflingCourseId === course.id,
+    ).label,
+  }));
+  const doneOptions = doneCourses.map((course) => ({
+    course,
+    badgeLabel: lotteryCourseBadge(
+      statusMap.get(course.id),
+      course.capacity,
+      false,
+    ).label,
+  }));
+
   const canOpenAudience = isHost && canRunLottery && selectedCourse !== null;
   const isShuffling = shufflingCourseId !== null;
   const summaryText =
@@ -211,7 +228,7 @@ export function SelectionPage({
                     setSelectedCourseId(null);
                   }}
                 >
-                  추첨 남음 ({remainingCourses.length})
+                  마감 전 ({remainingCourses.length})
                 </button>
                 <button
                   type="button"
@@ -229,14 +246,14 @@ export function SelectionPage({
                     setSelectedCourseId(null);
                   }}
                 >
-                  추첨 끝남 ({doneCourses.length})
+                  선발 마감 ({doneCourses.length})
                 </button>
               </div>
 
               {visibleCourses.length === 0 ? (
                 <p className={styles.listEmpty}>
                   {activeTab === "remaining"
-                    ? "추첨 남은 강좌가 없습니다."
+                    ? "마감 전 강좌가 없습니다."
                     : "선발 마감한 강좌가 없습니다."}
                 </p>
               ) : (
@@ -244,8 +261,8 @@ export function SelectionPage({
                   className={styles.courseList}
                   aria-label={
                     activeTab === "remaining"
-                      ? "추첨 남음 강좌 목록"
-                      : "추첨 끝남 강좌 목록"
+                      ? "마감 전 강좌 목록"
+                      : "선발 마감 강좌 목록"
                   }
                 >
                   {visibleCourses.map((course) => {
@@ -335,10 +352,17 @@ export function SelectionPage({
           termId={current.id}
           termName={current.name}
           course={selectedCourse}
+          remainingCourses={remainingOptions}
+          doneCourses={doneOptions}
           prevCourse={prevCourse}
           nextCourse={nextCourse}
           remainingCount={remainingCourses.length}
-          onSelectCourse={(id) => setSelectedCourseId(id)}
+          onSelectCourse={(id) => {
+            if (remainingCourses.some((candidate) => candidate.id === id)) {
+              setTab("remaining");
+            }
+            setSelectedCourseId(id);
+          }}
           onExit={() => setAudienceOpen(false)}
           onClosed={() => {
             setTab(activeTab);

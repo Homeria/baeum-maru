@@ -9,11 +9,19 @@ import { guaranteedOf, lotteryButtons, resultColumns } from "./selectionData";
 import { useLotteryBoard } from "./useLotteryBoard";
 import styles from "./AudienceLotteryView.module.css";
 
+/** 참관 모드 강좌 선택 상자의 항목 하나. */
+export interface AudienceCourseOption {
+  course: CourseResponse;
+  badgeLabel: string;
+}
+
 /** {@link AudienceLotteryView}의 속성. */
 export interface AudienceLotteryViewProps {
   termId: number;
   termName: string;
   course: CourseResponse;
+  remainingCourses: readonly AudienceCourseOption[];
+  doneCourses: readonly AudienceCourseOption[];
   prevCourse: CourseResponse | null;
   nextCourse: CourseResponse | null;
   /** 아직 선발 마감하지 않은 남은 강좌 수. */
@@ -38,6 +46,8 @@ export function AudienceLotteryView({
   termId,
   termName,
   course,
+  remainingCourses,
+  doneCourses,
   prevCourse,
   nextCourse,
   remainingCount,
@@ -137,6 +147,34 @@ export function AudienceLotteryView({
             <span className={styles.termMeta}>
               {termName} · {data.entrants.length} / {data.capacity}명
             </span>
+            <div className={styles.coursePicker}>
+              <select
+                aria-label="강좌"
+                className={styles.courseSelect}
+                value={course.id}
+                disabled={shuffling || busy}
+                onChange={(event) => onSelectCourse(Number(event.target.value))}
+              >
+                {remainingCourses.length > 0 && (
+                  <optgroup label={`마감 전 (${remainingCourses.length})`}>
+                    {remainingCourses.map(({ course: option, badgeLabel }) => (
+                      <option key={option.id} value={option.id}>
+                        {`${courseName(option)} · ${badgeLabel}`}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {doneCourses.length > 0 && (
+                  <optgroup label={`선발 마감 (${doneCourses.length})`}>
+                    {doneCourses.map(({ course: option, badgeLabel }) => (
+                      <option key={option.id} value={option.id}>
+                        {`${courseName(option)} · ${badgeLabel}`}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+            </div>
             <button
               type="button"
               className={styles.exitButton}

@@ -147,10 +147,10 @@ test("왼쪽 강좌 목록과 3열 보드가 열리고 추첨 시작·멈춤으�
   renderPage(true);
 
   expect(
-    await screen.findByRole("tab", { name: "추첨 남음 (1)" }),
+    await screen.findByRole("tab", { name: "마감 전 (1)" }),
   ).toHaveAttribute("aria-selected", "true");
   expect(
-    screen.getByRole("tab", { name: "추첨 끝남 (1)" }),
+    screen.getByRole("tab", { name: "선발 마감 (1)" }),
   ).toBeInTheDocument();
   expect(
     await screen.findByRole("heading", { level: 2, name: "서예 초급 1반" }),
@@ -353,4 +353,45 @@ test("참관 모드에서 강좌를 추첨·마감해도 마감 탭으로 넘어
       name: "탁구 중급",
     }),
   ).toBeInTheDocument();
+});
+
+test("참관 모드 상단 강좌 선택 상자로 다른 강좌로 이동하고 섞는 중에는 잠근다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(getLottery).mockImplementation(async (courseId) => {
+    if (courseId === 101) {
+      return { ...AFTER_DRAW, stage: "closed" };
+    }
+    return BEFORE_DRAW;
+  });
+  renderPage(true);
+
+  await user.click(
+    await screen.findByRole("button", { name: "참관 모드로 크게 보기" }),
+  );
+  const audience = screen.getByRole("region", { name: "공개 참관 추첨" });
+  const courseSelect = within(audience).getByLabelText("강좌");
+  expect(courseSelect).toHaveValue("100");
+
+  // 섞는 중에는 강좌 선택 상자가 잠긴다
+  await user.click(within(audience).getByRole("button", { name: "추첨 시작" }));
+  expect(courseSelect).toBeDisabled();
+  await user.click(within(audience).getByRole("button", { name: "멈춤" }));
+  expect(courseSelect).toBeEnabled();
+
+  // 마감된 강좌를 선택해 결과를 확인해도 남은 강좌로 이어서 돌아갈 수 있다
+  await user.selectOptions(courseSelect, "101");
+  const nextAudience = await screen.findByRole("region", {
+    name: "공개 참관 추첨",
+  });
+  expect(
+    await within(nextAudience).findByRole("heading", {
+      level: 2,
+      name: "노래교실 A반",
+    }),
+  ).toBeInTheDocument();
+  expect(
+    within(nextAudience).getByRole("button", {
+      name: "다음 강좌: 서예 초급 1반 >",
+    }),
+  ).toBeEnabled();
 });
