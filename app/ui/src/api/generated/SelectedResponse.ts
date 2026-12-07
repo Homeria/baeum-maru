@@ -6,6 +6,11 @@ import type { ResultMemberResponse } from "./ResultMemberResponse";
  */
 export type SelectedResponse = { member: ResultMemberResponse, 
 /**
+ * 확정할지 묻는 데 쓰는 연락처(BR-C2). 숫자만. 확정 받기를 켠 학기의 아직 확정하지 않은
+ * 당첨자만, 관리자·직원에게만 준다. 아니면 `null`.
+ */
+phoneNumber: string | null, 
+/**
  * 자리 보장으로 당첨(BR-S4).
  */
 guaranteed: boolean, 

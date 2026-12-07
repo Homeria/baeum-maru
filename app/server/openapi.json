@@ -8103,6 +8103,13 @@
           "member": {
             "$ref": "#/components/schemas/ResultMemberResponse"
           },
+          "phoneNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "확정할지 묻는 데 쓰는 연락처(BR-C2). 숫자만. 확정 받기를 켠 학기의 아직 확정하지 않은\n당첨자만, 관리자·직원에게만 준다. 아니면 `null`."
+          },
           "guaranteed": {
             "type": "boolean",
             "description": "자리 보장으로 당첨(BR-S4)."
@@ -8696,6 +8703,7 @@
         "required": [
           "member",
           "waitlistNumber",
+          "unreachableCount",
           "contactTurn"
         ],
         "properties": {
@@ -8723,6 +8731,18 @@
                 "type": "null"
               }
             ]
+          },
+          "lastContactAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "마지막으로 연락한 때. UTC, ISO 8601. 연락한 적이 없으면 `null`."
+          },
+          "unreachableCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "연락 안 됨을 남긴 횟수."
           },
           "contactTurn": {
             "type": "boolean",
@@ -8756,7 +8776,8 @@
         "description": "포기한 사람 한 명.",
         "required": [
           "member",
-          "withdrawnFrom"
+          "withdrawnFrom",
+          "withdrawnAt"
         ],
         "properties": {
           "member": {
@@ -8764,6 +8785,10 @@
           },
           "withdrawnFrom": {
             "$ref": "#/components/schemas/WithdrawnFromCode"
+          },
+          "withdrawnAt": {
+            "type": "string",
+            "description": "포기한 때. UTC, ISO 8601."
           },
           "waitlistNumber": {
             "type": [

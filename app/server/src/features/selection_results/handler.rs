@@ -31,6 +31,7 @@ use crate::features::terms::repository as terms;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::field_error;
 use crate::http::error::{ApiError, ErrorResponse};
+use crate::infra::db::timestamp_text;
 
 /// 선발 결과 요청 주소. 로그인한 요청만 받는 묶음에 들어간다 (ADR 0023).
 pub(crate) fn routes<S>(notices: &ChangeNotices) -> Router<S>
@@ -135,6 +136,9 @@ async fn get_course_result(
             .into_iter()
             .map(|entry| SelectedResponse {
                 member: entry.member.into(),
+                // BR-C2: 확정할지 물어야 하는 당첨자의 연락처만, 연락하는 사람에게만
+                phone_number: (can_record && result.confirmation_required && !entry.confirmed)
+                    .then(|| entry.phone_number.into_inner()),
                 guaranteed: entry.guaranteed,
                 waitlist_number: entry.waitlist_number,
                 confirmed: entry.confirmed,
@@ -149,6 +153,8 @@ async fn get_course_result(
                 phone_number: can_record.then(|| entry.phone_number.into_inner()),
                 waitlist_number: entry.waitlist_number,
                 last_contact: entry.last_contact.map(Into::into),
+                last_contact_at: entry.last_contact_at.map(timestamp_text),
+                unreachable_count: entry.unreachable_count,
                 contact_turn: entry.contact_turn,
             })
             .collect(),
@@ -158,6 +164,7 @@ async fn get_course_result(
             .map(|entry| WithdrawnResponse {
                 member: entry.member.into(),
                 withdrawn_from: entry.withdrawn_from.into(),
+                withdrawn_at: timestamp_text(entry.withdrawn_at),
                 waitlist_number: entry.waitlist_number,
             })
             .collect(),

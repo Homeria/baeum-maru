@@ -2,6 +2,7 @@
 
 use baeum_domain::{ContactResult, WithdrawnFrom};
 use sqlx::SqlitePool;
+use time::macros::datetime;
 
 use crate::features::selection_results::error::*;
 use crate::features::selection_results::repository::*;
@@ -175,4 +176,28 @@ async fn closed_courses_lists_only_closed_with_counts() {
     assert_eq!(courses[0].course_id, f.course_id);
     assert_eq!((courses[0].selected, courses[0].waitlisted), (2, 3));
     assert_eq!(courses[0].open_seats, 0);
+}
+
+#[tokio::test]
+async fn br_w7_result_tells_when_contacted_and_withdrawn() {
+    let f = fixture(true).await;
+    let before = f.result().await;
+    let waiting = before.waitlisted[0].member.application_id;
+    let leaving = before.waitlisted[1].member.application_id;
+    for _ in 0..2 {
+        f.change(waiting, "unreachable", "waitlisted", "waitlisted")
+            .await;
+    }
+    f.change(leaving, "declined", "waitlisted", "withdrawn")
+        .await;
+
+    let result = f.result().await;
+
+    // 기록의 시각은 test_support의 NOW
+    let at = datetime!(2026-11-15 00:00 UTC);
+    assert_eq!(result.waitlisted[0].unreachable_count, 2);
+    assert_eq!(result.waitlisted[0].last_contact_at, Some(at));
+    assert_eq!(result.waitlisted[1].unreachable_count, 0);
+    assert_eq!(result.waitlisted[1].last_contact_at, None);
+    assert_eq!(result.withdrawn[0].withdrawn_at, at);
 }
