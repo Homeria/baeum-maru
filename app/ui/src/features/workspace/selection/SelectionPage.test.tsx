@@ -5,7 +5,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { CourseLotteryResponse } from "../../../api/generated/CourseLotteryResponse";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
-import { listApplicationCounts, listCourses, listSelections } from "../courses";
+import { listCourses, listCourseStatuses } from "../courses";
 import { listTerms } from "../terms";
 import { closeSelection, getLottery, runLottery } from "./api";
 import { SelectionPage } from "./SelectionPage";
@@ -22,8 +22,7 @@ vi.mock("../terms/api", () => ({
 
 vi.mock("../courses/api", () => ({
   listCourses: vi.fn(),
-  listApplicationCounts: vi.fn(),
-  listSelections: vi.fn(),
+  listCourseStatuses: vi.fn(),
 }));
 
 const SAMPLE_TERM: TermResponse = {
@@ -35,28 +34,42 @@ const SAMPLE_TERM: TermResponse = {
   timeOverlapRule: true,
   sameSubjectRule: true,
   maxApplications: null,
-  courseCount: 0,
+  courseCount: 2,
 };
 
-const SAMPLE_COURSE: CourseResponse = {
-  id: 100,
-  termId: 1,
-  subjectId: 1,
-  subjectName: "서예",
-  level: "초급",
-  section: "1반",
-  capacity: 2,
-  instructorId: null,
-  instructorName: null,
-  schedules: [
-    {
-      weekday: 1,
-      start: "10:00",
-      end: "11:00",
-      room: { id: 1, building: "본관", name: "201호" },
-    },
-  ],
-};
+const SAMPLE_COURSES: CourseResponse[] = [
+  {
+    id: 100,
+    termId: 1,
+    subjectId: 1,
+    subjectName: "서예",
+    level: "초급",
+    section: "1반",
+    capacity: 2,
+    instructorId: null,
+    instructorName: null,
+    schedules: [
+      {
+        weekday: 1,
+        start: "10:00",
+        end: "11:00",
+        room: { id: 1, building: "본관", name: "201호" },
+      },
+    ],
+  },
+  {
+    id: 101,
+    termId: 1,
+    subjectId: 2,
+    subjectName: "노래교실",
+    level: null,
+    section: "A반",
+    capacity: 15,
+    instructorId: null,
+    instructorName: null,
+    schedules: [],
+  },
+];
 
 const BEFORE_DRAW: CourseLotteryResponse = {
   capacity: 2,
@@ -91,13 +104,13 @@ const AFTER_DRAW: CourseLotteryResponse = {
   selectedCount: 2,
 };
 
-function renderPage() {
+function renderPage(isHost = true) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <SelectionPage />
+      <SelectionPage isHost={isHost} />
     </QueryClientProvider>,
   );
 }
@@ -105,88 +118,107 @@ function renderPage() {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(listTerms).mockResolvedValue({ items: [SAMPLE_TERM] });
-  vi.mocked(listCourses).mockResolvedValue({ items: [SAMPLE_COURSE] });
-  vi.mocked(listApplicationCounts).mockResolvedValue({
-    items: [{ courseId: 100, count: 3 }],
+  vi.mocked(listCourses).mockResolvedValue({ items: SAMPLE_COURSES });
+  vi.mocked(listCourseStatuses).mockResolvedValue({
+    items: [
+      {
+        courseId: 100,
+        applicationCount: 3,
+        guaranteedCount: 1,
+        selectionStage: "not_drawn",
+        selectionSummary: null,
+      },
+      {
+        courseId: 101,
+        applicationCount: 12,
+        guaranteedCount: 0,
+        selectionStage: "closed",
+        selectionSummary: null,
+      },
+    ],
   });
-  vi.mocked(listSelections).mockResolvedValue({ items: [] });
   vi.mocked(getLottery).mockResolvedValue(BEFORE_DRAW);
   vi.mocked(runLottery).mockResolvedValue(AFTER_DRAW);
   vi.mocked(closeSelection).mockResolvedValue(undefined);
 });
 
-test("강좌를 고르면 강좌명 제목·우선 배정 안내·3칸 목록이 보이고 시작과 멈춤으로 추첨한다", async () => {
+test("왼쪽 강좌 목록과 3열 보드가 열리고 추첨 시작·멈춤으로 결과를 확정한다", async () => {
   const user = userEvent.setup();
-  renderPage();
+  renderPage(true);
 
-  const select = await screen.findByLabelText("강좌");
-  await user.selectOptions(select, "100");
-
+  expect(
+    await screen.findByRole("tab", { name: "추첨 남음 (1)" }),
+  ).toHaveAttribute("aria-selected", "true");
+  expect(
+    screen.getByRole("tab", { name: "추첨 끝남 (1)" }),
+  ).toBeInTheDocument();
   expect(
     await screen.findByRole("heading", { level: 2, name: "서예 초급 1반" }),
   ).toBeInTheDocument();
 
+  // 추첨 전에는 선발 마감이 비활성이고 당첨자 칸은 빈 상태 안내를 보여 준다
+  expect(screen.getByRole("button", { name: "선발 마감" })).toBeDisabled();
   const applicants = screen.getByRole("region", { name: "신청자" });
-  expect(
-    within(applicants).getByText("우선 배정 1명은 추첨 없이 당첨자에 있습니다"),
-  ).toBeInTheDocument();
+  expect(within(applicants).getByText("김반장")).toBeInTheDocument();
+  expect(within(applicants).getByText("우선")).toBeInTheDocument();
 
   const winners = screen.getByRole("region", { name: "당첨자" });
-  expect(within(winners).getByText("김반장 (M001)")).toBeInTheDocument();
-  expect(within(winners).getByText("우선")).toBeInTheDocument();
-  expect(winners.querySelector("ol")).toBeNull();
+  expect(within(winners).getByText("아직 추첨 전입니다.")).toBeInTheDocument();
 
-  await user.click(screen.getByRole("button", { name: "시작" }));
+  // 추첨 시작 -> 섞는 중 -> 멈춤
+  await user.click(screen.getByRole("button", { name: "추첨 시작" }));
   const waitlistedDuring = screen.getByRole("region", { name: "대기자" });
-  expect(applicants).not.toHaveAttribute("data-shuffling", "true");
   expect(winners).toHaveAttribute("data-shuffling", "true");
   expect(waitlistedDuring).toHaveAttribute("data-shuffling", "true");
-  expect(within(winners).getByText("섞는 중")).toBeInTheDocument();
-  expect(within(waitlistedDuring).getByText("섞는 중")).toBeInTheDocument();
+  expect(within(winners).getByText("김반장")).toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "멈춤" }));
-
   expect(runLottery).toHaveBeenCalledWith(100);
 
   const waitlisted = screen.getByRole("region", { name: "대기자" });
-  expect(waitlisted.querySelector("ol")).not.toBeNull();
-  expect(within(waitlisted).getByText("박대기 (M003)")).toBeInTheDocument();
+  expect(within(waitlisted).getByText("박대기")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "다시 추첨" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "선발 마감" })).toBeEnabled();
 });
 
-test("추첨 뒤 선발 마감과 다시 추첨 확인 대화상자가 동작한다", async () => {
+test("추첨 뒤 선발 마감 확인 대화상자에서 취소·마감이 동작한다", async () => {
   const user = userEvent.setup();
   vi.mocked(getLottery).mockResolvedValue(AFTER_DRAW);
-  renderPage();
+  renderPage(true);
 
-  await user.selectOptions(await screen.findByLabelText("강좌"), "100");
   await user.click(await screen.findByRole("button", { name: "선발 마감" }));
 
   const dialog = screen.getByRole("dialog", {
     name: "서예 초급 1반의 선발을 마감할까요?",
   });
-  expect(
-    within(dialog).getByRole("button", { name: "그만두기" }),
-  ).toHaveFocus();
+  expect(within(dialog).getByRole("button", { name: "취소" })).toHaveFocus();
 
   await user.click(within(dialog).getByRole("button", { name: "선발 마감" }));
   expect(closeSelection).toHaveBeenCalledWith(100);
 });
 
-test("추첨 권한이 없으면 버튼을 숨기고 결과 보기 안내를 띄운다", async () => {
-  const user = userEvent.setup();
+test("접속 PC에서는 조회 안내만 띄우고 동작 버튼과 신청자 우선 배지를 숨긴다", async () => {
   vi.mocked(getLottery).mockResolvedValue({
-    ...BEFORE_DRAW,
+    ...AFTER_DRAW,
     canDraw: false,
   });
-  renderPage();
+  renderPage(false);
 
-  await user.selectOptions(await screen.findByLabelText("강좌"), "100");
   expect(
-    await screen.findByText(
-      "추첨과 선발 마감은 호스트 PC에서 관리자·직원이 합니다. 이 화면에서는 결과만 봅니다.",
-    ),
+    await screen.findByText(/접속 PC에서는 추첨 결과를 실시간으로 조회/),
   ).toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: "시작" }),
+    await screen.findByRole("heading", { level: 2, name: "서예 초급 1반" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "추첨 시작" }),
   ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "선발 마감" }),
+  ).not.toBeInTheDocument();
+
+  const applicants = screen.getByRole("region", { name: "신청자" });
+  expect(within(applicants).queryByText("우선")).not.toBeInTheDocument();
+  const winners = screen.getByRole("region", { name: "당첨자" });
+  expect(within(winners).getByText("우선")).toBeInTheDocument();
 });

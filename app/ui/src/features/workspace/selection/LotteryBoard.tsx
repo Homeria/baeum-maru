@@ -1,15 +1,11 @@
 import { useRef } from "react";
-import type { CourseLotteryResponse } from "../../../api/generated/CourseLotteryResponse";
-import type { SelectionStageCode } from "../../../api/generated/SelectionStageCode";
+import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
-import {
-  StatusPill,
-  type StatusPillTone,
-} from "../../../components/ui/StatusPill";
-import { STAGE_LABELS } from "../courses";
+import { StatusPill } from "../../../components/ui/StatusPill";
+import { courseName, scheduleSummary } from "../courses";
 import { EntrantColumn } from "./EntrantColumn";
 import {
   drawPool,
@@ -23,31 +19,35 @@ import { useLotteryBoard } from "./useLotteryBoard";
 /** {@link LotteryBoard}의 속성. */
 export interface LotteryBoardProps {
   termId: number;
-  courseId: number;
-  /** 화면 위에 보여 줄 강좌 이름. 예: 서예 초급 1반 */
-  courseName: string;
+  course: CourseResponse;
+  /** 현재 탭 목록에서의 순서(1부터). */
+  position: number;
+  /** 현재 탭 목록의 전체 강좌 수. */
+  totalInTab: number;
+  /** 다음 강좌. 있으면 헤더에 `다음 강좌: ... >` 버튼을 둔다. */
+  nextCourse: CourseResponse | null;
+  onSelectCourse: (id: number) => void;
+  /** 섞는 중 여부가 바뀔 때 왼쪽 목록 잠금을 위해 알린다. */
+  onShufflingChange?: (shuffling: boolean) => void;
+  /** 선발 마감을 마쳤을 때 호출된다. */
+  onClosed?: () => void;
 }
-
-const STAGE_TONE: Record<SelectionStageCode, StatusPillTone> = {
-  not_drawn: "neutral",
-  drawn: "primary",
-  closed: "ok",
-};
 
 /**
  * 강좌 하나의 추첨 보드. 신청자, 당첨자, 대기자 세 칸 카드로 구성한다.
  *
- * 시작을 누르면 신청자 목록을 0.25초마다 섞어 보여 준다. 멈춤을 누르면 호스트가 그 순간
- * 순서를 정하고(ADR 0016), 신청자 목록이 그 순서로 멈춘 뒤 앞에서 정원만큼 당첨, 나머지는
- * 그 순서대로 대기가 된다(BR-S7). 화면은 결과를 계산하지 않는다.
- *
- * 자리 보장 신청(BR-S4)은 추첨하지 않아 신청자 목록에서 빠지고, 당첨자 목록 맨 위에 늘
- * 고정된다. 옅은 바탕과 "우선" 꼬리표로 표시하고 사유 이름은 보이지 않는다(BR-S15).
+ * 추첨 시작을 누르면 우선 배정 외 신청자들이 당첨자·대기자 칸으로 빠르게 섞이고,
+ * 멈춤을 누른 순간 호스트가 최종 순서를 확정한다(ADR 0016).
  */
 export function LotteryBoard({
   termId,
-  courseId,
-  courseName,
+  course,
+  position,
+  totalInTab,
+  nextCourse,
+  onSelectCourse,
+  onShufflingChange,
+  onClosed,
 }: LotteryBoardProps) {
   const {
     lottery,
@@ -59,169 +59,233 @@ export function LotteryBoard({
     draw,
     close,
     start,
-  } = useLotteryBoard(termId, courseId);
+  } = useLotteryBoard(termId, course.id, onShufflingChange);
   const cancelAskRef = useRef<HTMLButtonElement>(null);
+  const title = courseName(course);
 
   if (lottery.isPending) {
-    return <NoticeBanner message="추첨 화면을 불러오는 중입니다…" />;
+    return (
+      <Card>
+        <NoticeBanner message="추첨 화면을 불러오는 중입니다…" />
+      </Card>
+    );
   }
   if (lottery.isError) {
     return (
-      <NoticeBanner
-        tone="error"
-        message={lottery.error.message}
-        actionLabel="다시 해 보기"
-        onAction={() => void lottery.refetch()}
-      />
+      <Card>
+        <NoticeBanner
+          tone="error"
+          message={lottery.error.message}
+          actionLabel="다시 해 보기"
+          onAction={() => void lottery.refetch()}
+        />
+      </Card>
     );
   }
 
   const data = lottery.data;
-  const applicants = drawPool(data.entrants);
   const guaranteedCount = guaranteedOf(data.entrants).length;
-  // 섞는 동안에는 신청자 칸은 고정하고 당첨자·대기자 칸이 실시간으로 섞인다
+  const generalCount = drawPool(data.entrants).length;
   const result = resultColumns(data, shown);
   const buttons = lotteryButtons(data);
+  const summary = scheduleSummary(course.schedules, false);
+  const subtitleParts = [
+    summary.times,
+    summary.room,
+    `우선 ${guaranteedCount}`,
+    `일반 ${generalCount}`,
+  ].filter(Boolean);
+
+  const waitExpected = Math.max(0, data.entrants.length - data.capacity);
+  const winnerCountText =
+    data.stage === "not_drawn" && !shuffling && result.selected.length === 0
+      ? `0 / ${data.capacity}명`
+      : `${result.selected.length}명`;
+
+  const isReadOnlyView = !data.canDraw;
+
+  const footerMessage = isReadOnlyView
+    ? null
+    : data.stage === "closed"
+      ? "선발이 마감되었습니다. 대기자 연락과 포기 처리는 선발 결과 화면에서 진행합니다."
+      : shuffling
+        ? "신청자들이 당첨자·대기자 칸을 실시간으로 오가며 섞이고 있습니다. '멈춤'을 누르면 결과가 정해집니다."
+        : data.stage === "drawn"
+          ? "결과가 저장되었습니다. 확인 후 '선발 마감'을 누르세요. 마감 전에는 '다시 추첨'할 수 있습니다."
+          : buttons === "selectAll"
+            ? "신청자가 정원 이하라 추첨 없이 전원 당첨으로 바로 처리됩니다."
+            : "추첨 결과는 자동 저장되며 선발 결과 화면에서 연락할 수 있습니다.";
+
+  const progressText =
+    data.stage === "closed" && !isReadOnlyView
+      ? "마감 완료"
+      : `${totalInTab}개 중 ${position}번째`;
 
   return (
-    <section className={styles.board} aria-label={`${courseName} 추첨`}>
-      <div className={styles.boardHeader}>
-        <h2 className={styles.courseTitle}>{courseName}</h2>
-        <div className={styles.metaGroup}>
-          <span className={styles.meta}>정원 {data.capacity}명</span>
-          <StatusPill tone={STAGE_TONE[data.stage]}>
-            {STAGE_LABELS[data.stage]}
-          </StatusPill>
-        </div>
-      </div>
+    <Card padding="none" className={styles.boardCard}>
+      <section className={styles.board} aria-label={`${title} 추첨`}>
+        <div className={styles.boardHeader}>
+          <div className={styles.boardHeading}>
+            <h2 className={styles.courseTitle}>{title}</h2>
+            <p className={styles.courseSubtitle}>{subtitleParts.join(" · ")}</p>
+          </div>
 
-      <div className={styles.columns}>
-        <EntrantColumn
-          title="신청자"
-          entrants={applicants}
-          note={
-            guaranteedCount > 0
-              ? `우선 배정 ${guaranteedCount}명은 추첨 없이 당첨자에 있습니다`
-              : undefined
-          }
-          emptyText="추첨 대상 신청자가 없습니다."
-        />
-        <EntrantColumn
-          title="당첨자"
-          entrants={result.selected}
-          shuffling={shuffling}
-          highlightHeader
-          emptyText="아직 당첨자가 없습니다."
-        />
-        <EntrantColumn
-          title="대기자"
-          entrants={result.waitlisted}
-          shuffling={shuffling}
-          numbered
-          emptyText="대기자가 없습니다."
-        />
-      </div>
-
-      {error && <NoticeBanner tone="error" message={error} />}
-
-      {buttons === "overCapacity" ? (
-        <NoticeBanner
-          tone="error"
-          message={`우선 배정 신청 ${guaranteedCount}명이 정원 ${data.capacity}명보다 많아 추첨할 수 없습니다. 신청 탭에서 우선 배정을 줄이거나 강좌 탭에서 정원을 늘려 주세요.`}
-        />
-      ) : buttons === "none" ? (
-        <NoticeBanner message={noneHint(data)} />
-      ) : (
-        <Card>
-          <div className={styles.controls}>
-            <div className={styles.controlLeft}>
-              {buttons === "start" && (
-                <p className={styles.hint}>
-                  {shuffling
-                    ? "당첨자와 대기자 순서를 섞는 중입니다. 멈춤을 누르면 결과가 확정됩니다."
-                    : "시작을 누르면 당첨자·대기자 목록이 섞이고, 멈춤을 누른 순간 추첨이 실행됩니다."}
-                </p>
-              )}
-              {buttons === "selectAll" && (
-                <p className={styles.hint}>
-                  {guaranteedCount > 0
-                    ? "추첨할 신청자가 남은 자리 이하라 추첨 없이 모두 당첨입니다."
-                    : "신청자가 정원 이하라 추첨 없이 모두 당첨입니다."}
-                </p>
-              )}
-              {buttons === "redraw" && !shuffling && (
-                <p className={styles.hint}>
-                  추첨 결과를 확인한 뒤 선발을 마감하거나 다시 추첨할 수
-                  있습니다.
-                </p>
-              )}
-              {buttons === "redraw" && shuffling && (
-                <p className={styles.hint}>
-                  당첨자와 대기자 순서를 다시 섞는 중입니다. 멈춤을 누르면 새
-                  결과가 확정됩니다.
-                </p>
-              )}
-            </div>
-
-            <div className={styles.controlActions}>
-              {buttons === "start" && (
-                <Button
-                  variant="primary"
-                  className={styles.drawButton}
-                  busy={draw.isPending}
-                  busyLabel="뽑는 중…"
-                  onClick={() => (shuffling ? draw.mutate() : start(data))}
-                >
-                  {shuffling ? "멈춤" : "시작"}
-                </Button>
-              )}
-              {buttons === "selectAll" && (
-                <Button
-                  variant="primary"
-                  className={styles.drawButton}
-                  busy={draw.isPending}
-                  busyLabel="처리하는 중…"
-                  onClick={() => start(data)}
-                >
-                  전원 당첨
-                </Button>
-              )}
-              {buttons === "redraw" &&
-                (shuffling ? (
-                  <Button
-                    variant="primary"
-                    className={styles.drawButton}
-                    busy={draw.isPending}
-                    busyLabel="뽑는 중…"
-                    onClick={() => draw.mutate()}
-                  >
-                    멈춤
-                  </Button>
-                ) : (
-                  <>
+          {!isReadOnlyView && (
+            <div className={styles.boardActions}>
+              {data.stage === "closed" ? (
+                <StatusPill tone="ok">선발 마감</StatusPill>
+              ) : buttons === "overCapacity" ? null : (
+                <>
+                  {shuffling ? (
                     <Button
+                      type="button"
+                      variant="dangerSolid"
+                      busy={draw.isPending}
+                      busyLabel="뽑는 중…"
+                      onClick={() => draw.mutate()}
+                    >
+                      멈춤
+                    </Button>
+                  ) : buttons === "start" ? (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      busy={draw.isPending}
+                      busyLabel="뽑는 중…"
+                      onClick={() => start(data)}
+                    >
+                      추첨 시작
+                    </Button>
+                  ) : buttons === "selectAll" ? (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      busy={draw.isPending}
+                      busyLabel="처리하는 중…"
+                      onClick={() => start(data)}
+                    >
+                      전원 당첨
+                    </Button>
+                  ) : buttons === "redraw" ? (
+                    <Button
+                      type="button"
                       variant="secondary"
+                      disabled={close.isPending}
                       onClick={() => setAsking("redraw")}
                     >
                       다시 추첨
                     </Button>
+                  ) : null}
+
+                  {buttons !== "none" && (
                     <Button
-                      variant="primary"
+                      type="button"
+                      variant={
+                        data.stage === "drawn" && !shuffling
+                          ? "primary"
+                          : "secondary"
+                      }
+                      disabled={
+                        data.stage !== "drawn" ||
+                        shuffling ||
+                        draw.isPending ||
+                        close.isPending
+                      }
                       onClick={() => setAsking("close")}
                     >
                       선발 마감
                     </Button>
-                  </>
-                ))}
+                  )}
+
+                  {nextCourse && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={shuffling || draw.isPending || close.isPending}
+                      onClick={() => onSelectCourse(nextCourse.id)}
+                    >
+                      {`다음 강좌: ${courseName(nextCourse)} >`}
+                    </Button>
+                  )}
+                </>
+              )}
             </div>
+          )}
+        </div>
+
+        {error && (
+          <div className={styles.alertWrap}>
+            <NoticeBanner tone="error" message={error} />
           </div>
-        </Card>
-      )}
+        )}
+
+        {buttons === "overCapacity" && (
+          <div className={styles.alertWrap}>
+            <NoticeBanner
+              tone="error"
+              message={`우선 배정 신청 ${guaranteedCount}명이 정원 ${data.capacity}명보다 많아 추첨할 수 없습니다. 신청 탭에서 우선 배정을 줄이거나 강좌 탭에서 정원을 늘려 주세요.`}
+            />
+          </div>
+        )}
+
+        {data.entrants.length === 0 && (
+          <div className={styles.alertWrap}>
+            <NoticeBanner message="추첨할 신청이 없습니다." />
+          </div>
+        )}
+
+        <div className={styles.columns}>
+          <EntrantColumn
+            title="신청자"
+            variant="applicants"
+            entrants={data.entrants}
+            showPriorityBadge={!isReadOnlyView}
+            emptyText="신청자가 없습니다."
+          />
+          <EntrantColumn
+            title="당첨자"
+            variant="winners"
+            entrants={result.selected}
+            countText={winnerCountText}
+            shuffling={shuffling}
+            showPriorityBadge
+            emptyTitle="아직 추첨 전입니다."
+            emptyText={
+              guaranteedCount > 0
+                ? `'추첨 시작'을 누르면 신청자 목록이 섞이고, 멈추는 순간 우선 ${guaranteedCount}명 포함 ${data.capacity}명이 이곳에 채워집니다.`
+                : `'추첨 시작'을 누르면 신청자 목록이 섞이고, 멈추는 순간 ${data.capacity}명이 이곳에 채워집니다.`
+            }
+          />
+          <EntrantColumn
+            title="대기자"
+            variant="waitlisted"
+            entrants={result.waitlisted}
+            shuffling={shuffling}
+            emptyTitle="추첨 대기 중"
+            emptyText={
+              waitExpected > 0
+                ? `당첨되지 않은 나머지 ${waitExpected}명이 순서대로 대기 순번을 받습니다.`
+                : "대기자가 없습니다."
+            }
+          />
+        </div>
+
+        <div className={styles.boardFooter}>
+          {footerMessage ? (
+            <>
+              <p className={styles.footerText}>{footerMessage}</p>
+              <span className={styles.footerProgress}>{progressText}</span>
+            </>
+          ) : (
+            <span className={styles.footerProgress}>{progressText}</span>
+          )}
+        </div>
+      </section>
 
       <ModalDialog
         open={asking === "redraw"}
         size="sm"
-        title={`${courseName}을(를) 다시 추첨할까요?`}
+        title={`${title}을(를) 다시 추첨할까요?`}
         busy={draw.isPending}
         initialFocusRef={cancelAskRef}
         onClose={() => setAsking(null)}
@@ -233,7 +297,7 @@ export function LotteryBoard({
               disabled={draw.isPending}
               onClick={() => setAsking(null)}
             >
-              그만두기
+              취소
             </Button>
             <Button
               variant="dangerSolid"
@@ -258,7 +322,7 @@ export function LotteryBoard({
       <ModalDialog
         open={asking === "close"}
         size="sm"
-        title={`${courseName}의 선발을 마감할까요?`}
+        title={`${title}의 선발을 마감할까요?`}
         busy={close.isPending}
         initialFocusRef={cancelAskRef}
         onClose={() => setAsking(null)}
@@ -270,13 +334,17 @@ export function LotteryBoard({
               disabled={close.isPending}
               onClick={() => setAsking(null)}
             >
-              그만두기
+              취소
             </Button>
             <Button
               variant="dangerSolid"
               busy={close.isPending}
               busyLabel="마감하는 중…"
-              onClick={() => close.mutate()}
+              onClick={() =>
+                close.mutate(undefined, {
+                  onSuccess: () => onClosed?.(),
+                })
+              }
             >
               선발 마감
             </Button>
@@ -288,17 +356,6 @@ export function LotteryBoard({
           message="마감하면 다시 추첨할 수 없습니다."
         />
       </ModalDialog>
-    </section>
+    </Card>
   );
-}
-
-/** 버튼이 없을 때 까닭. */
-function noneHint(lottery: CourseLotteryResponse): string {
-  if (lottery.stage === "closed") {
-    return "선발을 마감했습니다.";
-  }
-  if (!lottery.canDraw) {
-    return "추첨과 선발 마감은 호스트 PC에서 관리자·직원이 합니다. 이 화면에서는 결과만 봅니다.";
-  }
-  return "추첨할 신청이 없습니다.";
 }

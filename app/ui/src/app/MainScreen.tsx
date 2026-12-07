@@ -224,6 +224,10 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
         headerActions={
           menu === "courses" ? (
             <CourseViewToggle value={courseView} onChange={setCourseView} />
+          ) : menu === "selection" && !host ? (
+            <StatusPill tone="neutral">
+              접속 PC · 추첨과 마감은 호스트 PC에서만 실행합니다
+            </StatusPill>
           ) : undefined
         }
         organizationName={organizationName}
@@ -255,7 +259,7 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
         ) : menu === "intake" && canIntake ? (
           <IntakePage />
         ) : menu === "selection" ? (
-          <SelectionPage />
+          <SelectionPage isHost={host} />
         ) : menu === "selectionResults" ? (
           <SelectionResultsPage />
         ) : menu === "terms" ? (

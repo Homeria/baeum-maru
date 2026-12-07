@@ -13,7 +13,11 @@ import {
 /**
  * 강좌 하나의 추첨 조회, 섞기 타이머, 추첨·마감 변이와 확인 창 상태.
  */
-export function useLotteryBoard(termId: number, courseId: number) {
+export function useLotteryBoard(
+  termId: number,
+  courseId: number,
+  onShufflingChange?: (shuffling: boolean) => void,
+) {
   const queryClient = useQueryClient();
   const lottery = useQuery({
     queryKey: ["lottery", courseId],
@@ -23,7 +27,12 @@ export function useLotteryBoard(termId: number, courseId: number) {
   const [shown, setShown] = useState<readonly EntrantResponse[] | null>(null);
   const [asking, setAsking] = useState<"redraw" | "close" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lastDrawnAt, setLastDrawnAt] = useState<Date | null>(null);
   const shuffling = shown !== null;
+
+  useEffect(() => {
+    onShufflingChange?.(shuffling);
+  }, [shuffling, onShufflingChange]);
 
   useEffect(() => {
     if (!shuffling) {
@@ -36,8 +45,10 @@ export function useLotteryBoard(termId: number, courseId: number) {
   }, [shuffling]);
 
   const afterChange = () => {
+    void queryClient.invalidateQueries({
+      queryKey: ["course-statuses", termId],
+    });
     void queryClient.invalidateQueries({ queryKey: ["selections", termId] });
-    // 신청 탭의 신청 목록과 고를 수 있는 강좌가 바뀐다
     void queryClient.invalidateQueries({ queryKey: ["applications"] });
   };
 
@@ -47,6 +58,7 @@ export function useLotteryBoard(termId: number, courseId: number) {
       queryClient.setQueryData(["lottery", courseId], result);
       setShown(null);
       setAsking(null);
+      setLastDrawnAt(new Date());
       afterChange();
     },
     onError: (failure) => {
@@ -87,6 +99,7 @@ export function useLotteryBoard(termId: number, courseId: number) {
     asking,
     setAsking,
     error,
+    lastDrawnAt,
     draw,
     close,
     start,

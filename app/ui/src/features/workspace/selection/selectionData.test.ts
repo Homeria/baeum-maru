@@ -6,9 +6,11 @@ import {
   drawPool,
   entrantLabel,
   guaranteedOf,
-  remainingSeats,
+  isCourseDone,
   lotteryButtons,
+  lotteryCourseBadge,
   needsShuffle,
+  remainingSeats,
   resultColumns,
   shuffled,
   splitResult,
@@ -162,11 +164,11 @@ describe("자리 보장(BR-S4, BR-S5)", () => {
     expect(remainingSeats(current)).toBe(2);
   });
 
-  test("추첨 전과 섞는 중에도 자리 보장은 당첨자 칸 맨 위에 고정된다", () => {
+  test("추첨 전에는 빈 상태를 보이고 섞는 중에는 자리 보장을 당첨자 맨 위에 고정한다", () => {
     const current = lottery({ capacity: 3, entrants: withGuaranteed(5, 1) });
 
     const before = resultColumns(current, null);
-    expect(before.selected.map((e) => e.applicationId)).toEqual([1]);
+    expect(before.selected).toEqual([]);
     expect(before.waitlisted).toEqual([]);
 
     const pool = drawPool(current.entrants).slice().reverse();
@@ -196,5 +198,46 @@ describe("자리 보장(BR-S4, BR-S5)", () => {
     expect(remainingSeats(current)).toBe(0);
     expect(lotteryButtons(current)).toBe("overCapacity");
     expect(lotteryButtons({ ...current, canDraw: false })).toBe("overCapacity");
+  });
+});
+
+describe("강좌 목록 버킷과 상태 배지", () => {
+  test("마감된 강좌만 끝남 탭에 들어가고 정원 이하면 전원 당첨 배지를 준다", () => {
+    expect(isCourseDone("not_drawn")).toBe(false);
+    expect(isCourseDone("drawn")).toBe(false);
+    expect(isCourseDone("closed")).toBe(true);
+
+    expect(
+      lotteryCourseBadge(
+        {
+          courseId: 1,
+          applicationCount: 12,
+          guaranteedCount: 0,
+          selectionStage: "closed",
+          selectionSummary: null,
+        },
+        15,
+        false,
+      ),
+    ).toEqual({ label: "전원 당첨", tone: "ok" });
+
+    expect(
+      lotteryCourseBadge(
+        {
+          courseId: 1,
+          applicationCount: 22,
+          guaranteedCount: 2,
+          selectionStage: "closed",
+          selectionSummary: null,
+        },
+        15,
+        false,
+      ),
+    ).toEqual({ label: "선발 마감", tone: "ok" });
+
+    expect(lotteryCourseBadge(undefined, 15, true)).toEqual({
+      label: "섞는 중",
+      tone: "primary",
+    });
   });
 });
