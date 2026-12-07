@@ -2,7 +2,6 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { PriorityReasonResponse } from "../../../api/generated/PriorityReasonResponse";
 import { NO_FORM_ERRORS } from "../../../api/formErrors";
-import { Drawer } from "../../../components/overlay/Drawer";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
@@ -30,16 +29,16 @@ import styles from "./PriorityReasonsPage.module.css";
 export interface PriorityReasonFormProps {
   /** 고칠 사유. 없으면 새 사유 등록. */
   editing?: PriorityReasonResponse;
-  /** 저장이나 등록을 끝낸 뒤 서랍을 닫으며 알림 문구를 넘긴다. */
+  /** 저장이나 등록을 끝낸 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
   onSaved: (notice: string) => void;
-  /** 사유를 지운 뒤 서랍을 닫으며 알림 문구를 넘긴다. */
+  /** 사유를 지운 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
   onDeleted?: (notice: string) => void;
-  /** 저장하지 않고 서랍을 닫는다. */
+  /** 저장하지 않고 대화상자를 닫는다. */
   onClose: () => void;
 }
 
 /**
- * 우선 배정 사유 등록과 고치기를 맡는 오른쪽 편집 서랍(BR-S10, BR-S11).
+ * 우선 배정 사유 등록과 고치기를 맡는 모달 대화상자(BR-S10, BR-S11).
  *
  * 신청에 붙인 적이 있는 사유는 지울 수 없고 이름만 고칠 수 있다. 호스트가 막는다.
  */
@@ -119,6 +118,7 @@ export function PriorityReasonForm({
     setErrors((current) => ({
       ...current,
       fields: { ...current.fields, [field]: undefined },
+      form: null,
     }));
   };
 
@@ -131,16 +131,18 @@ export function PriorityReasonForm({
   };
 
   return (
-    <Drawer
+    <ModalDialog
       open
+      size="md"
       title={editing ? "우선 배정 사유 고치기" : "새 우선 배정 사유"}
       subtitle={
-        editing ? editing.name : "우선 배정 이름과 방식을 골라 등록해 주세요"
+        editing ? editing.name : "우선 배정 이름과 방식을 골라 등록해 주세요."
       }
       isDirty={isDirty}
       busy={busy}
+      initialFocusRef={nameInput}
       onClose={onClose}
-      cancelLabel="그만두기"
+      cancelLabel="취소"
       footerLeft={
         editing ? (
           <Button
@@ -148,11 +150,11 @@ export function PriorityReasonForm({
             disabled={busy}
             onClick={() => setConfirmingDelete(true)}
           >
-            지우기
+            사유 삭제
           </Button>
         ) : undefined
       }
-      footerRight={
+      footer={
         <Button
           type="submit"
           form={formId}
@@ -161,7 +163,7 @@ export function PriorityReasonForm({
           busyLabel={editing ? "저장하는 중…" : "등록하는 중…"}
           disabled={remove.isPending}
         >
-          {editing ? "저장" : "등록"}
+          {editing ? "사유 저장" : "사유 등록"}
         </Button>
       }
     >
@@ -206,7 +208,7 @@ export function PriorityReasonForm({
       <ModalDialog
         open={Boolean(editing && confirmingDelete)}
         size="sm"
-        title={`${editing?.name ?? ""} 사유를 지울까요?`}
+        title={`${editing?.name ?? ""} 사유를 삭제할까요?`}
         busy={remove.isPending}
         initialFocusRef={cancelDeleteRef}
         onClose={() => setConfirmingDelete(false)}
@@ -218,27 +220,27 @@ export function PriorityReasonForm({
               disabled={remove.isPending}
               onClick={() => setConfirmingDelete(false)}
             >
-              그만두기
+              취소
             </Button>
             <Button
               variant="dangerSolid"
               busy={remove.isPending}
-              busyLabel="지우는 중…"
+              busyLabel="삭제하는 중…"
               onClick={() => {
                 if (editing) {
                   remove.mutate(editing.id);
                 }
               }}
             >
-              지우기
+              삭제
             </Button>
           </>
         }
       >
         <p className={styles.confirmText}>
-          지우면 되돌릴 수 없습니다. 계속할까요?
+          삭제하면 되돌릴 수 없습니다. 계속할까요?
         </p>
       </ModalDialog>
-    </Drawer>
+    </ModalDialog>
   );
 }
