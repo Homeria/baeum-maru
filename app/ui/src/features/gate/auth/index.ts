@@ -10,7 +10,7 @@ export { listLoginStaff, login } from "./api";
 export { pinConfirmError } from "./pinConfirm";
 export { recover } from "./recoveryApi";
 export { ROLE_LABELS, can, type Action } from "./roles";
-export { fetchSetupStatus, setup } from "./setupApi";
+export { fetchSetupStatus, setup, updateOrganization } from "./setupApi";
 export { useCan } from "./useCan";
 export { useIdleLock } from "./useIdleLock";
 export { useSession } from "./useSession";

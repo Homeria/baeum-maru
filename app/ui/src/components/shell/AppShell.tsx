@@ -84,6 +84,8 @@ export interface AppShellProps<K extends string> {
   headerActions?: ReactNode;
   /** 왼쪽 메뉴 맨 위 브랜드 아래에 둘 기관 이름. 없으면 배움마루만 보여 준다. */
   organizationName?: string | null;
+  /** 기관 이름 옆(또는 비었을 때 그 자리)에 둘 관리자 전용 동작 버튼. */
+  organizationAction?: ReactNode;
   /** 왼쪽 메뉴 맨 위 브랜드 아래에 둘 호스트 연결 상태. */
   hostStatus?: ReactNode;
   /** 왼쪽 메뉴 맨 아래에 둘 로그인 직원·잠금·로그아웃 영역. */
@@ -116,6 +118,7 @@ export function AppShell<K extends string>({
   headerStatus,
   headerActions,
   organizationName,
+  organizationAction,
   hostStatus,
   sidebarFooter,
   alerts = [],
@@ -180,10 +183,15 @@ export function AppShell<K extends string>({
                     배움마루
                   </span>
                 </div>
-                {organizationName && (
-                  <span className={styles.organizationName}>
-                    {organizationName}
-                  </span>
+                {(organizationName || organizationAction) && (
+                  <div className={styles.organizationRow}>
+                    {organizationName && (
+                      <span className={styles.organizationName}>
+                        {organizationName}
+                      </span>
+                    )}
+                    {organizationAction}
+                  </div>
                 )}
               </div>
               <button

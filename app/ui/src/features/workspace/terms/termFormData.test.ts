@@ -5,10 +5,14 @@ import {
   currentTerm,
   defaultConfirmationRequired,
   defaultTermSettings,
+  matchesTermFilter,
   termFormErrorsFrom,
   termFormValuesFrom,
   termPeriodLabel,
   termRuleSummary,
+  termSettingsSummary,
+  termShortPeriodLabel,
+  termStatus,
   toTermRequest,
   validateMaxApplications,
 } from "./termFormData";
@@ -181,6 +185,60 @@ describe("termPeriodLabel", () => {
     expect(termPeriodLabel(term(1, "2027년 1학기", "2027-09-01"))).toBe(
       "2027-09-01 ~ 2027-12-31",
     );
+  });
+});
+
+describe("termShortPeriodLabel", () => {
+  test("같은 해면 뒤쪽 연도를 줄이고 해가 바뀌면 연도를 함께 쓴다", () => {
+    expect(
+      termShortPeriodLabel({ startsOn: "2026-06-01", endsOn: "2026-08-31" }),
+    ).toBe("2026-06-01 ~ 08-31");
+    expect(
+      termShortPeriodLabel({ startsOn: "2026-12-01", endsOn: "2027-02-28" }),
+    ).toBe("2026-12-01 ~ 2027-02-28");
+  });
+});
+
+describe("termStatus와 matchesTermFilter", () => {
+  const upcoming = term(1, "예정 학기", "2026-09-01", { endsOn: "2026-11-30" });
+  const active = term(2, "진행 학기", "2026-06-01", { endsOn: "2026-08-31" });
+  const ended = term(3, "종료 학기", "2026-03-01", { endsOn: "2026-05-31" });
+  const today = "2026-07-15";
+
+  test("오늘 날짜 기준으로 예정·진행 중·종료를 나눈다", () => {
+    expect(termStatus(upcoming, today)).toBe("upcoming");
+    expect(termStatus(active, today)).toBe("active");
+    expect(termStatus(ended, today)).toBe("ended");
+  });
+
+  test("예정·진행 중과 종료 필터가 알맞게 걸러진다", () => {
+    expect(matchesTermFilter(upcoming, "open", today)).toBe(true);
+    expect(matchesTermFilter(active, "open", today)).toBe(true);
+    expect(matchesTermFilter(ended, "open", today)).toBe(false);
+    expect(matchesTermFilter(ended, "ended", today)).toBe(true);
+    expect(matchesTermFilter(active, "ended", today)).toBe(false);
+  });
+});
+
+describe("termSettingsSummary", () => {
+  test("켜진 규칙과 확정 받기만 모아 요약하고 모두 꺼져 있으면 규칙 없음", () => {
+    expect(
+      termSettingsSummary({
+        maxApplications: 4,
+        timeOverlapRule: true,
+        sameSubjectRule: true,
+        confirmationRequired: true,
+      }),
+    ).toBe("최대 4개 · 시간 겹침 금지 · 같은 과목 금지 · 확정 받기");
+
+    expect(
+      termSettingsSummary({
+        maxApplications: null,
+        timeOverlapRule: false,
+        sameSubjectRule: false,
+        confirmationRequired: false,
+      }),
+    ).toBe("규칙 없음");
   });
 });
 

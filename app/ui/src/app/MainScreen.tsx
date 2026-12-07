@@ -29,7 +29,12 @@ import {
   StaffAdminPage,
   type StaffAdminTab,
 } from "../features/workspace/staff";
+import {
+  OrganizationEditButton,
+  OrganizationNameDialog,
+} from "./OrganizationNameDialog";
 import { SystemPage, type SystemTab } from "./SystemPage";
+import { TermsScreen } from "./TermsScreen";
 
 type MenuKey =
   | "members"
@@ -38,6 +43,7 @@ type MenuKey =
   | "intake"
   | "selection"
   | "selectionResults"
+  | "terms"
   | "referenceData"
   | "staff"
   | "system";
@@ -49,6 +55,7 @@ const MENU_TITLES: Record<MenuKey, string> = {
   intake: "신규 접수",
   selection: "추첨",
   selectionResults: "선발 결과",
+  terms: "학기",
   referenceData: "기초 정보",
   staff: "직원 관리",
   system: "기기·백업",
@@ -61,6 +68,7 @@ const MENU_EDIT_ACTION: Partial<Record<MenuKey, Action>> = {
   applications: "takeApplications",
   selection: "runLottery",
   selectionResults: "recordWithdrawals",
+  terms: "editCourses",
   referenceData: "editReferenceData",
 };
 
@@ -74,8 +82,13 @@ export interface MainScreenProps {
 /** 로그인한 뒤의 메인 화면: 왼쪽 남색 메뉴, 작업 영역, 하단 고정 알림 띠. */
 export function MainScreen({ session, organizationName }: MainScreenProps) {
   const [menu, setMenu] = useState<MenuKey>("members");
+  const [courseLanding, setCourseLanding] = useState<{
+    termId: number;
+    notice: string;
+  } | null>(null);
   const [staffTab, setStaffTab] = useState<StaffAdminTab>("staff");
   const [systemTab, setSystemTab] = useState<SystemTab>("devices");
+  const [editingOrganization, setEditingOrganization] = useState(false);
   const [dismissedRequestCount, setDismissedRequestCount] = useState<
     number | null
   >(null);
@@ -85,6 +98,7 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
 
   const role = session.staff.role;
   const canIntake = can(role, "editMembers") && can(role, "takeApplications");
+  const canEditOrganization = can(role, "editOrganization");
   const manageStaff = can(role, "manageStaff");
   const manageDevices = can(role, "manageDevices");
   const manageBackups = can(role, "manageBackups");
@@ -118,6 +132,7 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
     {
       label: "기관 운영",
       items: [
+        { key: "terms", label: "학기" },
         { key: "referenceData", label: "기초 정보" },
         ...(manageStaff ? [{ key: "staff" as const, label: "직원 관리" }] : []),
         ...(manageSystem
@@ -189,37 +204,71 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
   const isViewOnly = editAction !== undefined && !can(role, editAction);
 
   return (
-    <AppShell
-      sections={sections}
-      selected={menu}
-      onSelect={setMenu}
-      pageTitle={MENU_TITLES[menu]}
-      headerStatus={isViewOnly ? <ViewOnlyNotice /> : undefined}
-      organizationName={organizationName}
-      hostStatus={<HostStatus connection={connection} />}
-      sidebarFooter={<SignedInStaff session={session} />}
-      alerts={alerts}
-      locked={session.locked}
-    >
-      {menu === "members" ? (
-        <MembersPage />
-      ) : menu === "courses" ? (
-        <CoursesPage />
-      ) : menu === "applications" ? (
-        <ApplicationsPage />
-      ) : menu === "intake" && canIntake ? (
-        <IntakePage />
-      ) : menu === "selection" ? (
-        <SelectionPage />
-      ) : menu === "selectionResults" ? (
-        <SelectionResultsPage />
-      ) : menu === "referenceData" ? (
-        <ReferenceDataPage />
-      ) : menu === "staff" && manageStaff ? (
-        <StaffAdminPage activeTab={staffTab} onTabChange={setStaffTab} />
-      ) : menu === "system" && manageSystem ? (
-        <SystemPage activeTab={systemTab} onTabChange={setSystemTab} />
-      ) : null}
-    </AppShell>
+    <>
+      <AppShell
+        sections={sections}
+        selected={menu}
+        onSelect={(next) => {
+          if (next !== "courses") {
+            setCourseLanding(null);
+          }
+          setMenu(next);
+        }}
+        pageTitle={MENU_TITLES[menu]}
+        headerStatus={isViewOnly ? <ViewOnlyNotice /> : undefined}
+        organizationName={organizationName}
+        organizationAction={
+          canEditOrganization ? (
+            <OrganizationEditButton
+              organizationName={organizationName}
+              onClick={() => setEditingOrganization(true)}
+            />
+          ) : undefined
+        }
+        hostStatus={<HostStatus connection={connection} />}
+        sidebarFooter={<SignedInStaff session={session} />}
+        alerts={alerts}
+        locked={session.locked}
+      >
+        {menu === "members" ? (
+          <MembersPage />
+        ) : menu === "courses" ? (
+          <CoursesPage
+            key={courseLanding ? `term-${courseLanding.termId}` : "courses"}
+            initialTermId={courseLanding?.termId ?? null}
+            initialNotice={courseLanding?.notice ?? null}
+          />
+        ) : menu === "applications" ? (
+          <ApplicationsPage />
+        ) : menu === "intake" && canIntake ? (
+          <IntakePage />
+        ) : menu === "selection" ? (
+          <SelectionPage />
+        ) : menu === "selectionResults" ? (
+          <SelectionResultsPage />
+        ) : menu === "terms" ? (
+          <TermsScreen
+            onTermCreated={(termId, notice) => {
+              setCourseLanding({ termId, notice });
+              setMenu("courses");
+            }}
+          />
+        ) : menu === "referenceData" ? (
+          <ReferenceDataPage />
+        ) : menu === "staff" && manageStaff ? (
+          <StaffAdminPage activeTab={staffTab} onTabChange={setStaffTab} />
+        ) : menu === "system" && manageSystem ? (
+          <SystemPage activeTab={systemTab} onTabChange={setSystemTab} />
+        ) : null}
+      </AppShell>
+
+      {canEditOrganization && editingOrganization && (
+        <OrganizationNameDialog
+          initialName={organizationName ?? ""}
+          isFirstSet={!organizationName}
+          onClose={() => setEditingOrganization(false)}
+        />
+      )}
+    </>
   );
 }

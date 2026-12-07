@@ -3,12 +3,19 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import type { Session } from "../api/session";
+import { updateOrganization } from "../features/gate/auth";
 import { useIsHostPc } from "../features/gate/run-mode";
 import { listBackups } from "../features/workspace/backups";
 import { useChangeNotices } from "./changes/useChangeNotices";
 import { useOpenRequestCount } from "../features/workspace/devices";
 import { useHostVersion } from "./host/useHostVersion";
 import { MainScreen } from "./MainScreen";
+
+vi.mock("../features/gate/auth/setupApi", () => ({
+  fetchSetupStatus: vi.fn(),
+  setup: vi.fn(),
+  updateOrganization: vi.fn(),
+}));
 
 vi.mock("../features/gate/run-mode/useRunMode", () => ({
   useIsHostPc: vi.fn(),
@@ -34,7 +41,35 @@ vi.mock("../features/workspace/members/MembersPage", () => ({
   MembersPage: () => <p>회원 화면</p>,
 }));
 vi.mock("../features/workspace/courses/CoursesPage", () => ({
-  CoursesPage: () => <p>강좌 화면</p>,
+  CoursesPage: ({
+    initialTermId,
+    initialNotice,
+  }: {
+    initialTermId?: number | null;
+    initialNotice?: string | null;
+  }) => (
+    <p>
+      강좌 화면{initialTermId ? `: ${initialTermId}` : ""}
+      {initialNotice ? ` (${initialNotice})` : ""}
+    </p>
+  ),
+}));
+vi.mock("./TermsScreen", () => ({
+  TermsScreen: ({
+    onTermCreated,
+  }: {
+    onTermCreated: (termId: number, notice: string) => void;
+  }) => (
+    <div>
+      <p>학기 화면</p>
+      <button
+        type="button"
+        onClick={() => onTermCreated(9, "준비했습니다: 2027년 1학기")}
+      >
+        새 학기 완료
+      </button>
+    </div>
+  ),
 }));
 vi.mock("../features/workspace/intake/IntakePage", () => ({
   IntakePage: () => <p>신규 접수 화면</p>,
@@ -111,6 +146,13 @@ test("관리자 메뉴·기관 이름·연결 끊김·기기 승인 요청 하�
   await user.click(within(nav).getByRole("button", { name: "신규 접수" }));
   expect(screen.getByText("신규 접수 화면")).toBeInTheDocument();
 
+  await user.click(within(nav).getByRole("button", { name: "학기" }));
+  expect(screen.getByText("학기 화면")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "새 학기 완료" }));
+  expect(
+    screen.getByText("강좌 화면: 9 (준비했습니다: 2027년 1학기)"),
+  ).toBeInTheDocument();
+
   await user.click(screen.getByRole("button", { name: "확인하기" }));
   expect(screen.getByText("기기·백업 화면: devices")).toBeInTheDocument();
 });
@@ -144,5 +186,76 @@ test("조회 전용 역할에게는 직원 관리·기기·백업·신규 접수
   expect(screen.getByText("호스트 PC · 0.1.0")).toBeInTheDocument();
   expect(
     screen.getByText("지금 역할로는 보기만 할 수 있습니다"),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /기관 이름/ }),
+  ).not.toBeInTheDocument();
+});
+
+test("관리자는 왼쪽 메뉴 기관 이름 옆 버튼으로 기관 이름을 고치거나 넣을 수 있다 (BR-O1)", async () => {
+  const user = userEvent.setup();
+  vi.mocked(useIsHostPc).mockReturnValue(true);
+  vi.mocked(useChangeNotices).mockReturnValue("open");
+  vi.mocked(useOpenRequestCount).mockReturnValue(0);
+  vi.mocked(useHostVersion).mockReturnValue({
+    data: { hostVersion: "0.1.0", compatible: true },
+    isPending: false,
+    isError: false,
+  } as ReturnType<typeof useHostVersion>);
+  vi.mocked(listBackups).mockResolvedValue({
+    items: [],
+    lastFailure: null,
+    lastRestore: null,
+    secondLocation: {
+      path: null,
+      reachable: false,
+      lastCopiedAt: null,
+      changeable: false,
+    },
+  });
+  vi.mocked(updateOrganization).mockResolvedValue({
+    organizationName: "해오름 문화센터",
+  });
+
+  const { unmount } = renderMain(
+    {
+      token: "tok",
+      staff: { id: 1, name: "관리자1", role: "admin" },
+      locked: false,
+    },
+    "배움 문화센터",
+  );
+
+  await user.click(screen.getByRole("button", { name: "기관 이름 고치기" }));
+  const dialog = screen.getByRole("dialog", { name: "기관 이름 고치기" });
+  const input = within(dialog).getByLabelText("기관 이름");
+  expect(input).toHaveValue("배움 문화센터");
+
+  await user.clear(input);
+  await user.type(input, "   ");
+  await user.click(within(dialog).getByRole("button", { name: "저장" }));
+  expect(
+    within(dialog).getByText("기관 이름을 입력해 주세요"),
+  ).toBeInTheDocument();
+  expect(updateOrganization).not.toHaveBeenCalled();
+
+  await user.clear(input);
+  await user.type(input, "  해오름 문화센터  ");
+  await user.click(within(dialog).getByRole("button", { name: "저장" }));
+  expect(updateOrganization).toHaveBeenCalledWith({
+    organizationName: "해오름 문화센터",
+  });
+
+  unmount();
+  renderMain(
+    {
+      token: "tok",
+      staff: { id: 1, name: "관리자1", role: "admin" },
+      locked: false,
+    },
+    null,
+  );
+  expect(
+    screen.getByRole("button", { name: "기관 이름 넣기" }),
   ).toBeInTheDocument();
 });

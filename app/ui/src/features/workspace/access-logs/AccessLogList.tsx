@@ -31,15 +31,23 @@ export function AccessLogList() {
     {
       key: "occurredAt",
       header: "시각",
-      width: "200px",
+      width: "210px",
       isRowHeader: true,
-      render: (item) => formatLocalDateTime(item.occurredAt),
+      render: (item) => (
+        <span className={styles.nowrapCell}>
+          {formatLocalDateTime(item.occurredAt)}
+        </span>
+      ),
     },
     {
       key: "staffName",
       header: "직원",
-      width: "180px",
-      render: (item) => item.staffName ?? "(고른 직원 없음)",
+      width: "22%",
+      render: (item) => (
+        <span className={styles.nowrapCell}>
+          {item.staffName ?? "(고른 직원 없음)"}
+        </span>
+      ),
     },
     {
       key: "deviceName",
@@ -49,11 +57,13 @@ export function AccessLogList() {
     {
       key: "event",
       header: "일",
-      width: "180px",
+      width: "220px",
       render: (item) => (
-        <StatusPill tone={isFailure(item.event) ? "bad" : "neutral"}>
-          {ACCESS_EVENT_LABELS[item.event]}
-        </StatusPill>
+        <span className={styles.nowrapCell}>
+          <StatusPill tone={isFailure(item.event) ? "bad" : "neutral"}>
+            {ACCESS_EVENT_LABELS[item.event]}
+          </StatusPill>
+        </span>
       ),
     },
   ];

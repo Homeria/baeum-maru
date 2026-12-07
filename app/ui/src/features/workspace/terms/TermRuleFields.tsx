@@ -1,6 +1,5 @@
-import type { Ref } from "react";
+import { useId, type Ref } from "react";
 import { Checkbox } from "../../../components/ui/Checkbox";
-import { TextField } from "../../../components/ui/TextField";
 import {
   MAX_APPLICATIONS_MAX,
   MAX_APPLICATIONS_MIN,
@@ -33,39 +32,72 @@ export function TermRuleFields({
   onChangeSameSubject,
   onChangeMaxApplications,
 }: TermRuleFieldsProps) {
+  const titleId = useId();
+  const maxId = useId();
+  const hintId = `${maxId}-hint`;
+  const errorId = maxApplicationsError ? `${maxId}-error` : undefined;
+  const describedBy = [hintId, errorId].filter(Boolean).join(" ");
+
   return (
-    <fieldset className={styles.ruleGroup}>
-      <legend className={styles.ruleLegend}>신청 규칙</legend>
+    <div role="group" aria-labelledby={titleId} className={styles.sectionBox}>
+      <p id={titleId} className={styles.sectionTitle}>
+        신청 규칙
+      </p>
 
-      <Checkbox
-        label="시간 겹침 금지"
-        description="수업 시간이 겹치는 강좌를 함께 신청하지 못하게 합니다."
-        checked={values.timeOverlapRule}
-        disabled={disabled}
-        onChange={(event) => onChangeTimeOverlap(event.target.checked)}
-      />
+      <div className={styles.maxField}>
+        <label htmlFor={maxId} className={styles.fieldLabel}>
+          회원당 최대 신청 수
+        </label>
+        <div
+          className={[
+            styles.suffixInput,
+            maxApplicationsError ? styles.suffixInputError : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        >
+          <input
+            ref={maxApplicationsRef}
+            id={maxId}
+            type="number"
+            inputMode="numeric"
+            min={MAX_APPLICATIONS_MIN}
+            max={MAX_APPLICATIONS_MAX}
+            placeholder="제한 없음"
+            aria-invalid={maxApplicationsError ? true : undefined}
+            aria-describedby={describedBy}
+            className={styles.maxInput}
+            value={values.maxApplications}
+            onChange={(event) => onChangeMaxApplications(event.target.value)}
+          />
+          <span className={styles.suffix} aria-hidden="true">
+            개 강좌
+          </span>
+        </div>
+        <p id={hintId} className={styles.fieldHint}>
+          {`${MAX_APPLICATIONS_MIN}~${MAX_APPLICATIONS_MAX}, 비우면 제한 없음`}
+        </p>
+        {maxApplicationsError && (
+          <p id={errorId} className={styles.fieldError} role="alert">
+            {maxApplicationsError}
+          </p>
+        )}
+      </div>
 
-      <Checkbox
-        label="같은 과목 중복 금지"
-        description="같은 과목은 수준이나 반이 달라도 하나만 신청하게 합니다."
-        checked={values.sameSubjectRule}
-        disabled={disabled}
-        onChange={(event) => onChangeSameSubject(event.target.checked)}
-      />
-
-      <TextField
-        ref={maxApplicationsRef}
-        label="최대 신청 개수"
-        type="number"
-        inputMode="numeric"
-        min={MAX_APPLICATIONS_MIN}
-        max={MAX_APPLICATIONS_MAX}
-        placeholder="제한 없음"
-        hint={`한 회원이 이 학기에 신청할 수 있는 강좌 수(${MAX_APPLICATIONS_MIN}~${MAX_APPLICATIONS_MAX}). 비워 두면 제한 없음입니다.`}
-        value={values.maxApplications}
-        onChange={(event) => onChangeMaxApplications(event.target.value)}
-        error={maxApplicationsError}
-      />
-    </fieldset>
+      <div className={styles.ruleChecks}>
+        <Checkbox
+          label="같은 과목 중복 신청 막기"
+          checked={values.sameSubjectRule}
+          disabled={disabled}
+          onChange={(event) => onChangeSameSubject(event.target.checked)}
+        />
+        <Checkbox
+          label="수업 시간이 겹치는 강좌는 함께 신청하지 못하게 막기"
+          checked={values.timeOverlapRule}
+          disabled={disabled}
+          onChange={(event) => onChangeTimeOverlap(event.target.checked)}
+        />
+      </div>
+    </div>
   );
 }

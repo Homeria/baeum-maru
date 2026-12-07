@@ -228,6 +228,13 @@ export function TermSetupDialog({
   const coursesNextDisabled =
     sourceTermId !== null && (courses.isPending || courses.isError);
 
+  const prevLabel =
+    step === "courses"
+      ? "< 이전: 학기 정보"
+      : hasPastTerms
+        ? "< 이전: 강좌 가져오기"
+        : "< 이전: 학기 정보";
+
   return (
     <ModalDialog
       open
@@ -236,60 +243,51 @@ export function TermSetupDialog({
       busy={save.isPending}
       initialFocusRef={nameInputRef}
       onClose={onCancel}
+      cancelLabel="취소"
+      footerLeft={
+        step !== "info" ? (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={save.isPending}
+            onClick={handlePrev}
+          >
+            {prevLabel}
+          </Button>
+        ) : undefined
+      }
       footer={
-        <div className={styles.footerBar}>
-          <div className={styles.footerGroup}>
-            {step !== "info" && (
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={save.isPending}
-                onClick={handlePrev}
-              >
-                이전
-              </Button>
-            )}
+        <>
+          {step === "info" && (
+            <Button type="submit" form={infoFormId} variant="primary">
+              {hasPastTerms ? "다음: 강좌 가져오기 >" : "다음: 확인하기 >"}
+            </Button>
+          )}
+          {step === "courses" && (
             <Button
               type="button"
-              variant="secondary"
-              disabled={save.isPending}
-              onClick={onCancel}
+              variant="primary"
+              disabled={coursesNextDisabled}
+              onClick={() => {
+                setFormError(null);
+                setStep("confirm");
+              }}
             >
-              그만두기
+              다음: 확인하기 &gt;
             </Button>
-          </div>
-          <div className={styles.footerGroup}>
-            {step === "info" && (
-              <Button type="submit" form={infoFormId} variant="primary">
-                다음
-              </Button>
-            )}
-            {step === "courses" && (
-              <Button
-                type="button"
-                variant="primary"
-                disabled={coursesNextDisabled}
-                onClick={() => {
-                  setFormError(null);
-                  setStep("confirm");
-                }}
-              >
-                다음
-              </Button>
-            )}
-            {step === "confirm" && (
-              <Button
-                type="submit"
-                form={confirmFormId}
-                variant="primary"
-                busy={save.isPending}
-                busyLabel="만드는 중…"
-              >
-                새 학기 만들기
-              </Button>
-            )}
-          </div>
-        </div>
+          )}
+          {step === "confirm" && (
+            <Button
+              type="submit"
+              form={confirmFormId}
+              variant="primary"
+              busy={save.isPending}
+              busyLabel="만드는 중…"
+            >
+              새 학기 만들기
+            </Button>
+          )}
+        </>
       }
     >
       <nav aria-label="새 학기 준비 단계" className={styles.stepper}>
@@ -302,7 +300,7 @@ export function TermSetupDialog({
               <li key={item.key} className={styles.stepItem}>
                 {index > 0 && (
                   <span className={styles.stepArrow} aria-hidden="true">
-                    →
+                    &gt;
                   </span>
                 )}
                 {isDone ? (
@@ -315,8 +313,7 @@ export function TermSetupDialog({
                       setStep(item.key);
                     }}
                   >
-                    {label}
-                    <span className="visually-hidden"> (완료)</span>
+                    {`${label} (완료)`}
                   </button>
                 ) : (
                   <span
@@ -361,6 +358,7 @@ export function TermSetupDialog({
       {step === "courses" && hasPastTerms && (
         <TermSetupCoursesStep
           headingRef={stepHeadingRef}
+          targetTermName={values.name.trim()}
           terms={terms}
           sourceTermId={sourceTermId}
           courseItems={courseItems}

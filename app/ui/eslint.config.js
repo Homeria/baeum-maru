@@ -112,10 +112,12 @@ const ALLOWED_FEATURE_DEPS = {
   "workspace/members": ["gate/auth"],
   "workspace/priority-reasons": ["gate/auth"],
   "workspace/reference-data": [
+    "workspace/courses",
     "workspace/instructors",
     "workspace/priority-reasons",
     "workspace/rooms",
     "workspace/subjects",
+    "workspace/terms",
   ],
   "workspace/rooms": ["gate/auth"],
   "workspace/selection": ["workspace/courses", "workspace/terms"],
@@ -126,7 +128,7 @@ const ALLOWED_FEATURE_DEPS = {
   ],
   "workspace/staff": ["gate/auth", "workspace/access-logs"],
   "workspace/subjects": ["gate/auth"],
-  "workspace/terms": [],
+  "workspace/terms": ["gate/auth"],
 };
 
 const FEATURE_BASE_PATTERNS = [

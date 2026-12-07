@@ -56,3 +56,19 @@ test("키보드 Enter로 탭을 고를 수 있다", async () => {
   await user.keyboard("{Enter}");
   expect(onSelect).toHaveBeenCalledWith("reasons");
 });
+
+test("오른쪽 보조 슬롯(endSlot)을 함께 보여 준다", () => {
+  render(
+    <Tabs
+      label="기초 정보"
+      items={ITEMS}
+      selected="subjects"
+      onSelect={() => {}}
+      endSlot={<button type="button">기관 이름 고치기</button>}
+    />,
+  );
+
+  expect(
+    screen.getByRole("button", { name: "기관 이름 고치기" }),
+  ).toBeInTheDocument();
+});

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import styles from "./Tabs.module.css";
 
 /** 탭 하나. */
@@ -13,29 +14,35 @@ export interface TabsProps<K extends string> {
   items: readonly TabItem<K>[];
   selected: K;
   onSelect: (key: K) => void;
+  /** 탭 막대 오른쪽 여백에 둘 보조 영역(예: 관리자 전용 설정). */
+  endSlot?: ReactNode;
 }
 
-/** 가로로 늘어선 메뉴 탭. 고른 탭만 강조한다. */
+/** 가로로 늘어선 하위 메뉴 탭 카드. 고른 탭을 파란 알약으로 강조한다. */
 export function Tabs<K extends string>({
   label,
   items,
   selected,
   onSelect,
+  endSlot,
 }: TabsProps<K>) {
   return (
-    <div role="tablist" aria-label={label} className={styles.tabList}>
-      {items.map((item) => (
-        <button
-          key={item.key}
-          type="button"
-          role="tab"
-          aria-selected={item.key === selected}
-          className={styles.tab}
-          onClick={() => onSelect(item.key)}
-        >
-          {item.label}
-        </button>
-      ))}
+    <div className={styles.bar}>
+      <div role="tablist" aria-label={label} className={styles.tabList}>
+        {items.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            role="tab"
+            aria-selected={item.key === selected}
+            className={styles.tab}
+            onClick={() => onSelect(item.key)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {endSlot && <div className={styles.endSlot}>{endSlot}</div>}
     </div>
   );
 }

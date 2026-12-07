@@ -160,9 +160,97 @@ export function currentTerm(
   return terms.find((term) => term.id === selectedId) ?? terms[0] ?? null;
 }
 
+/** 학기 진행 상태(날짜 기준). */
+export type TermStatus = "upcoming" | "active" | "ended";
+
+/** 학기 목록 필터. */
+export type TermFilter = "all" | "open" | "ended";
+
+/** 상태별 화면 글자. */
+export const TERM_STATUS_LABELS: Record<TermStatus, string> = {
+  upcoming: "예정",
+  active: "진행 중",
+  ended: "종료",
+};
+
+/** 오늘 로컬 날짜를 `YYYY-MM-DD`로 돌려준다. */
+export function todayIsoDate(now: Date = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+/** 시작일·종료일과 오늘 날짜를 비교해 학기 상태를 정한다. */
+export function termStatus(
+  term: Pick<TermResponse, "startsOn" | "endsOn">,
+  today: string = todayIsoDate(),
+): TermStatus {
+  if (today < term.startsOn) {
+    return "upcoming";
+  }
+  if (today > term.endsOn) {
+    return "ended";
+  }
+  return "active";
+}
+
+/** 학기가 필터 조건에 맞는지 본다. */
+export function matchesTermFilter(
+  term: Pick<TermResponse, "startsOn" | "endsOn">,
+  filter: TermFilter,
+  today: string = todayIsoDate(),
+): boolean {
+  if (filter === "all") {
+    return true;
+  }
+  const status = termStatus(term, today);
+  return filter === "ended" ? status === "ended" : status !== "ended";
+}
+
 /** 학기 기간 글자. 예: `2027-03-02 ~ 2027-06-30` */
 export function termPeriodLabel(term: TermResponse): string {
   return `${term.startsOn} ~ ${term.endsOn}`;
+}
+
+/** 학기 표의 운영 기간 글자. 같은 해면 뒤쪽 연도를 줄인다(예: `2026-06-01 ~ 08-31`). */
+export function termShortPeriodLabel(
+  term: Pick<TermResponse, "startsOn" | "endsOn">,
+): string {
+  if (
+    term.startsOn.length >= 10 &&
+    term.endsOn.length >= 10 &&
+    term.startsOn.slice(0, 4) === term.endsOn.slice(0, 4)
+  ) {
+    return `${term.startsOn} ~ ${term.endsOn.slice(5)}`;
+  }
+  return `${term.startsOn} ~ ${term.endsOn}`;
+}
+
+/** 학기 표의 학기 설정 요약 한 줄. 켜진 규칙과 확정 받기만 모아 보여 준다. */
+export function termSettingsSummary(
+  term: Pick<
+    TermResponse,
+    | "maxApplications"
+    | "timeOverlapRule"
+    | "sameSubjectRule"
+    | "confirmationRequired"
+  >,
+): string {
+  const parts: string[] = [];
+  if (term.maxApplications !== null) {
+    parts.push(`최대 ${term.maxApplications}개`);
+  }
+  if (term.timeOverlapRule) {
+    parts.push("시간 겹침 금지");
+  }
+  if (term.sameSubjectRule) {
+    parts.push("같은 과목 금지");
+  }
+  if (term.confirmationRequired) {
+    parts.push("확정 받기");
+  }
+  return parts.length > 0 ? parts.join(" · ") : "규칙 없음";
 }
 
 export type TermFormErrors = FormErrors<TermField>;

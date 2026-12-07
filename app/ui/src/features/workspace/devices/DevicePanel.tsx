@@ -97,25 +97,26 @@ function ApprovedDevices({ onDone }: { onDone: (message: string) => void }) {
     {
       key: "name",
       header: "기기",
+      width: "32%",
       isRowHeader: true,
       render: (device) => device.name,
     },
     {
       key: "approvedAt",
       header: "허락한 때",
-      width: "200px",
+      width: "220px",
       render: (device) => formatLocalDateTime(device.approvedAt),
     },
     {
       key: "approvedBy",
       header: "허락한 사람",
-      width: "160px",
+      width: "22%",
       render: (device) => device.approvedBy,
     },
     {
       key: "actions",
       header: "",
-      width: "120px",
+      width: "130px",
       align: "right",
       isAction: true,
       render: (device) => (

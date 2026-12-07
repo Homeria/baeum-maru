@@ -55,36 +55,44 @@ export function StaffList({
     {
       key: "name",
       header: "이름",
+      width: "22%",
       isRowHeader: true,
-      render: (item) => item.name,
+      render: (item) => <span className={styles.nowrapCell}>{item.name}</span>,
     },
     {
       key: "role",
       header: "역할",
-      width: "140px",
-      render: (item) => ROLE_LABELS[item.role],
+      width: "16%",
+      render: (item) => (
+        <span className={styles.nowrapCell}>{ROLE_LABELS[item.role]}</span>
+      ),
     },
     {
       key: "validUntil",
       header: "유효기간",
-      width: "160px",
-      render: (item) =>
-        item.validUntil ? `${item.validUntil}까지` : "기한 없음",
+      width: "20%",
+      render: (item) => (
+        <span className={styles.nowrapCell}>
+          {item.validUntil ? `${item.validUntil}까지` : "기한 없음"}
+        </span>
+      ),
     },
     {
       key: "status",
       header: "상태",
-      width: "120px",
+      width: "18%",
       render: (item) => (
-        <StatusPill tone={statusTone(item, today)}>
-          {staffStatusLabel(item, today)}
-        </StatusPill>
+        <span className={styles.nowrapCell}>
+          <StatusPill tone={statusTone(item, today)}>
+            {staffStatusLabel(item, today)}
+          </StatusPill>
+        </span>
       ),
     },
     {
       key: "actions",
       header: "",
-      width: "220px",
+      width: "260px",
       align: "right",
       isAction: true,
       render: (item) => (

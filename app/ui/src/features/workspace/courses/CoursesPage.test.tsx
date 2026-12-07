@@ -172,10 +172,8 @@ test("학기 고치기 모달과 강좌 지우기 확인 대화상자가 동작�
 
   await user.click(screen.getByRole("button", { name: "학기 고치기" }));
   const termDialog = screen.getByRole("dialog", { name: "학기 고치기" });
-  expect(within(termDialog).getByLabelText("이름")).toHaveFocus();
-  await user.click(
-    within(termDialog).getByRole("button", { name: "그만두기" }),
-  );
+  expect(within(termDialog).getByLabelText("학기 이름")).toHaveFocus();
+  await user.click(within(termDialog).getByRole("button", { name: "취소" }));
 
   await user.click(screen.getByRole("button", { name: "고치기" }));
   const drawer = screen.getByRole("dialog", { name: "강좌 고치기" });
@@ -248,23 +246,34 @@ test("새 학기 준비에서 최근 학기 설정과 강좌를 가져오고 학
   await user.click(screen.getByRole("button", { name: "새 학기 준비" }));
   const setupDialog = screen.getByRole("dialog", { name: "새 학기 준비" });
   const newCheckbox = within(setupDialog).getByRole("checkbox", {
-    name: "확정 받기",
+    name: "선발 마감 뒤 당첨자에게 확정 받기",
   });
   expect(newCheckbox).toBeChecked();
   expect(
-    within(setupDialog).getByRole("checkbox", { name: "시간 겹침 금지" }),
+    within(setupDialog).getByRole("checkbox", {
+      name: "수업 시간이 겹치는 강좌는 함께 신청하지 못하게 막기",
+    }),
   ).not.toBeChecked();
-  expect(within(setupDialog).getByLabelText("최대 신청 개수")).toHaveValue(3);
-  await user.type(within(setupDialog).getByLabelText("이름"), "2027년 1학기");
+  expect(within(setupDialog).getByLabelText("회원당 최대 신청 수")).toHaveValue(
+    3,
+  );
+  await user.type(
+    within(setupDialog).getByLabelText("학기 이름"),
+    "2027년 1학기",
+  );
   await user.type(within(setupDialog).getByLabelText("시작일"), "20270302");
   await user.type(within(setupDialog).getByLabelText("종료일"), "20270630");
-  await user.click(within(setupDialog).getByRole("button", { name: "다음" }));
+  await user.click(
+    within(setupDialog).getByRole("button", { name: "다음: 강좌 가져오기 >" }),
+  );
 
   // 2단계: 지난 학기 강좌가 체크된 채 나온다
   expect(
     await within(setupDialog).findByRole("checkbox", { name: "서예 초급 1반" }),
   ).toBeChecked();
-  await user.click(within(setupDialog).getByRole("button", { name: "다음" }));
+  await user.click(
+    within(setupDialog).getByRole("button", { name: "다음: 확인하기 >" }),
+  );
 
   // 3단계: 확인 뒤 저장
   await user.click(
@@ -291,12 +300,14 @@ test("새 학기 준비에서 최근 학기 설정과 강좌를 가져오고 학
   await user.click(screen.getByRole("button", { name: "학기 고치기" }));
   const editDialog = screen.getByRole("dialog", { name: "학기 고치기" });
   const editCheckbox = within(editDialog).getByRole("checkbox", {
-    name: "확정 받기",
+    name: "선발 마감 뒤 당첨자에게 확정 받기",
   });
   expect(editCheckbox).toBeChecked();
   await user.click(editCheckbox);
-  await user.clear(within(editDialog).getByLabelText("최대 신청 개수"));
-  await user.click(within(editDialog).getByRole("button", { name: "저장" }));
+  await user.clear(within(editDialog).getByLabelText("회원당 최대 신청 수"));
+  await user.click(
+    within(editDialog).getByRole("button", { name: "학기 저장" }),
+  );
 
   expect(updateTerm).toHaveBeenCalledWith(2, {
     name: "2027년 1학기",

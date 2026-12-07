@@ -4,12 +4,10 @@ import type { TermResponse } from "../../../api/generated/TermResponse";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { Checkbox } from "../../../components/ui/Checkbox";
-import { DateField } from "../../../components/ui/DateField";
 import { SelectField } from "../../../components/ui/SelectField";
-import { TextField } from "../../../components/ui/TextField";
 import { courseInstructorLabel } from "../instructors";
 import {
-  TermRuleFields,
+  TermFormFields,
   termPeriodLabel,
   termRuleSummary,
   type TermField,
@@ -26,7 +24,12 @@ function courseDescription(
 ): string {
   const summary = scheduleSummary(course.schedules, showBuilding);
   const instructor = courseInstructorLabel(course, instructorLabels);
-  return [`정원 ${course.capacity}명`, instructor, summary.times, summary.room]
+  return [
+    summary.times,
+    summary.room,
+    instructor.length > 0 ? instructor : "강사 -",
+    `정원 ${course.capacity}명`,
+  ]
     .filter((part) => part.length > 0)
     .join(" · ");
 }
@@ -66,66 +69,16 @@ export function TermSetupInfoStep({
       noValidate
     >
       <h2 ref={headingRef} tabIndex={-1} className={styles.stepHeading}>
-        1단계. 학기 정보·설정
+        1단계. 학기 정보
       </h2>
 
-      <TextField
-        ref={(element) => onFieldRef("name", element)}
-        label="이름"
-        required
-        autoComplete="off"
-        enterKeyHint="next"
-        placeholder="예: 2027년 2학기"
-        value={values.name}
-        onChange={(event) => onChangeField("name", event.target.value)}
-        error={errors.fields.name}
-      />
-
-      <DateField
-        ref={(element) => onFieldRef("startsOn", element)}
-        label="시작일"
-        required
-        placeholder="예: 2027-09-01"
-        hint="숫자 8자리 입력 (예: 2027-09-01)"
-        value={values.startsOn}
-        onChange={(value) => onChangeField("startsOn", value)}
-        error={errors.fields.startsOn}
-      />
-
-      <DateField
-        ref={(element) => onFieldRef("endsOn", element)}
-        label="종료일"
-        required
-        placeholder="예: 2027-12-20"
-        hint="숫자 8자리 입력 (예: 2027-12-20)"
-        value={values.endsOn}
-        onChange={(value) => onChangeField("endsOn", value)}
-        error={errors.fields.endsOn}
-      />
-
-      <Checkbox
-        label="확정 받기"
-        description="켜면 선발 마감 뒤 당첨자에게 수강 의사를 받아 확정으로 표시합니다. 끄면 당첨이 최종 상태입니다."
-        checked={values.confirmationRequired}
-        onChange={(event) =>
-          onChangeBoolean("confirmationRequired", event.target.checked)
-        }
-      />
-
-      <TermRuleFields
+      <TermFormFields
         values={values}
-        maxApplicationsError={errors.fields.maxApplications}
+        errors={errors}
         disabled={saving}
-        maxApplicationsRef={(element) => onFieldRef("maxApplications", element)}
-        onChangeTimeOverlap={(checked) =>
-          onChangeBoolean("timeOverlapRule", checked)
-        }
-        onChangeSameSubject={(checked) =>
-          onChangeBoolean("sameSubjectRule", checked)
-        }
-        onChangeMaxApplications={(value) =>
-          onChangeField("maxApplications", value)
-        }
+        onFieldRef={onFieldRef}
+        onChangeField={onChangeField}
+        onChangeBoolean={onChangeBoolean}
       />
 
       {errors.form && <NoticeBanner tone="error" message={errors.form} />}
@@ -135,6 +88,8 @@ export function TermSetupInfoStep({
 
 export interface TermSetupCoursesStepProps {
   headingRef: RefObject<HTMLHeadingElement | null>;
+  /** 1단계에서 입력한 새 학기 이름. */
+  targetTermName: string;
   terms: readonly TermResponse[];
   sourceTermId: number | null;
   courseItems: readonly CourseResponse[];
@@ -155,6 +110,7 @@ export interface TermSetupCoursesStepProps {
 /** 새 학기 준비 2단계: 지난 학기 강좌 고르기. */
 export function TermSetupCoursesStep({
   headingRef,
+  targetTermName,
   terms,
   sourceTermId,
   courseItems,
@@ -171,15 +127,17 @@ export function TermSetupCoursesStep({
   onClearAll,
   onToggleCourse,
 }: TermSetupCoursesStepProps) {
+  const sourceTerm =
+    sourceTermId === null
+      ? null
+      : (terms.find((term) => term.id === sourceTermId) ?? null);
+  const targetLabel = targetTermName || "새 학기";
+
   return (
     <div className={styles.stepSection}>
       <h2 ref={headingRef} tabIndex={-1} className={styles.stepHeading}>
-        2단계. 강좌 가져오기
+        2단계. 지난 학기 강좌 가져오기
       </h2>
-      <p className={styles.stepDesc}>
-        지난 학기 강좌가 모두 선택되어 있습니다. 이번에 열지 않을 강좌만 꺼
-        주세요. 정원과 수업 시간은 저장 뒤 강좌 탭에서 고칠 수 있습니다.
-      </p>
 
       {courseError && <NoticeBanner tone="error" message={courseError} />}
 
@@ -215,10 +173,15 @@ export function TermSetupCoursesStep({
       ) : (
         <>
           <div className={styles.courseToolbar}>
-            <p className={styles.selectionCount}>
-              선택 {selectedCount} / 전체 {courseItems.length}개
+            <p className={styles.stepPrompt}>
+              {sourceTerm
+                ? `${sourceTerm.name} 강좌 중 ${targetLabel}로 복사할 강좌를 고르세요.`
+                : `${targetLabel}로 복사할 강좌를 고르세요.`}
             </p>
             <div className={styles.bulkActions}>
+              <p className={styles.selectionCount}>
+                {`${selectedCount} / ${courseItems.length}개 선택됨`}
+              </p>
               <Button
                 type="button"
                 size="sm"
@@ -250,10 +213,8 @@ export function TermSetupCoursesStep({
                     key={course.id}
                     className={[
                       styles.courseRow,
-                      checked ? styles.courseRowChecked : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
+                      checked ? styles.courseRowChecked : styles.courseRowMuted,
+                    ].join(" ")}
                   >
                     <Checkbox
                       label={courseName(course)}
@@ -272,6 +233,11 @@ export function TermSetupCoursesStep({
               })}
             </div>
           </fieldset>
+
+          <p className={styles.copyNote}>
+            강사·강의실·수업 시간까지 함께 복사됩니다. 신청자 명단과 추첨 기록은
+            복사되지 않습니다.
+          </p>
         </>
       )}
     </div>
@@ -308,7 +274,7 @@ export function TermSetupConfirmStep({
       noValidate
     >
       <h2 ref={headingRef} tabIndex={-1} className={styles.stepHeading}>
-        {stepNumber}단계. 확인
+        {stepNumber}단계. 확인 및 만들기
       </h2>
 
       <div className={styles.summaryHighlight}>

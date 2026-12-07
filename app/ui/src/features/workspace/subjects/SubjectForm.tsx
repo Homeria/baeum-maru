@@ -2,7 +2,6 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { SubjectResponse } from "../../../api/generated/SubjectResponse";
 import { NO_FORM_ERRORS } from "../../../api/formErrors";
-import { Drawer } from "../../../components/overlay/Drawer";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
@@ -29,15 +28,15 @@ export interface SubjectFormProps {
   subjects: readonly SubjectResponse[];
   /** 고칠 과목. 없으면 새 과목 등록. */
   editing?: SubjectResponse;
-  /** 저장이나 등록을 끝낸 뒤 서랍을 닫으며 알림 문구를 넘긴다. */
+  /** 저장이나 등록을 끝낸 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
   onSaved: (notice: string) => void;
-  /** 과목을 지운 뒤 서랍을 닫으며 알림 문구를 넘긴다. */
+  /** 과목을 지운 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
   onDeleted?: (notice: string) => void;
-  /** 저장하지 않고 서랍을 닫는다. */
+  /** 저장하지 않고 대화상자를 닫는다. */
   onClose: () => void;
 }
 
-/** 과목 등록과 고치기를 맡는 오른쪽 편집 서랍. */
+/** 과목 등록과 고치기를 맡는 모달 대화상자. */
 export function SubjectForm({
   subjects,
   editing,
@@ -53,6 +52,7 @@ export function SubjectForm({
   const [values, setValues] = useState<SubjectFormValues>(() => initialValues);
   const [errors, setErrors] = useState<SubjectFormErrors>(NO_FORM_ERRORS);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const cancelDeleteRef = useRef<HTMLButtonElement>(null);
   const inputs = useRef<Partial<Record<SubjectField, HTMLInputElement | null>>>(
     {},
@@ -106,6 +106,7 @@ export function SubjectForm({
     setErrors((current) => ({
       ...current,
       fields: { ...current.fields, [field]: undefined },
+      form: null,
     }));
   };
 
@@ -118,16 +119,20 @@ export function SubjectForm({
   };
 
   return (
-    <Drawer
+    <ModalDialog
       open
+      size="md"
       title={editing ? "과목 고치기" : "새 과목 등록"}
       subtitle={
-        editing ? editing.name : "과목 이름과 분류(선택)를 입력해 주세요"
+        editing
+          ? `${editing.name} 과목 정보를 고칩니다.`
+          : "과목 이름과 분류(선택)를 입력해 주세요."
       }
       isDirty={isDirty}
       busy={busy}
+      initialFocusRef={nameInputRef}
       onClose={onClose}
-      cancelLabel="그만두기"
+      cancelLabel="취소"
       footerLeft={
         editing ? (
           <Button
@@ -135,11 +140,11 @@ export function SubjectForm({
             disabled={busy}
             onClick={() => setConfirmingDelete(true)}
           >
-            지우기
+            과목 삭제
           </Button>
         ) : undefined
       }
-      footerRight={
+      footer={
         <Button
           type="submit"
           form={formId}
@@ -148,7 +153,7 @@ export function SubjectForm({
           busyLabel={editing ? "저장하는 중…" : "등록하는 중…"}
           disabled={remove.isPending}
         >
-          {editing ? "저장" : "등록"}
+          {editing ? "과목 저장" : "과목 등록"}
         </Button>
       }
     >
@@ -156,6 +161,7 @@ export function SubjectForm({
         <TextField
           ref={(element) => {
             inputs.current.name = element;
+            nameInputRef.current = element;
           }}
           label="이름"
           required
@@ -190,7 +196,7 @@ export function SubjectForm({
       <ModalDialog
         open={Boolean(editing && confirmingDelete)}
         size="sm"
-        title={`${editing?.name ?? ""} 과목을 지울까요?`}
+        title={`${editing?.name ?? ""} 과목을 삭제할까요?`}
         busy={remove.isPending}
         initialFocusRef={cancelDeleteRef}
         onClose={() => setConfirmingDelete(false)}
@@ -202,27 +208,27 @@ export function SubjectForm({
               disabled={remove.isPending}
               onClick={() => setConfirmingDelete(false)}
             >
-              그만두기
+              취소
             </Button>
             <Button
               variant="dangerSolid"
               busy={remove.isPending}
-              busyLabel="지우는 중…"
+              busyLabel="삭제하는 중…"
               onClick={() => {
                 if (editing) {
                   remove.mutate(editing.id);
                 }
               }}
             >
-              지우기
+              삭제
             </Button>
           </>
         }
       >
         <p className={styles.confirmText}>
-          지우면 되돌릴 수 없습니다. 계속할까요?
+          삭제하면 되돌릴 수 없습니다. 계속할까요?
         </p>
       </ModalDialog>
-    </Drawer>
+    </ModalDialog>
   );
 }

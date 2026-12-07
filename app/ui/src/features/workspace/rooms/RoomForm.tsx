@@ -2,7 +2,6 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { RoomResponse } from "../../../api/generated/RoomResponse";
 import { NO_FORM_ERRORS } from "../../../api/formErrors";
-import { Drawer } from "../../../components/overlay/Drawer";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
@@ -31,15 +30,15 @@ export interface RoomFormProps {
   rooms: readonly RoomResponse[];
   /** 고칠 강의실. 없으면 새 강의실 등록. */
   editing?: RoomResponse;
-  /** 저장이나 등록을 끝낸 뒤 서랍을 닫으며 알림 문구를 넘긴다. */
+  /** 저장이나 등록을 끝낸 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
   onSaved: (notice: string) => void;
-  /** 강의실을 지운 뒤 서랍을 닫으며 알림 문구를 넘긴다. */
+  /** 강의실을 지운 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
   onDeleted?: (notice: string) => void;
-  /** 저장하지 않고 서랍을 닫는다. */
+  /** 저장하지 않고 대화상자를 닫는다. */
   onClose: () => void;
 }
 
-/** 강의실 등록과 고치기를 맡는 오른쪽 편집 서랍. */
+/** 강의실 등록과 고치기를 맡는 모달 대화상자. */
 export function RoomForm({
   rooms,
   editing,
@@ -55,6 +54,7 @@ export function RoomForm({
   const [values, setValues] = useState<RoomFormValues>(() => initialValues);
   const [errors, setErrors] = useState<RoomFormErrors>(NO_FORM_ERRORS);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const cancelDeleteRef = useRef<HTMLButtonElement>(null);
   const inputs = useRef<
     Partial<Record<RoomField, HTMLInputElement | HTMLSelectElement | null>>
@@ -109,6 +109,7 @@ export function RoomForm({
     setErrors((current) => ({
       ...current,
       fields: { ...current.fields, [field]: undefined },
+      form: null,
     }));
   };
 
@@ -121,18 +122,20 @@ export function RoomForm({
   };
 
   return (
-    <Drawer
+    <ModalDialog
       open
+      size="md"
       title={editing ? "강의실 고치기" : "새 강의실 등록"}
       subtitle={
         editing
           ? `${editing.building} · ${editing.name}`
-          : "강의실 이름과 건물을 입력해 주세요"
+          : "강의실 이름과 건물을 입력해 주세요."
       }
       isDirty={isDirty}
       busy={busy}
+      initialFocusRef={nameInputRef}
       onClose={onClose}
-      cancelLabel="그만두기"
+      cancelLabel="취소"
       footerLeft={
         editing ? (
           <Button
@@ -140,11 +143,11 @@ export function RoomForm({
             disabled={busy}
             onClick={() => setConfirmingDelete(true)}
           >
-            지우기
+            강의실 삭제
           </Button>
         ) : undefined
       }
-      footerRight={
+      footer={
         <Button
           type="submit"
           form={formId}
@@ -153,7 +156,7 @@ export function RoomForm({
           busyLabel={editing ? "저장하는 중…" : "등록하는 중…"}
           disabled={remove.isPending}
         >
-          {editing ? "저장" : "등록"}
+          {editing ? "강의실 저장" : "강의실 등록"}
         </Button>
       }
     >
@@ -161,6 +164,7 @@ export function RoomForm({
         <TextField
           ref={(element) => {
             inputs.current.name = element;
+            nameInputRef.current = element;
           }}
           label="이름"
           required
@@ -213,7 +217,7 @@ export function RoomForm({
       <ModalDialog
         open={Boolean(editing && confirmingDelete)}
         size="sm"
-        title={`${editing?.name ?? ""} 강의실을 지울까요?`}
+        title={`${editing?.name ?? ""} 강의실을 삭제할까요?`}
         busy={remove.isPending}
         initialFocusRef={cancelDeleteRef}
         onClose={() => setConfirmingDelete(false)}
@@ -225,27 +229,27 @@ export function RoomForm({
               disabled={remove.isPending}
               onClick={() => setConfirmingDelete(false)}
             >
-              그만두기
+              취소
             </Button>
             <Button
               variant="dangerSolid"
               busy={remove.isPending}
-              busyLabel="지우는 중…"
+              busyLabel="삭제하는 중…"
               onClick={() => {
                 if (editing) {
                   remove.mutate(editing.id);
                 }
               }}
             >
-              지우기
+              삭제
             </Button>
           </>
         }
       >
         <p className={styles.confirmText}>
-          지우면 되돌릴 수 없습니다. 계속할까요?
+          삭제하면 되돌릴 수 없습니다. 계속할까요?
         </p>
       </ModalDialog>
-    </Drawer>
+    </ModalDialog>
   );
 }
