@@ -6536,7 +6536,8 @@
           "selection",
           "staff",
           "device",
-          "backup"
+          "backup",
+          "organization"
         ]
       },
       "ClosedCourseListResponse": {

@@ -34,6 +34,8 @@ pub enum ChangeKind {
     Staff,
     Device,
     Backup,
+    /// 기관 이름을 바꿨다.
+    Organization,
 }
 
 /// 보내고 아직 받아 가지 않은 알림을 연결마다 이만큼 쌓아 둔다. 넘치면 그 연결을 끊는다.

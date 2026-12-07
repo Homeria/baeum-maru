@@ -12,16 +12,23 @@ use time::OffsetDateTime;
 use super::dto::{OrganizationRequest, OrganizationResponse, field_name};
 use super::repository;
 use crate::features::auth::middleware::CurrentStaff;
+use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::{ApiError, ErrorResponse};
 
 /// 기관 요청 주소. 로그인한 요청만 받는 묶음에 들어간다 (ADR 0023).
-pub(crate) fn routes<S>() -> Router<S>
+pub(crate) fn routes<S>(notices: &ChangeNotices) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
     SqlitePool: FromRef<S>,
 {
-    // TODO(#167): 화면이 기관 이름을 보여 주면 변경 알림을 붙인다
-    Router::new().route("/api/organization", patch(update_organization))
+    Router::new().route(
+        "/api/organization",
+        notifies(
+            patch(update_organization),
+            notices,
+            ChangeKind::Organization,
+        ),
+    )
 }
 
 /// 기관 이름을 본문 값으로 바꾼다. 아직 이름이 없으면 새로 넣는다.

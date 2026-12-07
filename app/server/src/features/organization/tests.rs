@@ -4,7 +4,9 @@ use axum::Router;
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use crate::test_support::http::{app, app_as, app_without_staff, get, json_body, patch};
+use crate::test_support::http::{
+    app, app_as, app_without_staff, get, json_body, next_change, open_changes, patch,
+};
 
 async fn rename(router: Router, name: &str) -> (StatusCode, Value) {
     let body = json!({ "organizationName": name }).to_string();
@@ -56,6 +58,19 @@ async fn br_o1_rejects_blank_and_too_long_name() {
         assert_eq!(body["fields"][0]["field"], "organizationName");
     }
     assert_eq!(shown_name(router).await, Value::Null);
+}
+
+#[tokio::test]
+async fn changed_name_is_announced() {
+    let (_dir, _db, router) = app().await;
+    let mut stream = open_changes(router.clone()).await;
+
+    rename(router, "마루 복지관").await;
+
+    assert_eq!(
+        next_change(&mut stream).await.as_deref(),
+        Some(r#""organization""#)
+    );
 }
 
 #[tokio::test]
