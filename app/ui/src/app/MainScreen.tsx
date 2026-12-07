@@ -258,7 +258,11 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
         ) : menu === "staff" && manageStaff ? (
           <StaffAdminPage activeTab={staffTab} onTabChange={setStaffTab} />
         ) : menu === "system" && manageSystem ? (
-          <SystemPage activeTab={systemTab} onTabChange={setSystemTab} />
+          <SystemPage
+            activeTab={systemTab}
+            onTabChange={setSystemTab}
+            openRequestCount={approvesDevices ? openRequests : 0}
+          />
         ) : null}
       </AppShell>
 

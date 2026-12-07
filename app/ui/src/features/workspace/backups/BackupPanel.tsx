@@ -9,6 +9,7 @@ import {
   DataTable,
   type DataTableColumn,
 } from "../../../components/surface/DataTable";
+import listStyles from "../../../components/surface/ListCard.module.css";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { StatusPill } from "../../../components/ui/StatusPill";
@@ -125,24 +126,41 @@ export function BackupPanel() {
     backupNow.isPending || changeSecond.isPending || preview.isPending;
   const failure = backupNow.error ?? changeSecond.error ?? preview.error;
 
+  const latestBackup = data.items[0] ?? null;
+
   const columns: DataTableColumn<BackupResponse>[] = [
     {
       key: "takenAt",
-      header: "시각",
+      header: "만든 시각",
+      width: "30%",
       isRowHeader: true,
-      render: (item) => formatHostDateTime(item.takenAt),
+      render: (item) => (
+        <span className={`${styles.nowrapCell} ${listStyles.primaryCell}`}>
+          {formatHostDateTime(item.takenAt)}
+        </span>
+      ),
     },
     {
       key: "kind",
       header: "종류",
-      render: (item) => kindText(item),
+      width: "30%",
+      render: (item) => (
+        <span
+          className={
+            item.kind === "manual" ? styles.manualKind : listStyles.mutedCell
+          }
+        >
+          {kindText(item)}
+        </span>
+      ),
     },
     {
       key: "size",
       header: "크기",
-      width: "120px",
-      align: "right",
-      render: (item) => formatSize(item.size),
+      width: "16%",
+      render: (item) => (
+        <span className={styles.nowrapCell}>{formatSize(item.size)}</span>
+      ),
     },
   ];
 
@@ -150,7 +168,7 @@ export function BackupPanel() {
     columns.push({
       key: "actions",
       header: "",
-      width: "96px",
+      width: "176px",
       align: "right",
       isAction: true,
       render: (item) => (
@@ -164,7 +182,7 @@ export function BackupPanel() {
             preview.mutate({ fileName: item.fileName });
           }}
         >
-          복원
+          이 백업으로 복원
         </Button>
       ),
     });
@@ -196,11 +214,17 @@ export function BackupPanel() {
         <div className={styles.toolbar}>
           <div className={styles.headingGroup}>
             <h2 className={styles.title}>백업 목록</h2>
-            <p className={styles.count}>모두 {data.items.length}개</p>
-            {!onHost && (
-              <p className={styles.muted}>
-                복원과 호스트 넘기기는 호스트 PC에서만 할 수 있습니다.
+            {data.lastFailure !== null ? (
+              <p className={styles.statusBad}>
+                최근 {BACKUP_KIND_LABELS[data.lastFailure.kind]} 백업에
+                실패했습니다.
               </p>
+            ) : latestBackup !== null ? (
+              <p className={styles.statusOk}>
+                {`자동 백업 정상 · 최근 백업: ${formatHostDateTime(latestBackup.takenAt)} (${formatSize(latestBackup.size)})`}
+              </p>
+            ) : (
+              <p className={styles.muted}>저장된 백업이 아직 없습니다.</p>
             )}
           </div>
           <div className={styles.actions}>
@@ -210,7 +234,7 @@ export function BackupPanel() {
               disabled={busy}
               onClick={() => void refetch()}
             >
-              새로 보기
+              새로고침
             </Button>
             {onHost && (
               <Button
@@ -222,7 +246,7 @@ export function BackupPanel() {
                   preview.mutate("pick");
                 }}
               >
-                다른 곳의 백업 파일로 복원
+                파일에서 복원
               </Button>
             )}
             <Button
@@ -235,106 +259,121 @@ export function BackupPanel() {
                 backupNow.mutate();
               }}
             >
-              지금 백업
+              지금 백업 만들기
             </Button>
           </div>
         </div>
 
-        <DataTable
-          caption="백업 목록"
-          columns={columns}
-          rows={data.items}
-          getRowKey={(item) => item.fileName}
-          emptyMessage="저장된 백업이 없습니다."
-        />
+        <div className={listStyles.tableWrap}>
+          <div className={listStyles.tableBox}>
+            <DataTable
+              caption="백업 목록"
+              columns={columns}
+              rows={data.items}
+              getRowKey={(item) => item.fileName}
+              emptyMessage="저장된 백업이 없습니다."
+            />
+          </div>
+        </div>
       </Card>
 
-      <Card
-        title="두 번째 위치"
-        subtitle="하루 한 번 백업을 다른 디스크나 USB의 폴더에도 한 부 더 둡니다."
-        actions={
-          second.changeable ? (
-            <div className={styles.actions}>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => changeSecond.mutate(true)}
-              >
-                {second.path === null ? "폴더 고르기" : "다른 폴더 고르기"}
-              </Button>
-              {second.path !== null && (
+      <div className={styles.bottomGrid}>
+        <Card>
+          <div className={styles.bottomCardHeader}>
+            <h2 className={styles.bottomCardTitle}>
+              두 번째 위치 (외장 드라이브)
+            </h2>
+            {second.changeable && (
+              <div className={styles.actions}>
                 <Button
                   size="sm"
                   variant="secondary"
                   disabled={busy}
-                  onClick={() => changeSecond.mutate(false)}
+                  onClick={() => changeSecond.mutate(true)}
                 >
-                  끄기
+                  {second.path === null ? "폴더 고르기" : "위치 바꾸기"}
                 </Button>
-              )}
-            </div>
-          ) : undefined
-        }
-      >
-        <div className={styles.secondBody}>
-          <div className={styles.secondStatus}>
-            <StatusPill
-              tone={
-                second.path === null
-                  ? "neutral"
-                  : second.reachable
-                    ? "ok"
-                    : "bad"
-              }
-            >
-              {second.path === null
-                ? "꺼져 있음"
-                : second.reachable
-                  ? "연결됨"
-                  : "폴더를 찾을 수 없음"}
-            </StatusPill>
-            {second.path !== null && (
-              <p className={styles.path}>{second.path}</p>
+                {second.path !== null && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => changeSecond.mutate(false)}
+                  >
+                    끄기
+                  </Button>
+                )}
+              </div>
             )}
           </div>
-          {second.path !== null && (
-            <p className={styles.muted}>
-              마지막 복사:{" "}
-              {second.lastCopiedAt === null
-                ? "없음"
-                : formatHostDateTime(second.lastCopiedAt)}
-            </p>
-          )}
-          {!second.changeable && (
-            <p className={styles.muted}>호스트 PC에서만 바꿀 수 있습니다.</p>
-          )}
-        </div>
-      </Card>
-
-      {onHost && (
-        <Card className={styles.dangerCard}>
-          <div className={styles.dangerRow}>
-            <div className={styles.dangerText}>
-              <h2 className={styles.dangerTitle}>호스트 넘기기</h2>
+          <div className={styles.secondBody}>
+            {second.path !== null ? (
+              <>
+                <p className={styles.path}>{second.path}</p>
+                <div className={styles.secondStatus}>
+                  <StatusPill tone={second.reachable ? "ok" : "bad"}>
+                    {second.reachable ? "연결됨" : "폴더를 찾을 수 없음"}
+                  </StatusPill>
+                  <p className={styles.muted}>
+                    마지막 복사:{" "}
+                    {second.lastCopiedAt === null
+                      ? "없음"
+                      : formatHostDateTime(second.lastCopiedAt)}
+                  </p>
+                </div>
+                <p className={styles.muted}>
+                  자동 백업 시 외장 드라이브에도 함께 저장합니다.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className={styles.secondStatus}>
+                  <StatusPill tone="neutral">꺼져 있음</StatusPill>
+                </div>
+                <p className={styles.muted}>
+                  하루 한 번 백업을 외장 드라이브나 다른 디스크의 폴더에도 한 부
+                  더 둡니다.
+                </p>
+              </>
+            )}
+            {!second.changeable && (
               <p className={styles.muted}>
-                PC를 바꾸거나 다른 PC를 호스트로 쓸 때만 사용합니다. 넘기는 동안
-                다른 PC에서는 배움마루를 쓸 수 없습니다.
+                두 번째 위치는 호스트 PC에서만 바꿀 수 있습니다.
               </p>
-            </div>
-            <Button
-              variant="danger"
-              disabled={busy}
-              onClick={() => {
-                setNotice(null);
-                setHandingOver(true);
-              }}
-            >
-              호스트 넘기기
-            </Button>
+            )}
           </div>
         </Card>
-      )}
+
+        <Card>
+          <div className={styles.bottomCardHeader}>
+            <h2 className={styles.bottomCardTitle}>호스트 넘기기</h2>
+            {onHost && (
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={busy}
+                onClick={() => {
+                  setNotice(null);
+                  setHandingOver(true);
+                }}
+              >
+                호스트 넘기기
+              </Button>
+            )}
+          </div>
+          <div className={styles.secondBody}>
+            <p className={styles.muted}>
+              주 PC를 교체할 때 승인된 다른 기기로 데이터와 호스트 역할을
+              안전하게 옮깁니다. 옮긴 뒤 이 PC는 접속 PC로 바뀝니다.
+            </p>
+            {!onHost && (
+              <p className={styles.muted}>
+                복원과 호스트 넘기기는 호스트 PC에서만 할 수 있습니다.
+              </p>
+            )}
+          </div>
+        </Card>
+      </div>
 
       {handingOver && <HandoverDialog onCancel={() => setHandingOver(false)} />}
       {restoring !== null && (

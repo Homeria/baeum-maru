@@ -72,3 +72,19 @@ test("오른쪽 보조 슬롯(endSlot)을 함께 보여 준다", () => {
     screen.getByRole("button", { name: "기관 이름 고치기" }),
   ).toBeInTheDocument();
 });
+
+test("탭 항목에 숫자 배지(badge)를 함께 보여 준다", () => {
+  render(
+    <Tabs
+      label="기기·백업"
+      items={[
+        { key: "devices", label: "기기", badge: 2 },
+        { key: "backups", label: "백업" },
+      ]}
+      selected="devices"
+      onSelect={() => {}}
+    />,
+  );
+
+  expect(screen.getByRole("tab", { name: /기기/ })).toHaveTextContent("2");
+});

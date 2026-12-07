@@ -18,6 +18,9 @@
 }
 
 .tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-block-size: 38px;
   padding: 0 var(--space-4);
   border: 1px solid transparent;
@@ -28,6 +31,26 @@
   font-size: var(--font-size);
   font-weight: var(--font-weight-bold);
   cursor: pointer;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 22px;
+  block-size: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+}
+
+.tab[aria-selected="true"] .badge {
+  background: var(--color-bg);
+  color: var(--color-primary);
 }
 
 .tab:hover {

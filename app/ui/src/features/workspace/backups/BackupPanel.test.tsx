@@ -87,13 +87,16 @@ beforeEach(() => {
   vi.mocked(startHandover).mockResolvedValue(undefined);
 });
 
-test("백업 탭에서 지금 백업, 복원 확인 대화상자, 호스트 넘기기 PIN 확인이 동작한다", async () => {
+test("백업 탭에서 지금 백업 만들기, 복원 확인 대화상자, 호스트 넘기기 PIN 확인이 동작한다", async () => {
   const user = userEvent.setup();
   renderWithQuery(<BackupPanel />);
 
   expect(await screen.findByText("64.0 KB")).toBeInTheDocument();
+  expect(
+    screen.getByText(/자동 백업 정상 · 최근 백업: 2026-06-01 10:00/),
+  ).toBeInTheDocument();
 
-  await user.click(screen.getByRole("button", { name: "지금 백업" }));
+  await user.click(screen.getByRole("button", { name: "지금 백업 만들기" }));
   expect(createBackup).toHaveBeenCalledTimes(1);
   expect(await screen.findByRole("status")).toHaveTextContent("백업했습니다");
 
@@ -102,11 +105,9 @@ test("백업 탭에서 지금 백업, 복원 확인 대화상자, 호스트 넘�
     name: "이 백업으로 되돌릴까요?",
   });
   expect(
-    within(restoreDialog).getByRole("button", { name: "그만두기" }),
+    within(restoreDialog).getByRole("button", { name: "취소" }),
   ).toHaveFocus();
-  await user.click(
-    within(restoreDialog).getByRole("button", { name: "그만두기" }),
-  );
+  await user.click(within(restoreDialog).getByRole("button", { name: "취소" }));
 
   await user.click(screen.getByRole("button", { name: "호스트 넘기기" }));
   const handoverDialog = screen.getByRole("dialog", {

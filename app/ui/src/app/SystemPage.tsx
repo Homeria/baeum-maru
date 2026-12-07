@@ -18,12 +18,24 @@ export interface SystemPageProps {
   activeTab?: SystemTab;
   /** 작은 탭이 바뀔 때 호출된다. */
   onTabChange?: (tab: SystemTab) => void;
+  /** 승인을 기다리는 기기 수. 1 이상이면 기기 탭 옆에 숫자 배지를 띄운다. */
+  openRequestCount?: number;
 }
 
 /** 기기·백업 탭: 승인된 기기·승인 요청과 백업·복원. 관리자에게만 보인다 (BR-K3). */
-export function SystemPage({ activeTab, onTabChange }: SystemPageProps) {
+export function SystemPage({
+  activeTab,
+  onTabChange,
+  openRequestCount = 0,
+}: SystemPageProps) {
   const [internalTab, setInternalTab] = useState<SystemTab>("devices");
   const list = activeTab ?? internalTab;
+
+  const items: readonly TabItem<SystemTab>[] = LISTS.map((item) =>
+    item.key === "devices" && openRequestCount > 0
+      ? { ...item, badge: openRequestCount }
+      : item,
+  );
 
   const select = (next: SystemTab) => {
     if (activeTab === undefined) {
@@ -34,7 +46,7 @@ export function SystemPage({ activeTab, onTabChange }: SystemPageProps) {
 
   return (
     <div className={styles.page}>
-      <Tabs label="기기·백업" items={LISTS} selected={list} onSelect={select} />
+      <Tabs label="기기·백업" items={items} selected={list} onSelect={select} />
       <div role="tabpanel" className={styles.content}>
         {list === "devices" && <DevicePanel />}
         {list === "backups" && <BackupPanel />}

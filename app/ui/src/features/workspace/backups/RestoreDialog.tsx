@@ -51,7 +51,7 @@ export function RestoreDialog({
             disabled={restore.isPending}
             onClick={onCancel}
           >
-            그만두기
+            취소
           </Button>
           <Button
             variant="dangerSolid"
