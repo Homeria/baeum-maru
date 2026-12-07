@@ -38,14 +38,15 @@
 }
 
 .kicker {
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size);
+  font-weight: var(--font-weight-bold);
   color: var(--color-bar-muted);
   white-space: nowrap;
 }
 
 .title {
   margin: 0;
-  font-size: var(--font-size-page-title);
+  font-size: clamp(26px, 2.1vw, 32px);
   font-weight: var(--font-weight-bold);
   color: #ffffff;
 }
@@ -53,9 +54,9 @@
 .stagePill {
   display: inline-flex;
   align-items: center;
-  padding: 4px 12px;
+  padding: 6px 14px;
   border-radius: var(--radius-pill);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size);
   font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
@@ -83,7 +84,8 @@
 }
 
 .termMeta {
-  font-size: var(--font-size);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
   color: var(--color-bar-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -98,15 +100,15 @@
 }
 
 .courseSelect {
-  min-block-size: 40px;
-  max-inline-size: 320px;
+  min-block-size: var(--control-min-height);
+  max-inline-size: 360px;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-control);
   background: var(--color-bg);
   color: var(--color-text);
   font-family: inherit;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size);
   font-weight: var(--font-weight-bold);
   cursor: pointer;
 }
@@ -122,14 +124,14 @@
 }
 
 .exitButton {
-  min-block-size: 40px;
+  min-block-size: var(--control-min-height);
   padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-control);
   background: var(--color-bg);
   color: var(--color-text);
   font-family: inherit;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size);
   font-weight: var(--font-weight-bold);
   cursor: pointer;
   white-space: nowrap;
@@ -181,7 +183,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-5);
+  padding: var(--space-4) var(--space-5);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-bg);
@@ -189,8 +191,9 @@
 
 .bottomText {
   margin: 0;
-  font-size: var(--font-size);
-  color: var(--color-text-muted);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
 }
 
 .bottomActions {

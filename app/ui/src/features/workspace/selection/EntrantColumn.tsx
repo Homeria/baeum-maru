@@ -18,6 +18,8 @@ export interface EntrantColumnProps {
   emphasized?: boolean;
   /** 부모 그리드 높이를 꽉 채우고 내부 목록만 스크롤할지 여부(참관 모드). */
   fillHeight?: boolean;
+  /** 빔 프로젝터·큰 화면용으로 글자와 카드 크기를 키울지 여부(참관 모드). */
+  large?: boolean;
   /** 비어 있을 때 굵은 제목. */
   emptyTitle?: string;
   /** 비어 있을 때 설명 문구. */
@@ -34,6 +36,7 @@ export function EntrantColumn({
   showPriorityBadge = true,
   emphasized = false,
   fillHeight = false,
+  large = false,
   emptyTitle,
   emptyText,
 }: EntrantColumnProps) {
@@ -58,6 +61,7 @@ export function EntrantColumn({
       className={[
         styles.column,
         fillHeight ? styles.columnFillHeight : "",
+        large ? styles.columnLarge : "",
         columnEmphasizedClass,
       ]
         .filter(Boolean)

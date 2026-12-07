@@ -209,6 +209,7 @@ export function AudienceLotteryView({
                 entrants={data.entrants}
                 showPriorityBadge={false}
                 fillHeight
+                large
                 emptyText="신청자가 없습니다."
               />
               <EntrantColumn
@@ -220,6 +221,7 @@ export function AudienceLotteryView({
                 showPriorityBadge
                 emphasized={isResultHighlighted}
                 fillHeight
+                large
                 emptyTitle="아직 추첨 전입니다."
                 emptyText={
                   guaranteedCount > 0
@@ -234,6 +236,7 @@ export function AudienceLotteryView({
                 shuffling={shuffling}
                 emphasized={isResultHighlighted}
                 fillHeight
+                large
                 emptyTitle="추첨 대기 중"
                 emptyText={
                   waitExpected > 0

@@ -414,6 +414,56 @@
   max-inline-size: 240px;
 }
 
+/* 빔 프로젝터 참관 모드용 확대 글자·여백 */
+.columnLarge .columnHeader {
+  padding: var(--space-3) var(--space-4);
+}
+
+.columnLarge .columnTitle {
+  font-size: var(--font-size-title);
+}
+
+.columnLarge .columnCount {
+  font-size: var(--font-size-lg);
+}
+
+.columnLarge .cardList {
+  padding: var(--space-4);
+  gap: 10px;
+}
+
+.columnLarge .entrantCard {
+  padding: var(--space-3) var(--space-4);
+}
+
+.columnLarge .cardLeft {
+  gap: var(--space-3);
+}
+
+.columnLarge .memberName {
+  font-size: var(--font-size-title);
+}
+
+.columnLarge .memberNo {
+  font-size: var(--font-size);
+  font-weight: var(--font-weight-bold);
+}
+
+.columnLarge .rankCircle {
+  inline-size: 32px;
+  block-size: 32px;
+  font-size: var(--font-size);
+}
+
+.columnLarge .emptyTitle {
+  font-size: var(--font-size-title);
+}
+
+.columnLarge .emptyDesc {
+  font-size: var(--font-size);
+  max-inline-size: 360px;
+}
+
 .boardFooter {
   display: flex;
   flex-wrap: wrap;
