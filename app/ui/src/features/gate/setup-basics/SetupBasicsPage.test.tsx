@@ -300,7 +300,7 @@ test("StaffFlow는 PIN 복구 뒤 기초 정보 화면을 띄우지 않고 로�
   renderWithQuery(<StaffFlow />);
 
   await user.click(
-    await screen.findByRole("button", { name: "PIN을 잊었어요" }),
+    await screen.findByRole("button", { name: "PIN을 잊었어요 (복구 코드)" }),
   );
   await user.selectOptions(await screen.findByLabelText("관리자 이름"), "1");
   await user.type(screen.getByLabelText("복구 코드"), "K7QF-M2XA-9TRE-HW4C");

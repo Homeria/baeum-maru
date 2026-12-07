@@ -1,4 +1,10 @@
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HostError } from "../../../api/client";
 import { NO_FORM_ERRORS } from "../../../api/formErrors";
@@ -18,21 +24,33 @@ import { ROLE_LABELS } from "./roles";
 
 /** {@link LoginPage}의 속성. */
 export interface LoginPageProps {
-  /** "PIN을 잊었어요"를 눌렀다. */
+  /** 왼쪽 패널에 보여 줄 기관 이름. 없으면 배움마루만 보여 준다. */
+  organizationName?: string | null;
+  /** 왼쪽 패널 맨 아래에 둘 버전 문구(예: "호스트 PC · 0.1.0"). */
+  panelFooter?: string;
+  /** "PIN을 잊었어요 (복구 코드)"를 눌렀다. */
   onForgotPin: () => void;
-  /** 카드 아래쪽에 둘 보조 영역(예: 실행 모드 바꾸기). */
+  /** 카드 아래쪽에 둘 보조 링크(예: 실행 모드 바꾸기). */
   footer?: ReactNode;
 }
 
 /**
  * 로그인: 이름을 고르고 PIN을 넣는다 (BR-K1, BR-K2).
  *
- * 이름은 역할별로 묶어 보여 준다. 임시 직원이 많아도 찾기 쉽게.
- *
- * 성공하면 세션이 생겨 앱이 메인 화면으로 바뀐다.
+ * 이름은 역할별로 줄을 나눠 보여 준다. 임시 직원이 많아도 찾기 쉽게.
+ * 변경 알림은 로그인한 화면만 받으므로, 로그인 화면을 띄울 때 설정 상태를 다시 받는다.
  */
-export function LoginPage({ onForgotPin, footer }: LoginPageProps) {
+export function LoginPage({
+  organizationName,
+  panelFooter,
+  onForgotPin,
+  footer,
+}: LoginPageProps) {
   const queryClient = useQueryClient();
+  useEffect(() => {
+    void queryClient.invalidateQueries({ queryKey: ["setupStatus"] });
+  }, [queryClient]);
+
   const staffList = useQuery({
     queryKey: ["loginStaff"],
     queryFn: listLoginStaff,
@@ -85,11 +103,25 @@ export function LoginPage({ onForgotPin, footer }: LoginPageProps) {
 
   return (
     <SplitAuthLayout
+      organizationName={organizationName}
       panelTitle="직원 로그인"
-      panelDescription="이름을 고르고 개인 PIN을 입력하면 수강 사무 화면이 열립니다."
-      cardTitle="배움마루 로그인"
-      cardSubtitle="직원 이름을 고른 뒤 PIN을 넣어 주세요."
-      cardFooter={footer}
+      panelDescription="자리를 비울 때는 화면을 잠가 회원 개인정보를 보호합니다."
+      panelFooter={panelFooter}
+      cardTitle="로그인"
+      cardSubtitle="로그인할 직원을 선택해 주세요."
+      cardFooter={
+        <div className={authStyles.loginFooterLinks}>
+          <button
+            type="button"
+            className={authStyles.textLink}
+            disabled={submit.isPending}
+            onClick={onForgotPin}
+          >
+            PIN을 잊었어요 (복구 코드)
+          </button>
+          {footer}
+        </div>
+      }
     >
       {staffList.isPending ? (
         <NoticeBanner message="직원 목록을 불러오는 중…" />
@@ -113,36 +145,39 @@ export function LoginPage({ onForgotPin, footer }: LoginPageProps) {
               aria-invalid={staffError !== undefined || undefined}
               aria-describedby={staffError ? "login-staff-error" : undefined}
             >
-              <legend className={authStyles.legend}>이름</legend>
-              {groupByRole(items).map((group) => (
-                <div
-                  key={group.role}
-                  role="group"
-                  aria-labelledby={`login-role-${group.role}`}
-                  className={authStyles.roleGroup}
-                >
-                  <p
-                    id={`login-role-${group.role}`}
-                    className={authStyles.roleTitle}
+              <legend className="visually-hidden">직원 선택</legend>
+              <div className={authStyles.roleRows}>
+                {groupByRole(items).map((group) => (
+                  <div
+                    key={group.role}
+                    role="group"
+                    aria-labelledby={`login-role-${group.role}`}
+                    className={authStyles.roleRow}
                   >
-                    {ROLE_LABELS[group.role]}
-                  </p>
-                  <div className={authStyles.names}>
-                    {group.items.map((item) => (
-                      <label key={item.id} className={authStyles.name}>
-                        <input
-                          type="radio"
-                          name="staff"
-                          value={item.id}
-                          checked={staffId === item.id}
-                          onChange={() => choose(item.id)}
-                        />
-                        {item.name}
-                      </label>
-                    ))}
+                    <p
+                      id={`login-role-${group.role}`}
+                      className={authStyles.roleRowLabel}
+                    >
+                      {ROLE_LABELS[group.role]}
+                    </p>
+                    <div className={authStyles.roleChips}>
+                      {group.items.map((item) => (
+                        <label key={item.id} className={authStyles.staffChip}>
+                          <input
+                            type="radio"
+                            name="staff"
+                            value={item.id}
+                            className="visually-hidden"
+                            checked={staffId === item.id}
+                            onChange={() => choose(item.id)}
+                          />
+                          {item.name}
+                        </label>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
               {staffError && (
                 <p
                   id="login-staff-error"
@@ -162,6 +197,7 @@ export function LoginPage({ onForgotPin, footer }: LoginPageProps) {
             type="password"
             inputMode="numeric"
             autoComplete="current-password"
+            enterKeyHint="done"
             maxLength={8}
             value={pin}
             error={pinError}
@@ -176,14 +212,7 @@ export function LoginPage({ onForgotPin, footer }: LoginPageProps) {
 
           {errors.form && <NoticeBanner tone="error" message={errors.form} />}
 
-          <div className={authStyles.actionsBetween}>
-            <Button
-              variant="secondary"
-              onClick={onForgotPin}
-              disabled={submit.isPending}
-            >
-              PIN을 잊었어요
-            </Button>
+          <div className={authStyles.fullActions}>
             <Button
               type="submit"
               variant="primary"
