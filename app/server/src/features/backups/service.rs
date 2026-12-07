@@ -85,8 +85,8 @@ impl Backups {
     }
 
     /// 이번에 켤 때 복원한 결과. 복원하지 않았으면 `None`.
-    pub fn restore_outcome(&self) -> Option<RestoreOutcome> {
-        self.restore_outcome
+    pub fn restore_outcome(&self) -> Option<&RestoreOutcome> {
+        self.restore_outcome.as_ref()
     }
 
     /// `source` 백업으로 복원을 준비한다. 앱을 다시 켜면 바뀐다. 만든 복원 직전 백업 이름을 돌려준다.

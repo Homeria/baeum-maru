@@ -1,10 +1,13 @@
 //! 기기 승인 요청과 승인한 기기 (BR-K14~K16). 증표 자체는 두지 않고 SHA-256 해시만 둔다.
 
+use std::path::Path;
+
 use baeum_domain::{
     APPROVAL_WINDOW, ApprovalCode, ApprovalCommitment, ApprovalExchangeError, ApprovalNonce,
     DeviceName, approval_time_left,
 };
-use sqlx::{SqliteConnection, SqlitePool};
+use sqlx::sqlite::SqliteConnectOptions;
+use sqlx::{ConnectOptions, Connection, SqliteConnection, SqliteExecutor, SqlitePool};
 use time::{Duration, OffsetDateTime};
 
 use super::error::{DecideError, RequestError};
@@ -308,4 +311,56 @@ pub async fn revoke(
     .await?;
     tx.commit().await?;
     Ok(true)
+}
+
+/// 승인을 취소한 기기들의 증표 해시(16진수). 백업으로 되돌리기 전에 적어 둔다(BR-K16).
+///
+/// id로 적지 않는다. 되돌린 DB에서는 같은 id가 다른 기기일 수 있다.
+pub async fn revoked_hashes(executor: impl SqliteExecutor<'_>) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar("SELECT hex(token_hash) FROM devices WHERE revoked_at IS NOT NULL")
+        .fetch_all(executor)
+        .await
+}
+
+/// 열려 있지 않은 DB 파일에서 [`revoked_hashes`]를 읽는다. 깨진 DB일 수 있어, 못 읽으면 비었다.
+pub async fn revoked_hashes_in_file(file: &Path) -> Vec<String> {
+    let result = async {
+        // 고치지 않고, 잠금이나 보조 파일을 만들지 않는다 (data_bundle::read_file과 같다)
+        let mut conn = SqliteConnectOptions::new()
+            .filename(file)
+            .read_only(true)
+            .immutable(true)
+            .connect()
+            .await?;
+        let hashes = revoked_hashes(&mut conn).await;
+        let _ = conn.close().await;
+        hashes
+    }
+    .await;
+    result.unwrap_or_else(|error| {
+        tracing::warn!(%error, "승인을 취소한 기기를 읽지 못했습니다");
+        Vec::new()
+    })
+}
+
+/// BR-K16: 되돌린 DB에서 증표 해시가 `hashes`에 있는 기기의 승인을 다시 취소한다.
+///
+/// 접속 기록은 남기지 않는다. 새로 취소한 것이 아니다.
+pub async fn revoke_again(
+    pool: &SqlitePool,
+    hashes: &[String],
+    now: OffsetDateTime,
+) -> Result<(), sqlx::Error> {
+    let now_text = timestamp_text(now);
+    let mut tx = pool.begin().await?;
+    for hash in hashes {
+        sqlx::query(
+            "UPDATE devices SET revoked_at = ? WHERE hex(token_hash) = ? AND revoked_at IS NULL",
+        )
+        .bind(&now_text)
+        .bind(hash)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await
 }

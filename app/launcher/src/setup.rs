@@ -51,7 +51,7 @@ pub(crate) fn run(app: &mut App) -> Result<(), Box<dyn Error>> {
     match tauri::async_runtime::block_on(startup::open_checked(data_dir.path())) {
         Ok(db) => {
             tracing::info!(portable = data_dir.is_portable(), "DB 열림");
-            if let Some(outcome) = restored {
+            if let Some(outcome) = &restored {
                 tauri::async_runtime::block_on(backup::restore::record(
                     &db,
                     outcome,
