@@ -15,7 +15,7 @@ use crate::infra::db::timestamp_text;
 /// 확인과 저장을 `BEGIN IMMEDIATE` 트랜잭션 하나에서 한다 (ADR 0005).
 pub async fn setup(
     pool: &SqlitePool,
-    organization_name: Option<&OrganizationName>,
+    organization_name: &OrganizationName,
     admin_name: &StaffName,
     pin_hash: &str,
     recovery_code_hash: &str,
@@ -30,9 +30,7 @@ pub async fn setup(
     }
     let admin_id = repository::insert_admin(&mut tx, admin_name, pin_hash, &now_text).await?;
     repository::insert_recovery_code(&mut tx, recovery_code_hash, &now_text).await?;
-    if let Some(name) = organization_name {
-        organization::save_name(&mut *tx, name, now).await?;
-    }
+    organization::save_name(&mut *tx, organization_name, now).await?;
 
     tx.commit().await?;
     Ok(admin_id)

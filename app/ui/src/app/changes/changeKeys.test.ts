@@ -19,6 +19,10 @@ describe("CHANGE_KEYS", () => {
     expect(CHANGE_KEYS.application).toContain("priority-reasons");
     expect(CHANGE_KEYS.term).toContain("selection-result");
   });
+
+  it("기관 이름 변경 알림은 설정 상태를 다시 받는다", () => {
+    expect(CHANGE_KEYS.organization).toContain("setupStatus");
+  });
 });
 
 describe("configureLiveQueryCache", () => {

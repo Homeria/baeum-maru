@@ -261,7 +261,7 @@ async fn insert_staff(
         OrganizationName::parse(ORGANIZATION_NAME).map_err(fail("기관 이름"))?;
     let admin_id = crate::features::setup::service::setup(
         pool,
-        Some(&organization_name),
+        &organization_name,
         admin.profile().name(),
         &secrets.pin_hash,
         &secrets.recovery_code_hash,
