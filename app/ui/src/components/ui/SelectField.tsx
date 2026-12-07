@@ -4,7 +4,6 @@ import {
   type Ref,
   type SelectHTMLAttributes,
 } from "react";
-import { StatusPill } from "./StatusPill";
 import styles from "./field.module.css";
 
 /** {@link SelectField}의 속성. */
@@ -47,7 +46,11 @@ export function SelectField({
         <label htmlFor={selectId} className={styles.label}>
           {label}
         </label>
-        {required && <StatusPill tone="bad">필수</StatusPill>}
+        {required && (
+          <span className={styles.requiredMark} aria-hidden="true">
+            *
+          </span>
+        )}
       </div>
       {hint && (
         <p id={hintId} className={styles.hint}>

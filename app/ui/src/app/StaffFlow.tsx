@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { APP_VERSION } from "../api/client";
 import { SplitAuthLayout } from "../components/shell/SplitAuthLayout";
 import { NoticeBanner } from "../components/surface/NoticeBanner";
 import {
@@ -114,8 +115,19 @@ export function StaffFlow() {
         />
       );
     }
+    const modeLabel =
+      mode === "host"
+        ? `호스트 PC · ${APP_VERSION}`
+        : mode === "remote"
+          ? `접속 PC · ${APP_VERSION}`
+          : undefined;
     return (
-      <LoginPage onForgotPin={() => setRecovering(true)} footer={modeSwitch} />
+      <LoginPage
+        organizationName={status.data.organizationName}
+        panelFooter={modeLabel}
+        onForgotPin={() => setRecovering(true)}
+        footer={modeSwitch}
+      />
     );
   }
   if (settingUpBasics) {

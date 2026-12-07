@@ -92,6 +92,12 @@ export function RoomsStep({ rooms, loading, error, onRetry }: RoomsStepProps) {
 
   const columns: readonly DataTableColumn<RoomResponse>[] = [
     {
+      key: "name",
+      header: "강의실 이름",
+      isRowHeader: true,
+      render: (room) => room.name,
+    },
+    {
       key: "building",
       header: "건물",
       width: "24%",
@@ -101,13 +107,7 @@ export function RoomsStep({ rooms, loading, error, onRetry }: RoomsStepProps) {
       key: "floor",
       header: "층",
       width: "18%",
-      render: (room) => floorLabel(room.floor) || "—",
-    },
-    {
-      key: "name",
-      header: "강의실 이름",
-      isRowHeader: true,
-      render: (room) => room.name,
+      render: (room) => floorLabel(room.floor) || "-",
     },
     {
       key: "actions",
@@ -119,11 +119,11 @@ export function RoomsStep({ rooms, loading, error, onRetry }: RoomsStepProps) {
         <Button
           size="sm"
           variant="danger"
-          aria-label={`${room.name} 빼기`}
+          aria-label={`${room.name} 삭제`}
           disabled={deletingId === room.id}
           onClick={() => remove.mutate(room.id)}
         >
-          빼기
+          삭제
         </Button>
       ),
     },
@@ -133,19 +133,38 @@ export function RoomsStep({ rooms, loading, error, onRetry }: RoomsStepProps) {
 
   return (
     <Card
-      title="강의실"
-      actions={
-        <span className={styles.countBadge}>{rooms.length}개 등록됨</span>
-      }
+      className={styles.stepCard}
+      title="강의실 등록 (선택)"
+      actions={<span className={styles.countBadge}>총 {rooms.length}개</span>}
     >
       <div className={styles.cardStack}>
         <form className={styles.roomForm} onSubmit={submit} noValidate>
+          <TextField
+            id="setup-room-name"
+            ref={(element) => {
+              inputs.current.name = element;
+            }}
+            label="강의실 이름"
+            required
+            placeholder="예: 다목적실"
+            value={name}
+            error={errors.fields.name}
+            onChange={(event) => {
+              setName(event.target.value);
+              setErrors((current) => ({
+                ...current,
+                fields: { ...current.fields, name: undefined },
+              }));
+            }}
+          />
+
           <TextField
             id="setup-room-building"
             ref={(element) => {
               inputs.current.building = element;
             }}
             label="건물"
+            required
             list={ROOM_BUILDING_LIST_ID}
             value={building}
             error={errors.fields.building}
@@ -187,33 +206,14 @@ export function RoomsStep({ rooms, loading, error, onRetry }: RoomsStepProps) {
             ))}
           </SelectField>
 
-          <TextField
-            id="setup-room-name"
-            ref={(element) => {
-              inputs.current.name = element;
-            }}
-            label="강의실 이름"
-            required
-            placeholder="예: 3강의실, 정보화실, 대강당"
-            value={name}
-            error={errors.fields.name}
-            onChange={(event) => {
-              setName(event.target.value);
-              setErrors((current) => ({
-                ...current,
-                fields: { ...current.fields, name: undefined },
-              }));
-            }}
-          />
-
           <div className={styles.addButtonWrap}>
             <Button
               type="submit"
               variant="primary"
               busy={add.isPending}
-              busyLabel="더하는 중…"
+              busyLabel="추가하는 중…"
             >
-              더하기
+              추가
             </Button>
           </div>
         </form>
@@ -230,7 +230,7 @@ export function RoomsStep({ rooms, loading, error, onRetry }: RoomsStepProps) {
             loadingText="강의실을 불러오는 중…"
             error={error}
             onRetry={onRetry}
-            emptyMessage="아직 등록한 강의실이 없습니다. 위에서 건물·층과 강의실 이름을 넣어 더해 주세요."
+            emptyMessage="아직 등록한 강의실이 없습니다. 위에서 강의실 이름과 건물을 넣어 추가해 주세요."
           />
         </div>
       </div>

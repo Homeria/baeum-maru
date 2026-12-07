@@ -75,22 +75,23 @@ export function LockScreen({ session }: LockScreenProps) {
         <h1 id={titleId} className={authStyles.lockTitle}>
           화면이 잠겼습니다
         </h1>
+        <p className={authStyles.lockSubtitle}>
+          <strong>{name}</strong> ({ROLE_LABELS[role]}) · 계속 쓰려면 PIN을
+          입력해 주세요.
+        </p>
       </div>
 
       <div className={authStyles.lockBody}>
         <form className={authStyles.form} onSubmit={submit} noValidate>
-          <p className={authStyles.intro}>
-            10분 동안 쓰지 않아 잠갔습니다. <strong>{name}</strong> (
-            {ROLE_LABELS[role]})의 PIN을 넣으면 하던 화면으로 돌아갑니다.
-          </p>
-
           <TextField
             id="lock-pin"
             ref={pinInputRef}
             label="PIN"
+            placeholder="PIN 입력"
             type="password"
             inputMode="numeric"
             autoComplete="current-password"
+            enterKeyHint="done"
             maxLength={8}
             value={pin}
             error={errors.fields.pin}
@@ -102,7 +103,7 @@ export function LockScreen({ session }: LockScreenProps) {
 
           {errors.form && <NoticeBanner tone="error" message={errors.form} />}
 
-          <div className={authStyles.actionsBetween}>
+          <div className={authStyles.lockActions}>
             <Button
               variant="secondary"
               disabled={open.isPending}
@@ -116,7 +117,7 @@ export function LockScreen({ session }: LockScreenProps) {
               busy={open.isPending}
               busyLabel="확인하는 중…"
             >
-              열기
+              잠금 풀기
             </Button>
           </div>
           <p className={authStyles.hint}>

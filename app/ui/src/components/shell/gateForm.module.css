@@ -40,6 +40,28 @@
   gap: var(--space-2);
 }
 
+.actionGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.fullActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.fullActions > * {
+  inline-size: 100%;
+}
+
+.centeredFooter {
+  display: flex;
+  justify-content: center;
+}
+
 .fieldset {
   margin: 0;
   padding: 0;
@@ -78,6 +100,41 @@
 }
 
 /* 복구 코드 안내 */
+
+.codeBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-turn-line);
+  border-radius: var(--radius-card);
+  background: var(--color-turn-bg);
+  text-align: center;
+}
+
+.codeLabel {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-turn);
+}
+
+.codeValue {
+  margin: 0;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 24px;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 2px;
+  color: var(--color-text);
+}
+
+.confirmBox {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
 
 .code {
   margin: 0;
@@ -198,6 +255,114 @@
   flex-shrink: 0;
 }
 
+/* 로그인 역할별 가로 줄과 직원 칩 */
+.roleRows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.roleRow {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.roleRowLabel {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.roleChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.staffChip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 38px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--font-size);
+  cursor: pointer;
+}
+
+.staffChipInput {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+.staffChip:hover {
+  background: var(--color-control-hover);
+}
+
+.staffChip:has(input:checked) {
+  background: var(--color-primary-bg);
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+  color: var(--color-primary);
+  font-weight: var(--font-weight-bold);
+}
+
+.staffChip:has(input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.loginFooterLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--row-action-height);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-primary);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.textLink:hover:not(:disabled) {
+  color: var(--color-primary-hover);
+}
+
+.textLink:disabled {
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
 /* 화면 잠금: 뒤의 화면을 불투명 바탕과 창으로 완전히 가린다 (회원 정보가 보이지 않게) */
 .lockOverlay {
   width: min(480px, calc(100vw - 32px));
@@ -238,6 +403,90 @@
   line-height: 1.3;
 }
 
+.lockSubtitle {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  line-height: var(--line-height);
+}
+
 .lockBody {
   padding: var(--space-5) var(--space-6) var(--space-6);
+}
+
+.lockActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+/* 접속 PC 승인 대기 상자 */
+.approvalBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  text-align: center;
+}
+
+.approvalHint {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.approvalCode {
+  margin: 0;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 32px;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 3px;
+  color: var(--color-primary);
+}
+
+.countdown {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-turn);
+}
+
+/* 긴급 백업 복원 목록 줄 */
+.backupRows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.backupRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+}
+
+.backupRowLatest {
+  background: var(--color-surface);
+}
+
+.backupLabel {
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+}
+
+.backupLabelBold {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
 }

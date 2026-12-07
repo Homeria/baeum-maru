@@ -24,7 +24,7 @@ function renderWithQuery(ui: React.ReactNode) {
   );
 }
 
-test("LoginPage는 역할별 직원 목록을 보여 주고 이름 선택 뒤 PIN으로 로그인한다", async () => {
+test("LoginPage는 기관 이름·역할별 직원 목록을 보여 주고 이름 선택 뒤 PIN으로 로그인하며 진입 시 setupStatus를 무효화한다", async () => {
   const user = userEvent.setup();
   const onForgotPin = vi.fn();
   vi.mocked(listLoginStaff).mockResolvedValue({
@@ -38,7 +38,18 @@ test("LoginPage는 역할별 직원 목록을 보여 주고 이름 선택 뒤 PI
     staff: { id: 2, name: "직원1", role: "staff" },
   });
 
-  renderWithQuery(<LoginPage onForgotPin={onForgotPin} />);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const invalidateSpy = vi.spyOn(client, "invalidateQueries");
+  render(
+    <QueryClientProvider client={client}>
+      <LoginPage organizationName="배움 문화센터" onForgotPin={onForgotPin} />
+    </QueryClientProvider>,
+  );
+
+  expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["setupStatus"] });
+  expect(screen.getByText("배움 문화센터")).toBeInTheDocument();
 
   await user.click(await screen.findByText("직원1"));
   const pinInput = screen.getByLabelText("PIN");
@@ -51,7 +62,9 @@ test("LoginPage는 역할별 직원 목록을 보여 주고 이름 선택 뒤 PI
     expect.anything(),
   );
 
-  await user.click(screen.getByRole("button", { name: "PIN을 잊었어요" }));
+  await user.click(
+    screen.getByRole("button", { name: "PIN을 잊었어요 (복구 코드)" }),
+  );
   expect(onForgotPin).toHaveBeenCalledTimes(1);
 });
 
@@ -99,7 +112,7 @@ test("LockScreen은 Esc로 닫히지 않으며 PIN 해제와 다른 직원 로�
   expect(cancelEvent.defaultPrevented).toBe(true);
 
   await user.type(pinInput, "123456");
-  await user.click(screen.getByRole("button", { name: "열기" }));
+  await user.click(screen.getByRole("button", { name: "잠금 풀기" }));
   expect(unlock).toHaveBeenCalledWith("123456", expect.anything());
 
   await user.click(

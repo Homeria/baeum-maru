@@ -1,5 +1,4 @@
 import { useId, type InputHTMLAttributes, type Ref } from "react";
-import { StatusPill } from "./StatusPill";
 import styles from "./field.module.css";
 
 /** {@link TextField}의 속성. */
@@ -42,7 +41,11 @@ export function TextField({
         <label htmlFor={inputId} className={styles.label}>
           {label}
         </label>
-        {required && <StatusPill tone="bad">필수</StatusPill>}
+        {required && (
+          <span className={styles.requiredMark} aria-hidden="true">
+            *
+          </span>
+        )}
       </div>
       {hint && (
         <p id={hintId} className={styles.hint}>

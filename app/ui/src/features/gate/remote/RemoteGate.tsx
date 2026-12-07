@@ -1,6 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { SplitAuthLayout } from "../../../components/shell/SplitAuthLayout";
+import { APP_VERSION } from "../../../api/client";
+import {
+  SplitAuthLayout,
+  type SplitAuthStep,
+} from "../../../components/shell/SplitAuthLayout";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import authStyles from "../../../components/shell/gateForm.module.css";
@@ -72,11 +76,37 @@ export function RemoteGate({ leftoverData, children }: RemoteGateProps) {
     }
   }, [ready, approvedOnce, queryClient]);
 
+  const isAddressStep = address === null || editingAddress;
+  const isWaiting = !isAddressStep && connection.data?.kind === "waiting";
+  const remoteSteps: readonly SplitAuthStep[] = [
+    {
+      label: "호스트 주소 입력",
+      status: isAddressStep ? "current" : "done",
+    },
+    {
+      label: "기기 승인 기다림",
+      status: isAddressStep ? "upcoming" : "current",
+    },
+    {
+      label: "직원 로그인",
+      status: "upcoming",
+    },
+  ];
+  const waitingSubtitle =
+    isWaiting && address !== null
+      ? settings.data?.computerName
+        ? `접속 대상: ${address} · 기기 이름: ${settings.data.computerName}`
+        : `접속 대상: ${address}`
+      : undefined;
+
   const page = (body: ReactNode) => (
     <SplitAuthLayout
-      panelTitle="호스트 PC 접속"
-      panelDescription="호스트 PC의 주소를 입력하고 관리자 승인을 받으면 같은 데이터를 함께 쓸 수 있습니다."
-      cardTitle="다른 PC에 접속"
+      panelTitle="다른 PC에 접속하기"
+      panelDescription="호스트 PC의 관리자가 이 기기를 승인하면 바로 로그인할 수 있습니다."
+      steps={remoteSteps}
+      panelFooter={`접속 PC · ${APP_VERSION}`}
+      cardTitle={isWaiting ? "호스트 승인을 기다리는 중" : "다른 PC에 접속하기"}
+      cardSubtitle={waitingSubtitle}
       cardFooter={
         <div className={authStyles.stack}>
           {leftoverData && (
@@ -237,6 +267,7 @@ export function RemoteGate({ leftoverData, children }: RemoteGateProps) {
         <WaitingApproval
           code={settings.data.approvalCode}
           onChanged={() => void connection.refetch()}
+          onEditAddress={() => setEditingAddress(true)}
         />,
       );
     case "refused":

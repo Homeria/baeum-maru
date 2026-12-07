@@ -74,14 +74,18 @@ test("HandedOverPage는 넘기기 취소 대화상자와 접속 모드 전환 �
 
   renderWithQuery(<HandedOverPage />);
 
-  await user.click(screen.getByRole("button", { name: "넘기기 취소" }));
+  await user.click(
+    screen.getByRole("button", {
+      name: "호스트 넘기기 취소 (관리자 PIN 필요)",
+    }),
+  );
   expect(await screen.findByText("관리자1")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "취소하고 다시 켜기" }));
   expect(screen.getByLabelText("PIN")).toHaveAttribute("aria-invalid", "true");
   await user.click(screen.getByRole("button", { name: "그만두기" }));
 
   await user.click(
-    screen.getByRole("button", { name: "다른 PC에 접속하는 모드로 바꾸기" }),
+    screen.getByRole("button", { name: "새 호스트에 접속하기" }),
   );
   expect(
     screen.getByRole("dialog", {

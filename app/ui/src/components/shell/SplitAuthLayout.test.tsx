@@ -76,3 +76,32 @@ test("frameless 모드는 패널 꼬리표·단계 설명과 넓은 작업 영�
   expect(screen.getByText("관리자 계정을 만들었습니다.")).toBeInTheDocument();
   expect(screen.getByRole("region", { name: "강의실" })).toBeInTheDocument();
 });
+
+test("기관 이름이 있으면 왼쪽 패널에 함께 표시하고 없으면 배움마루만 표시한다", () => {
+  const { rerender } = render(
+    <SplitAuthLayout
+      panelTitle="직원 로그인"
+      organizationName="배움 문화센터"
+      cardTitle="로그인"
+    >
+      <p>로그인 폼</p>
+    </SplitAuthLayout>,
+  );
+
+  const panel = screen.getByRole("complementary", { name: "안내" });
+  expect(within(panel).getByText("배움 문화센터")).toBeInTheDocument();
+  expect(within(panel).getByText(/배움마루/)).toBeInTheDocument();
+
+  rerender(
+    <SplitAuthLayout
+      panelTitle="직원 로그인"
+      organizationName={null}
+      cardTitle="로그인"
+    >
+      <p>로그인 폼</p>
+    </SplitAuthLayout>,
+  );
+
+  expect(within(panel).getByText("배움마루")).toBeInTheDocument();
+  expect(within(panel).queryByText("배움 문화센터")).not.toBeInTheDocument();
+});

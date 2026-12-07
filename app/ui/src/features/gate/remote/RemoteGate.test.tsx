@@ -83,18 +83,18 @@ test("호스트에 연결하지 못하면 오류 배너를 보여 주고 주소 
   expect(screen.getByLabelText("호스트 주소")).toHaveValue("192.168.0.12");
 });
 
-test("승인 대기 상태에서는 승인 번호를 보여 주고, 준비되면 children을 렌더링한다", async () => {
+test("승인 대기 상태에서는 승인 번호와 남은 시간을 보여 주고, 준비되면 children을 렌더링한다", async () => {
   vi.mocked(remoteSettings).mockResolvedValue({
     hostAddress: "192.168.0.12",
     deviceToken: "tok",
-    approvalCode: "4829",
+    approvalCode: "482917",
     computerName: "접수 노트북",
     approvedOnce: false,
   });
   vi.mocked(checkConnection).mockResolvedValue({ kind: "waiting" });
   vi.mocked(approvalStatus).mockResolvedValue({
     status: "pending",
-    remainingSeconds: 300,
+    remainingSeconds: 272,
   });
 
   const { unmount } = renderWithQuery(
@@ -103,8 +103,17 @@ test("승인 대기 상태에서는 승인 번호를 보여 주고, 준비되면
     </RemoteGate>,
   );
 
-  expect(await screen.findByText("4829")).toBeInTheDocument();
+  expect(await screen.findByText("482 917")).toBeInTheDocument();
+  expect(
+    await screen.findByText("남은 시간 4분 32초 (5분 유효)"),
+  ).toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent("승인을 기다리는 중…");
+  expect(
+    screen.getByRole("button", { name: "주소 다시 넣기" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "승인 상태 확인" }),
+  ).toBeInTheDocument();
   unmount();
 
   vi.mocked(checkConnection).mockResolvedValue({ kind: "ready" });

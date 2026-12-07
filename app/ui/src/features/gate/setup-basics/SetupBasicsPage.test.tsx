@@ -147,20 +147,20 @@ beforeEach(() => {
   });
 });
 
-test("강의실 단계는 건물·층 마지막 값을 유지하며 연속 입력하고 빼기로 지운다", async () => {
+test("3단계 강의실은 건물·층 마지막 값을 유지하며 연속 추가하고 삭제한다", async () => {
   const user = userEvent.setup();
   const onDone = vi.fn();
 
   renderWithQuery(<SetupBasicsPage onDone={onDone} />);
 
-  const buildingInput = await screen.findByLabelText("건물");
+  const buildingInput = await screen.findByLabelText(/건물/);
   const floorSelect = screen.getByLabelText("층");
   const nameInput = screen.getByLabelText(/강의실 이름/);
 
   expect(buildingInput).toHaveValue("본관");
   await user.selectOptions(floorSelect, "2");
   await user.type(nameInput, "1강의실");
-  await user.click(screen.getByRole("button", { name: "더하기" }));
+  await user.click(screen.getByRole("button", { name: "추가" }));
 
   expect(await screen.findByText("1강의실")).toBeInTheDocument();
   expect(buildingInput).toHaveValue("본관");
@@ -168,59 +168,50 @@ test("강의실 단계는 건물·층 마지막 값을 유지하며 연속 입�
   expect(nameInput).toHaveValue("");
   expect(nameInput).toHaveFocus();
 
-  await user.click(screen.getByRole("button", { name: "1강의실 빼기" }));
+  await user.click(screen.getByRole("button", { name: "1강의실 삭제" }));
   expect(screen.queryByText("1강의실")).not.toBeInTheDocument();
 });
 
-test("과목·우선 배정 단계는 지난 학기 반장 추천 체크박스와 직접 추가, 과목 연속 입력을 처리한다", async () => {
+test("4단계 과목과 5단계 우선 배정 사유를 순서대로 등록·삭제하고 마친다", async () => {
   const user = userEvent.setup();
   const onDone = vi.fn();
 
   renderWithQuery(<SetupBasicsPage onDone={onDone} />);
 
+  await user.click(screen.getByRole("button", { name: "다음: 과목 >" }));
+
+  // 4단계: 과목 분류 유지 + 추가
+  const categoryInput = await screen.findByLabelText("분류");
+  const subjectNameInput = screen.getByLabelText(/과목 이름/);
+  await user.type(categoryInput, "취미여가");
+  await user.type(subjectNameInput, "서예");
+  await user.click(screen.getByRole("button", { name: "추가" }));
+
+  expect(await screen.findByText("서예")).toBeInTheDocument();
+  expect(categoryInput).toHaveValue("취미여가");
+  expect(subjectNameInput).toHaveValue("");
+
   await user.click(
-    screen.getByRole("button", { name: "다음: 과목 · 우선 배정" }),
+    screen.getByRole("button", { name: "다음: 우선 배정 사유 >" }),
   );
 
-  // 비민감 항목인 "지난 학기 반장" 1개만 추천 체크박스로 두고 민감 사유는 기본 추천하지 않는다
-  const leaderCheckbox = await screen.findByRole("checkbox", {
-    name: "지난 학기 반장",
-  });
-  expect(screen.getAllByRole("checkbox")).toHaveLength(1);
-  expect(
-    screen.getByText(/기관 개인정보 안내·동의 절차를 확인한 뒤 직접 추가/),
-  ).toBeInTheDocument();
+  // 5단계: 우선 배정 사유 등록·삭제 및 개인정보 보호 안내
+  expect(await screen.findByText("개인정보 보호 안내")).toBeInTheDocument();
+  expect(screen.getByText("우선")).toBeInTheDocument();
 
-  await user.click(leaderCheckbox);
+  await user.type(
+    screen.getByLabelText(/우선 배정 사유 이름/),
+    "지난 학기 반장",
+  );
+  await user.click(screen.getByRole("button", { name: "추가" }));
   expect(createPriorityReason).toHaveBeenCalledWith({
     name: "지난 학기 반장",
     method: "guaranteed",
   });
-  expect(
-    await screen.findByRole("checkbox", { name: "지난 학기 반장" }),
-  ).toBeChecked();
+  expect(await screen.findByText("지난 학기 반장")).toBeInTheDocument();
 
-  await user.click(leaderCheckbox);
-  expect(deletePriorityReason).toHaveBeenCalledTimes(1);
-
-  // 직접 사유 추가 및 빼기
-  await user.type(screen.getByLabelText("사유 이름"), "다자녀");
-  const addButtons = screen.getAllByRole("button", { name: "더하기" });
-  await user.click(addButtons[1]);
-  expect(await screen.findByText("다자녀")).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "다자녀 빼기" }));
-  expect(screen.queryByText("다자녀")).not.toBeInTheDocument();
-
-  // 과목 분류 유지 + 추가
-  const categoryInput = screen.getByLabelText("분류");
-  const subjectNameInput = screen.getByLabelText(/과목 이름/);
-  await user.type(categoryInput, "서예·미술");
-  await user.type(subjectNameInput, "서예");
-  await user.click(addButtons[0]);
-
-  expect(await screen.findByText("서예")).toBeInTheDocument();
-  expect(categoryInput).toHaveValue("서예·미술");
-  expect(subjectNameInput).toHaveValue("");
+  await user.click(screen.getByRole("button", { name: "지난 학기 반장 삭제" }));
+  expect(screen.queryByText("지난 학기 반장")).not.toBeInTheDocument();
 
   await user.click(
     screen.getByRole("button", { name: "설정 마치고 시작하기" }),
@@ -228,12 +219,12 @@ test("과목·우선 배정 단계는 지난 학기 반장 추천 체크박스�
   expect(onDone).toHaveBeenCalledTimes(1);
 });
 
-test("강의실 단계에서 나중에 하기를 누르면 즉시 마친다", async () => {
+test("강의실 단계에서 건너뛰고 바로 시작을 누르면 즉시 마친다", async () => {
   const user = userEvent.setup();
   const onDone = vi.fn();
 
   renderWithQuery(<SetupBasicsPage onDone={onDone} />);
-  await user.click(screen.getByRole("button", { name: "나중에 하기" }));
+  await user.click(screen.getByRole("button", { name: "건너뛰고 바로 시작" }));
   expect(onDone).toHaveBeenCalledTimes(1);
 });
 
@@ -242,7 +233,7 @@ test("StaffFlow는 처음 설정 1→2→3단계를 거쳐 메인 화면으로 �
   let setupDone = false;
   vi.mocked(fetchSetupStatus).mockImplementation(async () => ({
     needed: !setupDone,
-    organizationName: null,
+    organizationName: setupDone ? "배움 문화센터" : null,
   }));
   vi.mocked(setup).mockImplementation(async () => {
     setupDone = true;
@@ -262,27 +253,30 @@ test("StaffFlow는 처음 설정 1→2→3단계를 거쳐 메인 화면으로 �
 
   renderWithQuery(<StaffFlow />);
 
-  // 1단계: 관리자 계정 만들기
-  await user.type(await screen.findByLabelText("관리자 이름"), "관리자1");
-  await user.type(screen.getByLabelText("PIN"), "123456");
+  // 1단계: 기관 정보 및 관리자 등록
+  await user.type(await screen.findByLabelText("기관 이름"), "배움 문화센터");
+  await user.type(screen.getByLabelText("관리자 이름"), "관리자1");
+  await user.type(screen.getByLabelText("PIN (숫자 6~8자리)"), "123456");
   await user.type(screen.getByLabelText("PIN 한 번 더"), "123456");
-  await user.click(screen.getByRole("button", { name: "관리자 만들기" }));
+  await user.click(screen.getByRole("button", { name: "등록하고 다음으로" }));
 
   // 2단계: 복구 코드 보관
   expect(await screen.findByText("K7QF-M2XA-9TRE-HW4C")).toBeInTheDocument();
   await user.click(
-    screen.getByRole("checkbox", { name: "인쇄하거나 적어 두었습니다" }),
+    screen.getByRole("checkbox", {
+      name: "복구 코드를 안전한 곳에 보관했습니다",
+    }),
   );
-  await user.click(screen.getByRole("button", { name: "다음" }));
+  await user.click(screen.getByRole("button", { name: "다음으로" }));
 
-  // 3단계: 기초 정보 미리 넣기
+  // 3단계: 강의실 등록 (선택)
   expect(
     await screen.findByRole("heading", {
       level: 1,
-      name: "기관의 기초 정보를 미리 넣어 둡니다",
+      name: "초기 설정 (3 / 5)",
     }),
   ).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "나중에 하기" }));
+  await user.click(screen.getByRole("button", { name: "건너뛰고 바로 시작" }));
 
   // 이미 열린 세션으로 메인 화면 진입
   expect(await screen.findByTestId("main-screen")).toHaveTextContent(
@@ -290,7 +284,7 @@ test("StaffFlow는 처음 설정 1→2→3단계를 거쳐 메인 화면으로 �
   );
 });
 
-test("StaffFlow는 PIN 복구 뒤 3단계 기초 정보 화면을 띄우지 않고 로그인으로 돌아간다", async () => {
+test("StaffFlow는 PIN 복구 뒤 기초 정보 화면을 띄우지 않고 로그인으로 돌아간다", async () => {
   const user = userEvent.setup();
   vi.mocked(fetchSetupStatus).mockResolvedValue({
     needed: false,
@@ -306,7 +300,7 @@ test("StaffFlow는 PIN 복구 뒤 3단계 기초 정보 화면을 띄우지 않�
   renderWithQuery(<StaffFlow />);
 
   await user.click(
-    await screen.findByRole("button", { name: "PIN을 잊었어요" }),
+    await screen.findByRole("button", { name: "PIN을 잊었어요 (복구 코드)" }),
   );
   await user.selectOptions(await screen.findByLabelText("관리자 이름"), "1");
   await user.type(screen.getByLabelText("복구 코드"), "K7QF-M2XA-9TRE-HW4C");
@@ -315,12 +309,14 @@ test("StaffFlow는 PIN 복구 뒤 3단계 기초 정보 화면을 띄우지 않�
   await user.click(screen.getByRole("button", { name: "PIN 다시 정하기" }));
 
   expect(await screen.findByText("NEW1-CODE-2345-6789")).toBeInTheDocument();
-  expect(screen.queryByText("기초 정보 미리 넣기")).not.toBeInTheDocument();
+  expect(screen.queryByText("강의실 등록")).not.toBeInTheDocument();
 
   await user.click(
-    screen.getByRole("checkbox", { name: "인쇄하거나 적어 두었습니다" }),
+    screen.getByRole("checkbox", {
+      name: "복구 코드를 안전한 곳에 보관했습니다",
+    }),
   );
-  await user.click(screen.getByRole("button", { name: "다음" }));
+  await user.click(screen.getByRole("button", { name: "다음으로" }));
 
   expect(
     await screen.findByRole("button", { name: "로그인" }),

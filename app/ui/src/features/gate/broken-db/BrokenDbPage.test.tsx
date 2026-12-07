@@ -49,12 +49,12 @@ test("추천 백업이 있으면 미리보기를 보여 주고 되돌리기를 �
   expect(
     screen.getByRole("heading", {
       level: 3,
-      name: "가장 최근 정상 백업으로 되돌릴까요?",
+      name: "가장 최근 정상 백업",
     }),
   ).toBeInTheDocument();
   expect(screen.getByText(/120명/)).toBeInTheDocument();
 
-  await user.click(screen.getByRole("button", { name: "되돌리기" }));
+  await user.click(screen.getByRole("button", { name: "이 백업으로 복원" }));
   expect(restoreBrokenDb).toHaveBeenCalledWith({
     fileName: "daily-20261126.db",
   });
@@ -82,12 +82,14 @@ test("추천 백업이 없으면 경고 배너를 보여 주고 외부 백업 �
   );
 
   await user.click(
-    screen.getByRole("button", { name: "다른 곳의 백업 파일 고르기" }),
+    screen.getByRole("button", {
+      name: "외장 드라이브 등 다른 곳의 백업 파일 고르기",
+    }),
   );
   expect(
     await screen.findByRole("heading", {
       level: 3,
-      name: "이 백업으로 되돌릴까요?",
+      name: "선택한 백업 미리보기",
     }),
   ).toBeInTheDocument();
   expect(previewBrokenDbBackup).toHaveBeenCalledWith({
