@@ -30,6 +30,7 @@ import {
   type StaffAdminTab,
 } from "../features/workspace/staff";
 import { SystemPage, type SystemTab } from "./SystemPage";
+import { TermsScreen } from "./TermsScreen";
 
 type MenuKey =
   | "members"
@@ -38,6 +39,7 @@ type MenuKey =
   | "intake"
   | "selection"
   | "selectionResults"
+  | "terms"
   | "referenceData"
   | "staff"
   | "system";
@@ -49,6 +51,7 @@ const MENU_TITLES: Record<MenuKey, string> = {
   intake: "신규 접수",
   selection: "추첨",
   selectionResults: "선발 결과",
+  terms: "학기",
   referenceData: "기초 정보",
   staff: "직원 관리",
   system: "기기·백업",
@@ -61,6 +64,7 @@ const MENU_EDIT_ACTION: Partial<Record<MenuKey, Action>> = {
   applications: "takeApplications",
   selection: "runLottery",
   selectionResults: "recordWithdrawals",
+  terms: "editCourses",
   referenceData: "editReferenceData",
 };
 
@@ -74,6 +78,10 @@ export interface MainScreenProps {
 /** 로그인한 뒤의 메인 화면: 왼쪽 남색 메뉴, 작업 영역, 하단 고정 알림 띠. */
 export function MainScreen({ session, organizationName }: MainScreenProps) {
   const [menu, setMenu] = useState<MenuKey>("members");
+  const [courseLanding, setCourseLanding] = useState<{
+    termId: number;
+    notice: string;
+  } | null>(null);
   const [staffTab, setStaffTab] = useState<StaffAdminTab>("staff");
   const [systemTab, setSystemTab] = useState<SystemTab>("devices");
   const [dismissedRequestCount, setDismissedRequestCount] = useState<
@@ -118,6 +126,7 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
     {
       label: "기관 운영",
       items: [
+        { key: "terms", label: "학기" },
         { key: "referenceData", label: "기초 정보" },
         ...(manageStaff ? [{ key: "staff" as const, label: "직원 관리" }] : []),
         ...(manageSystem
@@ -192,7 +201,12 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
     <AppShell
       sections={sections}
       selected={menu}
-      onSelect={setMenu}
+      onSelect={(next) => {
+        if (next !== "courses") {
+          setCourseLanding(null);
+        }
+        setMenu(next);
+      }}
       pageTitle={MENU_TITLES[menu]}
       headerStatus={isViewOnly ? <ViewOnlyNotice /> : undefined}
       organizationName={organizationName}
@@ -204,7 +218,11 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
       {menu === "members" ? (
         <MembersPage />
       ) : menu === "courses" ? (
-        <CoursesPage />
+        <CoursesPage
+          key={courseLanding ? `term-${courseLanding.termId}` : "courses"}
+          initialTermId={courseLanding?.termId ?? null}
+          initialNotice={courseLanding?.notice ?? null}
+        />
       ) : menu === "applications" ? (
         <ApplicationsPage />
       ) : menu === "intake" && canIntake ? (
@@ -213,6 +231,13 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
         <SelectionPage />
       ) : menu === "selectionResults" ? (
         <SelectionResultsPage />
+      ) : menu === "terms" ? (
+        <TermsScreen
+          onTermCreated={(termId, notice) => {
+            setCourseLanding({ termId, notice });
+            setMenu("courses");
+          }}
+        />
       ) : menu === "referenceData" ? (
         <ReferenceDataPage />
       ) : menu === "staff" && manageStaff ? (

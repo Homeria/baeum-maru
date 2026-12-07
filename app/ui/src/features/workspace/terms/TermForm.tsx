@@ -23,6 +23,94 @@ import {
 import { TermRuleFields } from "./TermRuleFields";
 import styles from "./TermForm.module.css";
 
+/** {@link TermFormFields}의 속성. */
+export interface TermFormFieldsProps {
+  values: TermFormValues;
+  errors: TermFormErrors;
+  disabled?: boolean;
+  onFieldRef: (field: TermField, element: HTMLInputElement | null) => void;
+  onChangeField: (field: TermField, value: string) => void;
+  onChangeBoolean: (
+    field: "confirmationRequired" | "timeOverlapRule" | "sameSubjectRule",
+    checked: boolean,
+  ) => void;
+}
+
+/** 학기 이름·기간·신청 규칙·확정 받기 입력 칸 묶음. 대화상자와 마법사 1단계가 함께 쓴다. */
+export function TermFormFields({
+  values,
+  errors,
+  disabled = false,
+  onFieldRef,
+  onChangeField,
+  onChangeBoolean,
+}: TermFormFieldsProps) {
+  return (
+    <>
+      <TextField
+        ref={(element) => onFieldRef("name", element)}
+        label="학기 이름"
+        required
+        autoComplete="off"
+        placeholder="예: 2027년 1학기"
+        value={values.name}
+        onChange={(event) => onChangeField("name", event.target.value)}
+        error={errors.fields.name}
+      />
+
+      <div className={styles.dateRow}>
+        <DateField
+          ref={(element) => onFieldRef("startsOn", element)}
+          label="시작일"
+          required
+          placeholder="2027-03-02"
+          value={values.startsOn}
+          onChange={(value) => onChangeField("startsOn", value)}
+          error={errors.fields.startsOn}
+        />
+
+        <DateField
+          ref={(element) => onFieldRef("endsOn", element)}
+          label="종료일"
+          required
+          placeholder="2027-06-30"
+          value={values.endsOn}
+          onChange={(value) => onChangeField("endsOn", value)}
+          error={errors.fields.endsOn}
+        />
+      </div>
+
+      <TermRuleFields
+        values={values}
+        maxApplicationsError={errors.fields.maxApplications}
+        disabled={disabled}
+        maxApplicationsRef={(element) => onFieldRef("maxApplications", element)}
+        onChangeTimeOverlap={(checked) =>
+          onChangeBoolean("timeOverlapRule", checked)
+        }
+        onChangeSameSubject={(checked) =>
+          onChangeBoolean("sameSubjectRule", checked)
+        }
+        onChangeMaxApplications={(value) =>
+          onChangeField("maxApplications", value)
+        }
+      />
+
+      <fieldset className={styles.sectionBox}>
+        <legend className={styles.sectionLegend}>확정 받기</legend>
+        <Checkbox
+          label="선발 마감 뒤 당첨자에게 확정 받기"
+          checked={values.confirmationRequired}
+          disabled={disabled}
+          onChange={(event) =>
+            onChangeBoolean("confirmationRequired", event.target.checked)
+          }
+        />
+      </fieldset>
+    </>
+  );
+}
+
 /** {@link TermForm}의 속성. */
 export interface TermFormProps {
   /** 고칠 학기. 없으면 새 학기 등록. */
@@ -33,13 +121,13 @@ export interface TermFormProps {
   onSaved: (id: number, notice: string) => void;
   /** 지웠다. 고칠 때만 부른다. */
   onDeleted?: (notice: string) => void;
-  /** 그만둔다. 없으면 "그만두기"를 보여 주지 않는다 (학기가 하나도 없을 때). */
+  /** 그만둔다. 없으면 "취소"를 보여 주지 않는다 (학기가 하나도 없을 때). */
   onCancel?: () => void;
   /** 대화상자 안에서 열릴 때 처음 초점을 둘 이름 칸 참조. */
   nameInputRef?: RefObject<HTMLInputElement | null>;
 }
 
-/** 학기 입력 칸. 새 학기 등록과 학기 고치기·지우기를 함께 맡는다. */
+/** 학기 입력 칸. 첫 학기 등록 카드에서 쓴다. */
 export function TermForm({
   editing,
   defaultSettings,
@@ -118,75 +206,20 @@ export function TermForm({
 
   return (
     <form className={styles.form} onSubmit={submit} noValidate>
-      <TextField
-        ref={(element) => {
-          inputs.current.name = element;
-          if (nameInputRef) {
+      <TermFormFields
+        values={values}
+        errors={errors}
+        disabled={busy}
+        onFieldRef={(field, element) => {
+          inputs.current[field] = element;
+          if (field === "name" && nameInputRef) {
             nameInputRef.current = element;
           }
         }}
-        label="이름"
-        required
-        autoComplete="off"
-        placeholder="예: 2027년 1학기"
-        value={values.name}
-        onChange={(event) => change("name", event.target.value)}
-        error={errors.fields.name}
-      />
-
-      <DateField
-        ref={(element) => {
-          inputs.current.startsOn = element;
-        }}
-        label="시작일"
-        required
-        placeholder="예: 2027-03-02"
-        hint="숫자 8자리 입력 (예: 2027-03-02)"
-        value={values.startsOn}
-        onChange={(value) => change("startsOn", value)}
-        error={errors.fields.startsOn}
-      />
-
-      <DateField
-        ref={(element) => {
-          inputs.current.endsOn = element;
-        }}
-        label="종료일"
-        required
-        placeholder="예: 2027-06-30"
-        hint="숫자 8자리 입력 (예: 2027-06-30)"
-        value={values.endsOn}
-        onChange={(value) => change("endsOn", value)}
-        error={errors.fields.endsOn}
-      />
-
-      <Checkbox
-        label="확정 받기"
-        description="켜면 선발 마감 뒤 당첨자에게 수강 의사를 받아 확정으로 표시합니다. 끄면 당첨이 최종 상태입니다."
-        checked={values.confirmationRequired}
-        disabled={busy}
-        onChange={(event) =>
-          setValues((current) => ({
-            ...current,
-            confirmationRequired: event.target.checked,
-          }))
+        onChangeField={change}
+        onChangeBoolean={(field, checked) =>
+          setValues((current) => ({ ...current, [field]: checked }))
         }
-      />
-
-      <TermRuleFields
-        values={values}
-        maxApplicationsError={errors.fields.maxApplications}
-        disabled={busy}
-        maxApplicationsRef={(element) => {
-          inputs.current.maxApplications = element;
-        }}
-        onChangeTimeOverlap={(checked) =>
-          setValues((current) => ({ ...current, timeOverlapRule: checked }))
-        }
-        onChangeSameSubject={(checked) =>
-          setValues((current) => ({ ...current, sameSubjectRule: checked }))
-        }
-        onChangeMaxApplications={(value) => change("maxApplications", value)}
       />
 
       {errors.form && <NoticeBanner tone="error" message={errors.form} />}
@@ -199,14 +232,14 @@ export function TermForm({
               disabled={busy}
               onClick={() => setConfirmingDelete(true)}
             >
-              지우기
+              학기 삭제
             </Button>
           )}
         </div>
         <div className={styles.actionsRight}>
           {onCancel && (
             <Button variant="secondary" disabled={busy} onClick={onCancel}>
-              그만두기
+              취소
             </Button>
           )}
           <Button
@@ -216,7 +249,7 @@ export function TermForm({
             busyLabel={editing ? "저장하는 중…" : "등록하는 중…"}
             disabled={remove.isPending}
           >
-            {editing ? "저장" : "등록"}
+            {editing ? "학기 저장" : "학기 등록"}
           </Button>
         </div>
       </div>
@@ -224,7 +257,7 @@ export function TermForm({
       <ModalDialog
         open={Boolean(editing && confirmingDelete)}
         size="sm"
-        title={`${editing?.name ?? ""}을(를) 지울까요?`}
+        title={`${editing?.name ?? ""} 학기를 삭제할까요?`}
         busy={remove.isPending}
         initialFocusRef={cancelDeleteRef}
         onClose={() => setConfirmingDelete(false)}
@@ -236,25 +269,25 @@ export function TermForm({
               disabled={remove.isPending}
               onClick={() => setConfirmingDelete(false)}
             >
-              그만두기
+              취소
             </Button>
             <Button
               variant="dangerSolid"
               busy={remove.isPending}
-              busyLabel="지우는 중…"
+              busyLabel="삭제하는 중…"
               onClick={() => {
                 if (editing) {
                   remove.mutate(editing.id);
                 }
               }}
             >
-              지우기
+              삭제
             </Button>
           </>
         }
       >
         <p className={styles.confirmText}>
-          지우면 되돌릴 수 없습니다. 계속할까요?
+          삭제하면 되돌릴 수 없습니다. 계속할까요?
         </p>
       </ModalDialog>
     </form>

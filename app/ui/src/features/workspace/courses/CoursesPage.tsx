@@ -19,6 +19,14 @@ import styles from "./CoursesPage.module.css";
 type CourseDrawerState =
   null | { mode: "create" } | { mode: "edit"; id: number };
 
+/** {@link CoursesPage}의 속성. */
+export interface CoursesPageProps {
+  /** 화면을 열 때 처음 골라 둘 학기 id(예: 학기 탭에서 새 학기 준비를 마친 직후). */
+  initialTermId?: number | null;
+  /** 화면을 열 때 맨 위에 보여 줄 안내 문구. */
+  initialNotice?: string | null;
+}
+
 /**
  * 강좌 탭. 맨 위에서 학기를 고르고, 그 아래에 전체 폭 강좌 표를 보여 준다.
  *
@@ -26,10 +34,13 @@ type CourseDrawerState =
  * 강좌 등록과 고치기는 오른쪽 서랍에서 처리한다.
  * 학기·강좌를 바꿀 수 없는 역할(BR-K3)에게는 등록·고치기 버튼을 숨긴다.
  */
-export function CoursesPage() {
+export function CoursesPage({
+  initialTermId = null,
+  initialNotice = null,
+}: CoursesPageProps = {}) {
   const terms = useQuery({ queryKey: ["terms"], queryFn: listTerms });
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(initialTermId);
+  const [notice, setNotice] = useState<string | null>(initialNotice);
   const canEdit = useCan("editCourses");
   const current = terms.data ? currentTerm(terms.data.items, selectedId) : null;
   const termId = current?.id ?? null;

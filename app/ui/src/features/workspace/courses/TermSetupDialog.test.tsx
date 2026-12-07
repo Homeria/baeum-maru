@@ -146,17 +146,21 @@ test("3단계를 거쳐 새 학기와 고른 지난 학기 강좌를 함께 저�
   });
 
   const dialog = screen.getByRole("dialog", { name: "새 학기 준비" });
-  const nameInput = within(dialog).getByLabelText("이름");
+  const nameInput = within(dialog).getByLabelText("학기 이름");
   expect(nameInput).toHaveFocus();
   // 최근 학기의 확정 받기(켜짐)가 미리 채워진다
   expect(
-    within(dialog).getByRole("checkbox", { name: "확정 받기" }),
+    within(dialog).getByRole("checkbox", {
+      name: "선발 마감 뒤 당첨자에게 확정 받기",
+    }),
   ).toBeChecked();
 
   await user.type(nameInput, "2027년 2학기");
   await user.type(within(dialog).getByLabelText("시작일"), "20270901");
   await user.type(within(dialog).getByLabelText("종료일"), "20271220");
-  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  await user.click(
+    within(dialog).getByRole("button", { name: "다음: 강좌 가져오기 >" }),
+  );
 
   // 2단계: 최근 학기 강좌가 모두 체크된 채 보인다
   const callig = await within(dialog).findByRole("checkbox", {
@@ -166,14 +170,18 @@ test("3단계를 거쳐 새 학기와 고른 지난 학기 강좌를 함께 저�
   expect(callig).toBeChecked();
   expect(yoga).toBeChecked();
   expect(
-    within(dialog).getByText("정원 20명 · 월 10:00~11:00 · 본관 201호"),
+    within(dialog).getByText(
+      "월 10:00~11:00 · 본관 201호 · 강사 - · 정원 20명",
+    ),
   ).toBeInTheDocument();
-  expect(within(dialog).getByText("선택 2 / 전체 2개")).toBeInTheDocument();
+  expect(within(dialog).getByText("2 / 2개 선택됨")).toBeInTheDocument();
 
   // 요가는 빼고 서예만 남긴다
   await user.click(yoga);
-  expect(within(dialog).getByText("선택 1 / 전체 2개")).toBeInTheDocument();
-  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  expect(within(dialog).getByText("1 / 2개 선택됨")).toBeInTheDocument();
+  await user.click(
+    within(dialog).getByRole("button", { name: "다음: 확인하기 >" }),
+  );
 
   // 3단계 확인 요약
   expect(
@@ -208,10 +216,12 @@ test("가져올 학기를 바꾸거나 가져오지 않기를 고를 수 있다"
   renderDialog([TERM_RECENT, TERM_OLD]);
 
   const dialog = screen.getByRole("dialog", { name: "새 학기 준비" });
-  await user.type(within(dialog).getByLabelText("이름"), "2027년 2학기");
+  await user.type(within(dialog).getByLabelText("학기 이름"), "2027년 2학기");
   await user.type(within(dialog).getByLabelText("시작일"), "20270901");
   await user.type(within(dialog).getByLabelText("종료일"), "20271220");
-  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  await user.click(
+    within(dialog).getByRole("button", { name: "다음: 강좌 가져오기 >" }),
+  );
 
   // 다른 학기로 바꾸면 그 학기 강좌가 모두 체크된 채 열린다
   const termSelect = await within(dialog).findByLabelText("가져올 학기");
@@ -224,13 +234,15 @@ test("가져올 학기를 바꾸거나 가져오지 않기를 고를 수 있다"
   // 모두 해제 뒤 다시 모두 선택
   await user.click(within(dialog).getByRole("button", { name: "모두 해제" }));
   expect(song).not.toBeChecked();
-  expect(within(dialog).getByText("선택 0 / 전체 1개")).toBeInTheDocument();
+  expect(within(dialog).getByText("0 / 1개 선택됨")).toBeInTheDocument();
   await user.click(within(dialog).getByRole("button", { name: "모두 선택" }));
   expect(song).toBeChecked();
 
   // 가져오지 않기를 고르면 빈 학기로 넘어간다
   await user.selectOptions(termSelect, "");
-  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  await user.click(
+    within(dialog).getByRole("button", { name: "다음: 확인하기 >" }),
+  );
   expect(within(dialog).getByText("학기 1개를 만듭니다.")).toBeInTheDocument();
   await user.click(
     within(dialog).getByRole("button", { name: "새 학기 만들기" }),
@@ -257,16 +269,20 @@ test("지난 학기가 없으면 강좌 가져오기 단계를 건너뛴다", as
   const dialog = screen.getByRole("dialog", { name: "새 학기 준비" });
   expect(within(dialog).queryByText(/강좌 가져오기/)).not.toBeInTheDocument();
   expect(
-    within(dialog).getByRole("checkbox", { name: "확정 받기" }),
+    within(dialog).getByRole("checkbox", {
+      name: "선발 마감 뒤 당첨자에게 확정 받기",
+    }),
   ).not.toBeChecked();
 
-  await user.type(within(dialog).getByLabelText("이름"), "2027년 1학기");
+  await user.type(within(dialog).getByLabelText("학기 이름"), "2027년 1학기");
   await user.type(within(dialog).getByLabelText("시작일"), "20270302");
   await user.type(within(dialog).getByLabelText("종료일"), "20270630");
-  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  await user.click(
+    within(dialog).getByRole("button", { name: "다음: 확인하기 >" }),
+  );
 
   expect(
-    within(dialog).getByRole("heading", { name: "2단계. 확인" }),
+    within(dialog).getByRole("heading", { name: "2단계. 확인 및 만들기" }),
   ).toBeInTheDocument();
   await user.click(
     within(dialog).getByRole("button", { name: "새 학기 만들기" }),
@@ -291,10 +307,12 @@ test("1단계 선검증으로 빈 칸·기간 순서·이름 겹침을 바로 �
   renderDialog([TERM_RECENT]);
 
   const dialog = screen.getByRole("dialog", { name: "새 학기 준비" });
-  await user.type(within(dialog).getByLabelText("이름"), "2027년 1학기");
+  await user.type(within(dialog).getByLabelText("학기 이름"), "2027년 1학기");
   await user.type(within(dialog).getByLabelText("시작일"), "20270910");
   await user.type(within(dialog).getByLabelText("종료일"), "20270901");
-  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  await user.click(
+    within(dialog).getByRole("button", { name: "다음: 강좌 가져오기 >" }),
+  );
 
   expect(
     within(dialog).getByText("같은 이름의 학기가 있습니다"),
@@ -302,7 +320,7 @@ test("1단계 선검증으로 빈 칸·기간 순서·이름 겹침을 바로 �
   expect(
     within(dialog).getByText("종료일은 시작일보다 앞설 수 없습니다"),
   ).toBeInTheDocument();
-  expect(within(dialog).getByLabelText("이름")).toHaveFocus();
+  expect(within(dialog).getByLabelText("학기 이름")).toHaveFocus();
 });
 
 test("저장 시 서버에서 이름 겹침(409)이나 강좌 오류(422)가 오면 해당 단계로 돌아간다", async () => {
@@ -325,12 +343,16 @@ test("저장 시 서버에서 이름 겹침(409)이나 강좌 오류(422)가 오
   renderDialog([TERM_RECENT]);
   const dialog = screen.getByRole("dialog", { name: "새 학기 준비" });
 
-  await user.type(within(dialog).getByLabelText("이름"), "2027년 2학기");
+  await user.type(within(dialog).getByLabelText("학기 이름"), "2027년 2학기");
   await user.type(within(dialog).getByLabelText("시작일"), "20270901");
   await user.type(within(dialog).getByLabelText("종료일"), "20271220");
-  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  await user.click(
+    within(dialog).getByRole("button", { name: "다음: 강좌 가져오기 >" }),
+  );
   await within(dialog).findByRole("checkbox", { name: "서예 초급 1반" });
-  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  await user.click(
+    within(dialog).getByRole("button", { name: "다음: 확인하기 >" }),
+  );
 
   // 첫 실패: 409 → 1단계로 돌아가 이름 칸에 오류와 초점을 둔다
   await user.click(
@@ -338,27 +360,31 @@ test("저장 시 서버에서 이름 겹침(409)이나 강좌 오류(422)가 오
   );
   expect(
     await within(dialog).findByRole("heading", {
-      name: "1단계. 학기 정보·설정",
+      name: "1단계. 학기 정보",
     }),
   ).toBeInTheDocument();
   expect(
     within(dialog).getByText("같은 이름의 학기가 있습니다"),
   ).toBeInTheDocument();
-  expect(within(dialog).getByLabelText("이름")).toHaveFocus();
+  expect(within(dialog).getByLabelText("학기 이름")).toHaveFocus();
 
   // 이름을 고쳐 다시 저장 → 둘째 실패: courseIds 422 → 2단계로 돌아간다
-  await user.clear(within(dialog).getByLabelText("이름"));
-  await user.type(within(dialog).getByLabelText("이름"), "2027년 3학기");
-  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  await user.clear(within(dialog).getByLabelText("학기 이름"));
+  await user.type(within(dialog).getByLabelText("학기 이름"), "2027년 3학기");
+  await user.click(
+    within(dialog).getByRole("button", { name: "다음: 강좌 가져오기 >" }),
+  );
   await within(dialog).findByRole("checkbox", { name: "서예 초급 1반" });
-  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  await user.click(
+    within(dialog).getByRole("button", { name: "다음: 확인하기 >" }),
+  );
   await user.click(
     within(dialog).getByRole("button", { name: "새 학기 만들기" }),
   );
 
   expect(
     await within(dialog).findByRole("heading", {
-      name: "2단계. 강좌 가져오기",
+      name: "2단계. 지난 학기 강좌 가져오기",
     }),
   ).toBeInTheDocument();
   expect(
@@ -378,22 +404,28 @@ test("최근 학기의 신청 규칙을 미리 채우고 1단계에서 최대 �
 
   const dialog = screen.getByRole("dialog", { name: "새 학기 준비" });
   expect(
-    within(dialog).getByRole("checkbox", { name: "시간 겹침 금지" }),
+    within(dialog).getByRole("checkbox", {
+      name: "수업 시간이 겹치는 강좌는 함께 신청하지 못하게 막기",
+    }),
   ).not.toBeChecked();
   expect(
-    within(dialog).getByRole("checkbox", { name: "같은 과목 중복 금지" }),
+    within(dialog).getByRole("checkbox", {
+      name: "같은 과목 중복 신청 막기",
+    }),
   ).toBeChecked();
-  const maxInput = within(dialog).getByLabelText("최대 신청 개수");
+  const maxInput = within(dialog).getByLabelText("회원당 최대 신청 수");
   expect(maxInput).toHaveValue(3);
 
-  await user.type(within(dialog).getByLabelText("이름"), "2027년 2학기");
+  await user.type(within(dialog).getByLabelText("학기 이름"), "2027년 2학기");
   await user.type(within(dialog).getByLabelText("시작일"), "20270901");
   await user.type(within(dialog).getByLabelText("종료일"), "20271220");
 
   // 범위를 넘는 숫자를 넣으면 1단계에서 막고 해당 칸으로 초점을 옮긴다
   await user.clear(maxInput);
   await user.type(maxInput, "51");
-  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  await user.click(
+    within(dialog).getByRole("button", { name: "다음: 강좌 가져오기 >" }),
+  );
   expect(
     within(dialog).getByText("최대 신청 개수는 1~50 사이로 입력해 주세요"),
   ).toBeInTheDocument();
@@ -403,11 +435,15 @@ test("최근 학기의 신청 규칙을 미리 채우고 1단계에서 최대 �
   await user.clear(maxInput);
   await user.type(maxInput, "4");
   await user.click(
-    within(dialog).getByRole("checkbox", { name: "같은 과목 중복 금지" }),
+    within(dialog).getByRole("checkbox", { name: "같은 과목 중복 신청 막기" }),
   );
-  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  await user.click(
+    within(dialog).getByRole("button", { name: "다음: 강좌 가져오기 >" }),
+  );
   await within(dialog).findByRole("checkbox", { name: "서예 초급 1반" });
-  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  await user.click(
+    within(dialog).getByRole("button", { name: "다음: 확인하기 >" }),
+  );
 
   expect(
     within(dialog).getByText("시간 겹침 허용 · 같은 과목 중복 허용 · 최대 4개"),
@@ -455,19 +491,21 @@ test("2단계 강좌 가져오기 목록에서 강사 이름(동명이인은 휴
     ]),
   });
   const dialog = screen.getByRole("dialog", { name: "새 학기 준비" });
-  await user.type(within(dialog).getByLabelText("이름"), "2027년 2학기");
+  await user.type(within(dialog).getByLabelText("학기 이름"), "2027년 2학기");
   await user.type(within(dialog).getByLabelText("시작일"), "20270901");
   await user.type(within(dialog).getByLabelText("종료일"), "20271220");
-  await user.click(within(dialog).getByRole("button", { name: "다음" }));
+  await user.click(
+    within(dialog).getByRole("button", { name: "다음: 강좌 가져오기 >" }),
+  );
 
   expect(
     await within(dialog).findByText(
-      "정원 20명 · 김강사(9001) · 월 10:00~11:00 · 본관 201호",
+      "월 10:00~11:00 · 본관 201호 · 김강사(9001) · 정원 20명",
     ),
   ).toBeInTheDocument();
   expect(
     within(dialog).getByText(
-      "정원 15명 · 김강사(9002) · 수 14:00~15:00 · 별관 강당",
+      "수 14:00~15:00 · 별관 강당 · 김강사(9002) · 정원 15명",
     ),
   ).toBeInTheDocument();
 });

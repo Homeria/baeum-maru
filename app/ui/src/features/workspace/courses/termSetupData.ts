@@ -53,14 +53,14 @@ export function termSetupSteps(
 ): readonly TermSetupStepMeta[] {
   if (!hasPastTerms) {
     return [
-      { key: "info", label: "학기 정보·설정" },
-      { key: "confirm", label: "확인" },
+      { key: "info", label: "학기 정보" },
+      { key: "confirm", label: "확인 및 만들기" },
     ];
   }
   return [
-    { key: "info", label: "학기 정보·설정" },
-    { key: "courses", label: "강좌 가져오기" },
-    { key: "confirm", label: "확인" },
+    { key: "info", label: "학기 정보" },
+    { key: "courses", label: "지난 학기 강좌 가져오기" },
+    { key: "confirm", label: "확인 및 만들기" },
   ];
 }
 
