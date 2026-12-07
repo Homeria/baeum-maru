@@ -1,7 +1,9 @@
 //! 신청 저장(규칙 확인과 규칙 예외, 추가 신청), 신규 접수(새 회원과 신청을 함께), 지우기(삭제 기록). 트랜잭션을 열고 규칙
-//! 확인(`baeum-domain`)과 repository를 엮는다. 우선 배정 사유 바꾸기는 `service/priorities.rs`.
+//! 확인(`baeum-domain`)과 repository를 엮는다. 우선 배정 사유 바꾸기는 `service/priorities.rs`,
+//! 강좌 현황 읽기는 `service/statuses.rs`.
 
 pub(crate) mod priorities;
+pub(crate) mod statuses;
 
 use std::collections::BTreeSet;
 

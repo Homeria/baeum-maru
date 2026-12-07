@@ -42,7 +42,10 @@ pub struct ClosedCourse {
     pub course_id: i64,
     pub capacity: Capacity,
     pub selected: usize,
+    /// 당첨자 중 아직 확정하지 않은 사람(BR-C2). 확정 받기를 끈 학기면 0.
+    pub unconfirmed: usize,
     pub waitlisted: usize,
+    pub withdrawn: usize,
     pub open_seats: usize,
     /// 지금 추가 신청을 하나 받으면 어떻게 되는지(BR-X2). 화면이 미리 보여 준다.
     pub next_additional: AdditionalOutcome,
@@ -128,6 +131,18 @@ pub(super) async fn closed_course_ids(
     .bind(term_id)
     .fetch_all(conn)
     .await
+}
+
+/// 확정 받기를 켠 학기에서 아직 확정하지 않은 당첨자 수(BR-C2). 끈 학기면 0.
+pub(super) fn unconfirmed_count(result: &CourseResult) -> usize {
+    if !result.confirmation_required {
+        return 0;
+    }
+    result
+        .selected
+        .iter()
+        .filter(|entry| !entry.confirmed)
+        .count()
 }
 
 /// 이 선발 결과에 추가 신청을 하나 더 받으면 어떻게 되는지(BR-X2).

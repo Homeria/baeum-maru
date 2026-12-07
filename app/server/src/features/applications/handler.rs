@@ -1,5 +1,6 @@
 //! 신청: 회원별 목록·신청은 `/api/terms/{termId}/applications`,
-//! 강좌별 인원은 `/api/terms/{termId}/application-counts`, 지우기는 `/api/applications/{id}`,
+//! 강좌별 인원은 `/api/terms/{termId}/application-counts`, 강좌 현황은 `/api/terms/{termId}/course-statuses`,
+//! 지우기는 `/api/applications/{id}`,
 //! 우선 배정 사유 바꾸기는 `/api/applications/{id}/priority-reasons`,
 //! 신규 접수(새 회원과 신청을 함께)는 `/api/terms/{termId}/intakes`.
 
@@ -17,13 +18,15 @@ use time::OffsetDateTime;
 
 use super::dto::{
     ApplicationCountListResponse, ApplicationCountResponse, ApplicationListResponse,
-    ApplicationResponse, CoursePrioritiesRequest, DeleteApplicationRequest, IntakeRequest,
-    IntakeResponse, ListApplicationsParams, SetPriorityReasonsRequest, SetPriorityReasonsResponse,
-    SubmitApplicationsRequest, SubmitApplicationsResponse, SubmittedResponse,
+    ApplicationResponse, CoursePrioritiesRequest, CourseStatusListResponse, CourseStatusResponse,
+    DeleteApplicationRequest, IntakeRequest, IntakeResponse, ListApplicationsParams,
+    SetPriorityReasonsRequest, SetPriorityReasonsResponse, SubmitApplicationsRequest,
+    SubmitApplicationsResponse, SubmittedResponse,
 };
 use super::error::{DeleteApplicationError, IntakeError, SetPrioritiesError, SubmitError};
 use super::repository;
 use super::service::priorities as application_priorities;
+use super::service::statuses;
 use super::service::{self, CoursePriorities, IntakeApplications, NewApplications};
 use crate::features::auth::middleware::CurrentStaff;
 use crate::features::members::dto::field_name as member_field_name;
@@ -61,6 +64,10 @@ where
             get(list_application_counts),
         )
         .route(
+            "/api/terms/{term_id}/course-statuses",
+            get(list_course_statuses),
+        )
+        .route(
             "/api/applications/{id}",
             notifies(delete(delete_application), notices, ChangeKind::Application),
         )
@@ -68,6 +75,39 @@ where
             "/api/applications/{id}/priority-reasons",
             notifies(put(set_priority_reasons), notices, ChangeKind::Application),
         )
+}
+
+/// 이 학기의 모든 강좌의 신청 인원, 선발 단계, 마감한 강좌의 결과 인원. 학기가 없으면 404.
+#[utoipa::path(
+    get,
+    path = "/api/terms/{term_id}/course-statuses",
+    tag = "applications",
+    params(("term_id" = i64, Path, description = "학기 id")),
+    responses(
+        (status = 200, body = CourseStatusListResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 404, description = "학기가 없음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
+async fn list_course_statuses(
+    State(db): State<SqlitePool>,
+    term_id: Result<Path<i64>, PathRejection>,
+) -> Result<Json<CourseStatusListResponse>, ApiError> {
+    let Path(term_id) = term_id?;
+    terms::get(&db, term_id)
+        .await
+        .map_err(ApiError::internal)?
+        .ok_or(ApiError::TermNotFound)?;
+    let courses = statuses::course_statuses(&db, term_id)
+        .await
+        .map_err(ApiError::internal)?;
+    Ok(Json(CourseStatusListResponse {
+        items: courses
+            .into_iter()
+            .map(CourseStatusResponse::from)
+            .collect(),
+    }))
 }
 
 /// 회원이 이 학기에 낸 유효한 신청. 학기가 없으면 404.

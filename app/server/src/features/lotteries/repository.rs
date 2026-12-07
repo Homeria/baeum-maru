@@ -73,13 +73,22 @@ pub async fn stages_in_term(
     pool: &SqlitePool,
     term_id: i64,
 ) -> Result<Vec<CourseStage>, sqlx::Error> {
+    let mut conn = pool.acquire().await?;
+    stages_in_term_in(&mut conn, term_id).await
+}
+
+/// [`stages_in_term`]을 주어진 연결에서 읽는다. 다른 읽기와 한 트랜잭션에서 읽을 때 쓴다.
+pub(crate) async fn stages_in_term_in(
+    conn: &mut SqliteConnection,
+    term_id: i64,
+) -> Result<Vec<CourseStage>, sqlx::Error> {
     let rows: Vec<StageRow> = sqlx::query_as(concat!(
         "SELECT c.id AS course_id, ",
         stage_columns!(),
         " FROM courses c WHERE c.term_id = ? ORDER BY c.id"
     ))
     .bind(term_id)
-    .fetch_all(pool)
+    .fetch_all(conn)
     .await?;
     Ok(rows
         .into_iter()

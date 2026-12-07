@@ -2893,6 +2893,68 @@
         }
       }
     },
+    "/api/terms/{term_id}/course-statuses": {
+      "get": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "이 학기의 모든 강좌의 신청 인원, 선발 단계, 마감한 강좌의 결과 인원. 학기가 없으면 404.",
+        "operationId": "list_course_statuses",
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "description": "학기 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseStatusListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "학기가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/terms/{term_id}/intakes": {
       "post": {
         "tags": [
@@ -6775,6 +6837,61 @@
           }
         }
       },
+      "CourseStatusListResponse": {
+        "type": "object",
+        "description": "`GET /api/terms/{termId}/course-statuses` 응답. 학기의 모든 강좌.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourseStatusResponse"
+            }
+          }
+        }
+      },
+      "CourseStatusResponse": {
+        "type": "object",
+        "description": "강좌 하나의 신청·선발 현황. 우선 배정 사유 이름은 담지 않는다(BR-S15).",
+        "required": [
+          "courseId",
+          "applicationCount",
+          "guaranteedCount",
+          "selectionStage"
+        ],
+        "properties": {
+          "courseId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "applicationCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "유효한 신청 인원. 탈락과 포기는 빠진다."
+          },
+          "guaranteedCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "유효한 신청 중 자리 보장 인원(BR-S4)."
+          },
+          "selectionStage": {
+            "$ref": "#/components/schemas/SelectionStageCode"
+          },
+          "selectionSummary": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SelectionSummaryResponse",
+                "description": "선발 마감한 강좌의 결과 인원. 마감 전이면 `null`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "CreateCourseResponse": {
         "type": "object",
         "description": "`POST /api/terms/{termId}/courses` 응답.",
@@ -8151,6 +8268,47 @@
           "drawn",
           "closed"
         ]
+      },
+      "SelectionSummaryResponse": {
+        "type": "object",
+        "description": "선발 마감한 강좌 하나의 결과 인원.",
+        "required": [
+          "selected",
+          "unconfirmed",
+          "waitlisted",
+          "withdrawn",
+          "openSeats",
+          "nextAdditional"
+        ],
+        "properties": {
+          "selected": {
+            "type": "integer",
+            "description": "당첨자 수. 확정한 사람도 센다.",
+            "minimum": 0
+          },
+          "unconfirmed": {
+            "type": "integer",
+            "description": "당첨자 중 아직 확정하지 않은 사람(BR-C2). 확정 받기를 끈 학기면 0.",
+            "minimum": 0
+          },
+          "waitlisted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "withdrawn": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "openSeats": {
+            "type": "integer",
+            "description": "빈자리(BR-W1).",
+            "minimum": 0
+          },
+          "nextAdditional": {
+            "$ref": "#/components/schemas/AdditionalOutcomeResponse",
+            "description": "지금 추가 신청을 하나 받으면 어떻게 되는지(BR-X2)."
+          }
+        }
       },
       "SetPriorityReasonsRequest": {
         "type": "object",
