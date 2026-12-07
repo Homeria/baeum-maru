@@ -23,8 +23,8 @@
 }
 
 .th {
-  block-size: 40px;
-  padding: 0 var(--space-3);
+  block-size: 44px;
+  padding: 0 var(--space-4);
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text-head);
@@ -34,9 +34,10 @@
 }
 
 .td {
-  padding: 10px var(--space-3);
+  padding: 13px var(--space-4);
   border-bottom: 1px solid var(--color-border);
   font-weight: var(--font-weight-regular);
+  font-variant-numeric: tabular-nums;
   vertical-align: middle;
 }
 

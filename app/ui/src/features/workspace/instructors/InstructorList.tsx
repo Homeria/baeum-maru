@@ -62,6 +62,7 @@ export function InstructorList({
     {
       key: "name",
       header: "강사 이름",
+      width: "30%",
       isRowHeader: true,
       render: (instructor) => (
         <span className={listStyles.primaryCell}>
@@ -72,7 +73,7 @@ export function InstructorList({
     {
       key: "phone",
       header: "휴대전화",
-      width: "180px",
+      width: "28%",
       render: (instructor) => formatPhoneNumber(instructor.phone),
     },
   ];
@@ -81,7 +82,7 @@ export function InstructorList({
     columns.push({
       key: "courseCount",
       header: `${termCourseSummary.termName} 강좌`,
-      width: "170px",
+      width: "26%",
       render: (instructor) =>
         `${termCourseSummary.counts.get(instructor.id) ?? 0}개 강좌`,
     });
@@ -91,7 +92,7 @@ export function InstructorList({
     columns.push({
       key: "actions",
       header: "",
-      width: "96px",
+      width: "104px",
       align: "right",
       isAction: true,
       render: (instructor) => (

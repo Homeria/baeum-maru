@@ -78,33 +78,40 @@ export function TermsPage({ onStartSetup, today }: TermsPageProps) {
     {
       key: "name",
       header: "학기 이름",
+      width: "19%",
       isRowHeader: true,
       render: (term) => <span className={styles.termName}>{term.name}</span>,
     },
     {
       key: "period",
       header: "운영 기간",
-      width: "180px",
-      render: (term) => termShortPeriodLabel(term),
+      width: "230px",
+      render: (term) => (
+        <span className={styles.nowrapCell}>{termShortPeriodLabel(term)}</span>
+      ),
     },
     {
       key: "status",
       header: "상태",
-      width: "96px",
+      width: "112px",
       render: (term) => {
         const status = termStatus(term, referenceToday);
         return (
-          <StatusPill tone={STATUS_TONES[status]}>
-            {TERM_STATUS_LABELS[status]}
-          </StatusPill>
+          <span className={styles.nowrapCell}>
+            <StatusPill tone={STATUS_TONES[status]}>
+              {TERM_STATUS_LABELS[status]}
+            </StatusPill>
+          </span>
         );
       },
     },
     {
       key: "courseCount",
       header: "강좌",
-      width: "84px",
-      render: (term) => `${term.courseCount}개`,
+      width: "96px",
+      render: (term) => (
+        <span className={styles.nowrapCell}>{`${term.courseCount}개`}</span>
+      ),
     },
     {
       key: "settings",
@@ -119,7 +126,7 @@ export function TermsPage({ onStartSetup, today }: TermsPageProps) {
     columns.push({
       key: "actions",
       header: "",
-      width: "96px",
+      width: "104px",
       align: "right",
       isAction: true,
       render: (term) => (

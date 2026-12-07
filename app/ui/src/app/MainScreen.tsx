@@ -29,6 +29,10 @@ import {
   StaffAdminPage,
   type StaffAdminTab,
 } from "../features/workspace/staff";
+import {
+  OrganizationEditButton,
+  OrganizationNameDialog,
+} from "./OrganizationNameDialog";
 import { SystemPage, type SystemTab } from "./SystemPage";
 import { TermsScreen } from "./TermsScreen";
 
@@ -84,6 +88,7 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
   } | null>(null);
   const [staffTab, setStaffTab] = useState<StaffAdminTab>("staff");
   const [systemTab, setSystemTab] = useState<SystemTab>("devices");
+  const [editingOrganization, setEditingOrganization] = useState(false);
   const [dismissedRequestCount, setDismissedRequestCount] = useState<
     number | null
   >(null);
@@ -93,6 +98,7 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
 
   const role = session.staff.role;
   const canIntake = can(role, "editMembers") && can(role, "takeApplications");
+  const canEditOrganization = can(role, "editOrganization");
   const manageStaff = can(role, "manageStaff");
   const manageDevices = can(role, "manageDevices");
   const manageBackups = can(role, "manageBackups");
@@ -198,53 +204,71 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
   const isViewOnly = editAction !== undefined && !can(role, editAction);
 
   return (
-    <AppShell
-      sections={sections}
-      selected={menu}
-      onSelect={(next) => {
-        if (next !== "courses") {
-          setCourseLanding(null);
+    <>
+      <AppShell
+        sections={sections}
+        selected={menu}
+        onSelect={(next) => {
+          if (next !== "courses") {
+            setCourseLanding(null);
+          }
+          setMenu(next);
+        }}
+        pageTitle={MENU_TITLES[menu]}
+        headerStatus={isViewOnly ? <ViewOnlyNotice /> : undefined}
+        organizationName={organizationName}
+        organizationAction={
+          canEditOrganization ? (
+            <OrganizationEditButton
+              organizationName={organizationName}
+              onClick={() => setEditingOrganization(true)}
+            />
+          ) : undefined
         }
-        setMenu(next);
-      }}
-      pageTitle={MENU_TITLES[menu]}
-      headerStatus={isViewOnly ? <ViewOnlyNotice /> : undefined}
-      organizationName={organizationName}
-      hostStatus={<HostStatus connection={connection} />}
-      sidebarFooter={<SignedInStaff session={session} />}
-      alerts={alerts}
-      locked={session.locked}
-    >
-      {menu === "members" ? (
-        <MembersPage />
-      ) : menu === "courses" ? (
-        <CoursesPage
-          key={courseLanding ? `term-${courseLanding.termId}` : "courses"}
-          initialTermId={courseLanding?.termId ?? null}
-          initialNotice={courseLanding?.notice ?? null}
+        hostStatus={<HostStatus connection={connection} />}
+        sidebarFooter={<SignedInStaff session={session} />}
+        alerts={alerts}
+        locked={session.locked}
+      >
+        {menu === "members" ? (
+          <MembersPage />
+        ) : menu === "courses" ? (
+          <CoursesPage
+            key={courseLanding ? `term-${courseLanding.termId}` : "courses"}
+            initialTermId={courseLanding?.termId ?? null}
+            initialNotice={courseLanding?.notice ?? null}
+          />
+        ) : menu === "applications" ? (
+          <ApplicationsPage />
+        ) : menu === "intake" && canIntake ? (
+          <IntakePage />
+        ) : menu === "selection" ? (
+          <SelectionPage />
+        ) : menu === "selectionResults" ? (
+          <SelectionResultsPage />
+        ) : menu === "terms" ? (
+          <TermsScreen
+            onTermCreated={(termId, notice) => {
+              setCourseLanding({ termId, notice });
+              setMenu("courses");
+            }}
+          />
+        ) : menu === "referenceData" ? (
+          <ReferenceDataPage />
+        ) : menu === "staff" && manageStaff ? (
+          <StaffAdminPage activeTab={staffTab} onTabChange={setStaffTab} />
+        ) : menu === "system" && manageSystem ? (
+          <SystemPage activeTab={systemTab} onTabChange={setSystemTab} />
+        ) : null}
+      </AppShell>
+
+      {canEditOrganization && editingOrganization && (
+        <OrganizationNameDialog
+          initialName={organizationName ?? ""}
+          isFirstSet={!organizationName}
+          onClose={() => setEditingOrganization(false)}
         />
-      ) : menu === "applications" ? (
-        <ApplicationsPage />
-      ) : menu === "intake" && canIntake ? (
-        <IntakePage />
-      ) : menu === "selection" ? (
-        <SelectionPage />
-      ) : menu === "selectionResults" ? (
-        <SelectionResultsPage />
-      ) : menu === "terms" ? (
-        <TermsScreen
-          onTermCreated={(termId, notice) => {
-            setCourseLanding({ termId, notice });
-            setMenu("courses");
-          }}
-        />
-      ) : menu === "referenceData" ? (
-        <ReferenceDataPage />
-      ) : menu === "staff" && manageStaff ? (
-        <StaffAdminPage activeTab={staffTab} onTabChange={setStaffTab} />
-      ) : menu === "system" && manageSystem ? (
-        <SystemPage activeTab={systemTab} onTabChange={setSystemTab} />
-      ) : null}
-    </AppShell>
+      )}
+    </>
   );
 }

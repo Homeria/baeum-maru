@@ -43,6 +43,7 @@ export function PriorityReasonList({
     {
       key: "name",
       header: "사유 이름",
+      width: "40%",
       isRowHeader: true,
       render: (reason) => (
         <span className={listStyles.primaryCell}>{reason.name}</span>
@@ -51,7 +52,7 @@ export function PriorityReasonList({
     {
       key: "method",
       header: "배정 방식",
-      width: "160px",
+      width: "24%",
       render: (reason) => (
         <StatusPill tone="turn">
           {priorityMethodLabel(reason.method)}
@@ -61,7 +62,7 @@ export function PriorityReasonList({
     {
       key: "usageCount",
       header: "쓰인 신청",
-      width: "120px",
+      width: "20%",
       render: (reason) =>
         reason.usageCount > 0 ? (
           `${reason.usageCount}건`
@@ -75,7 +76,7 @@ export function PriorityReasonList({
     columns.push({
       key: "actions",
       header: "",
-      width: "96px",
+      width: "104px",
       align: "right",
       isAction: true,
       render: (reason) => (

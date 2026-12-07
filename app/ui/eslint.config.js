@@ -112,7 +112,6 @@ const ALLOWED_FEATURE_DEPS = {
   "workspace/members": ["gate/auth"],
   "workspace/priority-reasons": ["gate/auth"],
   "workspace/reference-data": [
-    "gate/auth",
     "workspace/courses",
     "workspace/instructors",
     "workspace/priority-reasons",

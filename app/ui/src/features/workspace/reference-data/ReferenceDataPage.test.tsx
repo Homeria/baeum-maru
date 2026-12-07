@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { HostError } from "../../../api/client";
 import { setSession, type Session } from "../../../api/session";
-import { fetchSetupStatus, updateOrganization } from "../../gate/auth";
 import { listCourses } from "../courses";
 import {
   createInstructor,
@@ -27,12 +26,6 @@ import {
 } from "../subjects";
 import { listTerms } from "../terms";
 import { ReferenceDataPage } from "./ReferenceDataPage";
-
-vi.mock("../../gate/auth/setupApi", () => ({
-  fetchSetupStatus: vi.fn(),
-  setup: vi.fn(),
-  updateOrganization: vi.fn(),
-}));
 
 vi.mock("../terms/api", () => ({
   listTerms: vi.fn(),
@@ -87,13 +80,6 @@ function renderPage(role: Session["staff"]["role"] = "admin") {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(fetchSetupStatus).mockResolvedValue({
-    needed: false,
-    organizationName: "배움 문화센터",
-  });
-  vi.mocked(updateOrganization).mockResolvedValue({
-    organizationName: "해오름 문화센터",
-  });
   vi.mocked(listTerms).mockResolvedValue({
     items: [
       {
@@ -369,56 +355,5 @@ test("임시 직원에게는 강사 추가·고치기 버튼을 숨긴다", asyn
   ).not.toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: "고치기" }),
-  ).not.toBeInTheDocument();
-});
-
-test("관리자는 기초 정보 상단에서 기관 이름을 고치고 빈 이름 입력을 막는다 (BR-O1)", async () => {
-  const user = userEvent.setup();
-  renderPage("admin");
-
-  expect(await screen.findByText("배움 문화센터")).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "기관 이름 고치기" }));
-
-  const dialog = screen.getByRole("dialog", { name: "기관 이름 고치기" });
-  const input = within(dialog).getByLabelText("기관 이름");
-  expect(input).toHaveValue("배움 문화센터");
-
-  await user.clear(input);
-  await user.type(input, "   ");
-  await user.click(within(dialog).getByRole("button", { name: "저장" }));
-  expect(
-    within(dialog).getByText("기관 이름을 입력해 주세요"),
-  ).toBeInTheDocument();
-  expect(updateOrganization).not.toHaveBeenCalled();
-
-  await user.clear(input);
-  await user.type(input, "  해오름 문화센터  ");
-  await user.click(within(dialog).getByRole("button", { name: "저장" }));
-
-  expect(updateOrganization).toHaveBeenCalledWith({
-    organizationName: "해오름 문화센터",
-  });
-  expect(await screen.findByRole("status")).toHaveTextContent(
-    "기관 이름을 저장했습니다: 해오름 문화센터",
-  );
-  expect(screen.getByText("해오름 문화센터")).toBeInTheDocument();
-});
-
-test("기관 이름이 비어 있으면 관리자에게 기관 이름 넣기 버튼이 보이고 직원에게는 숨긴다", async () => {
-  vi.mocked(fetchSetupStatus).mockResolvedValue({
-    needed: false,
-    organizationName: null,
-  });
-  const { unmount } = renderPage("admin");
-
-  expect(
-    await screen.findByRole("button", { name: "기관 이름 넣기" }),
-  ).toBeInTheDocument();
-
-  unmount();
-  renderPage("staff");
-  expect(await screen.findByText("서예")).toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", { name: /기관 이름/ }),
   ).not.toBeInTheDocument();
 });

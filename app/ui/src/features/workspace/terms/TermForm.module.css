@@ -11,7 +11,6 @@
 }
 
 .sectionBox {
-  margin: 0;
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
@@ -21,27 +20,24 @@
   gap: var(--space-3);
 }
 
-.sectionLegend {
-  float: left;
-  inline-size: 100%;
-  margin: 0 0 var(--space-1);
-  padding: 0;
+.sectionTitle {
+  margin: 0;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-bold);
   color: var(--color-text);
-}
-
-.ruleTopRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-4);
-  align-items: start;
 }
 
 .maxField {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  max-inline-size: 260px;
+}
+
+.ruleChecks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 .fieldLabel {
@@ -101,10 +97,6 @@
   line-height: 1.4;
 }
 
-.ruleRightCheck {
-  padding-top: 26px;
-}
-
 .actions {
   display: flex;
   align-items: center;
@@ -127,12 +119,7 @@
 }
 
 @media (max-width: 560px) {
-  .dateRow,
-  .ruleTopRow {
+  .dateRow {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ruleRightCheck {
-    padding-top: 0;
   }
 }

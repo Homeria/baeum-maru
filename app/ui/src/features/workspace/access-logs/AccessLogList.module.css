@@ -31,6 +31,10 @@
   min-height: 0;
 }
 
+.nowrapCell {
+  white-space: nowrap;
+}
+
 .pager {
   display: flex;
   align-items: center;

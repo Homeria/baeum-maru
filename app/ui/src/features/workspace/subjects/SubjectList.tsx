@@ -51,6 +51,7 @@ export function SubjectList({
     {
       key: "name",
       header: "과목 이름",
+      width: "36%",
       isRowHeader: true,
       render: (subject) => (
         <span className={listStyles.primaryCell}>{subject.name}</span>
@@ -59,7 +60,7 @@ export function SubjectList({
     {
       key: "category",
       header: "분류",
-      width: "180px",
+      width: "26%",
       render: (subject) => subject.category ?? "-",
     },
   ];
@@ -68,7 +69,7 @@ export function SubjectList({
     columns.push({
       key: "courseCount",
       header: `${termCourseSummary.termName} 강좌`,
-      width: "170px",
+      width: "24%",
       render: (subject) =>
         `${termCourseSummary.counts.get(subject.id) ?? 0}개 강좌`,
     });
@@ -78,7 +79,7 @@ export function SubjectList({
     columns.push({
       key: "actions",
       header: "",
-      width: "96px",
+      width: "104px",
       align: "right",
       isAction: true,
       render: (subject) => (

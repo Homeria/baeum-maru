@@ -1,92 +1,80 @@
 import { useId, useRef, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { NO_FORM_ERRORS, formErrorsFrom } from "../../../api/formErrors";
-import type { SetupStatusResponse } from "../../../api/generated/SetupStatusResponse";
-import { ModalDialog } from "../../../components/overlay/ModalDialog";
-import { NoticeBanner } from "../../../components/surface/NoticeBanner";
-import { Button } from "../../../components/ui/Button";
-import { TextField } from "../../../components/ui/TextField";
-import { fetchSetupStatus, updateOrganization, useCan } from "../../gate/auth";
-import styles from "./OrganizationNameControl.module.css";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { NO_FORM_ERRORS, formErrorsFrom } from "../api/formErrors";
+import type { SetupStatusResponse } from "../api/generated/SetupStatusResponse";
+import { ModalDialog } from "../components/overlay/ModalDialog";
+import { NoticeBanner } from "../components/surface/NoticeBanner";
+import { Button } from "../components/ui/Button";
+import { TextField } from "../components/ui/TextField";
+import { updateOrganization } from "../features/gate/auth";
+import styles from "./OrganizationNameDialog.module.css";
 
 const ORG_FIELDS = ["organizationName"] as const;
 
-/** {@link OrganizationNameControl}의 속성. */
-export interface OrganizationNameControlProps {
-  /** 기관 이름 저장을 마쳤을 때 상단 알림 문구를 넘긴다. */
-  onSaved: (notice: string) => void;
-}
-
-/**
- * 기초 정보 탭 머리줄 우측의 관리자 전용 기관 이름 고치기(BR-O1).
- *
- * 관리자가 아니면 아무것도 그리지 않는다.
- */
-export function OrganizationNameControl({
-  onSaved,
-}: OrganizationNameControlProps) {
-  const canEdit = useCan("editOrganization");
-  const status = useQuery({
-    queryKey: ["setupStatus"],
-    queryFn: fetchSetupStatus,
-    enabled: canEdit,
-  });
-  const [open, setOpen] = useState(false);
-
-  if (!canEdit) {
-    return null;
-  }
-
-  const currentName = status.data?.organizationName ?? null;
-  const buttonLabel = currentName ? "기관 이름 고치기" : "기관 이름 넣기";
-
+function EditIcon() {
   return (
-    <div className={styles.bar}>
-      <span className={styles.meta}>
-        <span className={styles.label}>기관 이름</span>
-        {currentName ? (
-          <span className={styles.name} title={currentName}>
-            {currentName}
-          </span>
-        ) : (
-          <span className={styles.unset}>설정 안 됨</span>
-        )}
-      </span>
-      <Button
-        size="sm"
-        variant="secondary"
-        disabled={status.isPending}
-        onClick={() => setOpen(true)}
-      >
-        {buttonLabel}
-      </Button>
-
-      {open && (
-        <OrganizationNameDialog
-          initialName={currentName ?? ""}
-          isFirstSet={currentName === null}
-          onSaved={(savedName) => {
-            setOpen(false);
-            onSaved(`기관 이름을 저장했습니다: ${savedName}`);
-          }}
-          onClose={() => setOpen(false)}
-        />
-      )}
-    </div>
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M13.75 3.75L16.25 6.25L7.5 15H5V12.5L13.75 3.75Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
-interface OrganizationNameDialogProps {
+/** {@link OrganizationEditButton}의 속성. */
+export interface OrganizationEditButtonProps {
+  /** 현재 기관 이름. 없으면 "기관 이름 넣기" 버튼을 보여 준다. */
+  organizationName?: string | null;
+  onClick: () => void;
+}
+
+/** 왼쪽 메뉴 맨 위 기관 이름 옆의 관리자 전용 수정 버튼. */
+export function OrganizationEditButton({
+  organizationName,
+  onClick,
+}: OrganizationEditButtonProps) {
+  if (organizationName) {
+    return (
+      <button
+        type="button"
+        className={styles.iconButton}
+        aria-label="기관 이름 고치기"
+        title="기관 이름 고치기"
+        onClick={onClick}
+      >
+        <EditIcon />
+      </button>
+    );
+  }
+  return (
+    <button type="button" className={styles.setButton} onClick={onClick}>
+      <EditIcon />
+      기관 이름 넣기
+    </button>
+  );
+}
+
+/** {@link OrganizationNameDialog}의 속성. */
+export interface OrganizationNameDialogProps {
   initialName: string;
   isFirstSet: boolean;
-  onSaved: (savedName: string) => void;
   onClose: () => void;
 }
 
-function OrganizationNameDialog({
+/** 기관 이름을 고치거나 처음 넣는 관리자 전용 모달 대화상자(BR-O1). */
+export function OrganizationNameDialog({
   initialName,
   isFirstSet,
-  onSaved,
   onClose,
 }: OrganizationNameDialogProps) {
   const formId = useId();
@@ -108,7 +96,7 @@ function OrganizationNameDialog({
           organizationName: response.organizationName,
         }),
       );
-      onSaved(response.organizationName);
+      onClose();
     },
     onError: (error) => {
       setErrors(formErrorsFrom(error, ORG_FIELDS));

@@ -53,6 +53,7 @@ export function RoomList({
     {
       key: "name",
       header: "강의실 이름",
+      width: "28%",
       isRowHeader: true,
       render: (room) => (
         <span className={listStyles.primaryCell}>{room.name}</span>
@@ -61,13 +62,13 @@ export function RoomList({
     {
       key: "building",
       header: "건물",
-      width: "150px",
+      width: "22%",
       render: (room) => room.building,
     },
     {
       key: "floor",
       header: "층",
-      width: "100px",
+      width: "14%",
       render: (room) =>
         room.floor === null ? (
           <span className={listStyles.mutedCell}>-</span>
@@ -81,7 +82,7 @@ export function RoomList({
     columns.push({
       key: "courseCount",
       header: `${termCourseSummary.termName} 강좌`,
-      width: "170px",
+      width: "22%",
       render: (room) => `${termCourseSummary.counts.get(room.id) ?? 0}개 강좌`,
     });
   }
@@ -90,7 +91,7 @@ export function RoomList({
     columns.push({
       key: "actions",
       header: "",
-      width: "96px",
+      width: "104px",
       align: "right",
       isAction: true,
       render: (room) => (

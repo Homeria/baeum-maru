@@ -146,6 +146,7 @@ test("기관 이름이 있으면 왼쪽 메뉴 상단에 함께 보여 주고 �
       onSelect={() => {}}
       pageTitle="회원"
       organizationName={null}
+      organizationAction={<button type="button">기관 이름 넣기</button>}
     >
       <p>본문</p>
     </AppShell>,
@@ -153,4 +154,7 @@ test("기관 이름이 있으면 왼쪽 메뉴 상단에 함께 보여 주고 �
 
   expect(within(sidebar).getByText("배움마루")).toBeInTheDocument();
   expect(within(sidebar).queryByText("배움 문화센터")).not.toBeInTheDocument();
+  expect(
+    within(sidebar).getByRole("button", { name: "기관 이름 넣기" }),
+  ).toBeInTheDocument();
 });

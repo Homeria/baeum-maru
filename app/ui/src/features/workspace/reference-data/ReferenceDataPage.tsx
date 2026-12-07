@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Tabs, type TabItem } from "../../../components/tabs/Tabs";
 import { listCourses } from "../courses";
 import { InstructorsPage } from "../instructors";
@@ -9,7 +8,6 @@ import { RoomsPage } from "../rooms";
 import { SubjectsPage } from "../subjects";
 import { listTerms } from "../terms";
 import { courseCountsByReference } from "./courseCounts";
-import { OrganizationNameControl } from "./OrganizationNameControl";
 import styles from "../../../components/tabs/SubTabPage.module.css";
 
 type ListKey = "subjects" | "rooms" | "instructors" | "priorityReasons";
@@ -26,11 +24,9 @@ const LISTS: readonly TabItem<ListKey>[] = [
  *
  * 한 번 등록해 두고 강좌를 열 때 고르는 목록이라, 매일 쓰는 탭과 떼어 둔다.
  * 최근 학기가 있으면 과목·강의실·강사 표에 그 학기 강좌 수를 함께 보여 준다.
- * 관리자는 오른쪽에서 기관 이름도 고칠 수 있다(BR-O1).
  */
 export function ReferenceDataPage() {
   const [list, setList] = useState<ListKey>("subjects");
-  const [orgNotice, setOrgNotice] = useState<string | null>(null);
 
   const terms = useQuery({ queryKey: ["terms"], queryFn: listTerms });
   const latestTerm = terms.data?.items[0] ?? null;
@@ -64,13 +60,8 @@ export function ReferenceDataPage() {
         label="기초 정보"
         items={LISTS}
         selected={list}
-        onSelect={(next) => {
-          setOrgNotice(null);
-          setList(next);
-        }}
-        endSlot={<OrganizationNameControl onSaved={setOrgNotice} />}
+        onSelect={setList}
       />
-      {orgNotice && <NoticeBanner message={orgNotice} />}
       <div role="tabpanel" className={styles.content}>
         {list === "subjects" && (
           <SubjectsPage termCourseSummary={subjectCourseSummary} />

@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type RefObject } from "react";
+import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { NO_FORM_ERRORS } from "../../../api/formErrors";
@@ -45,6 +45,8 @@ export function TermFormFields({
   onChangeField,
   onChangeBoolean,
 }: TermFormFieldsProps) {
+  const confirmationTitleId = useId();
+
   return (
     <>
       <TextField
@@ -63,6 +65,7 @@ export function TermFormFields({
           ref={(element) => onFieldRef("startsOn", element)}
           label="시작일"
           required
+          hint=""
           placeholder="2027-03-02"
           value={values.startsOn}
           onChange={(value) => onChangeField("startsOn", value)}
@@ -73,6 +76,7 @@ export function TermFormFields({
           ref={(element) => onFieldRef("endsOn", element)}
           label="종료일"
           required
+          hint=""
           placeholder="2027-06-30"
           value={values.endsOn}
           onChange={(value) => onChangeField("endsOn", value)}
@@ -96,8 +100,14 @@ export function TermFormFields({
         }
       />
 
-      <fieldset className={styles.sectionBox}>
-        <legend className={styles.sectionLegend}>확정 받기</legend>
+      <div
+        role="group"
+        aria-labelledby={confirmationTitleId}
+        className={styles.sectionBox}
+      >
+        <p id={confirmationTitleId} className={styles.sectionTitle}>
+          확정 받기
+        </p>
         <Checkbox
           label="선발 마감 뒤 당첨자에게 확정 받기"
           checked={values.confirmationRequired}
@@ -106,7 +116,7 @@ export function TermFormFields({
             onChangeBoolean("confirmationRequired", event.target.checked)
           }
         />
-      </fieldset>
+      </div>
     </>
   );
 }

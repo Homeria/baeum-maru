@@ -33,10 +33,15 @@
   color: var(--color-text-muted);
 }
 
+.nowrapCell {
+  white-space: nowrap;
+}
+
 .rowActions {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: nowrap;
   gap: var(--space-2);
 }
 
