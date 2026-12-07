@@ -18,10 +18,14 @@ pub struct SetupStatusResponse {
     pub organization_name: Option<String>,
 }
 
-/// `POST /api/setup` 본문: 첫 관리자. 확인 전이라 글자 그대로다.
+/// `POST /api/setup` 본문: 기관 이름과 첫 관리자. 확인 전이라 글자 그대로다.
 #[derive(Deserialize, TS, ToSchema)]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SetupRequest {
+    /// 1~40자(BR-O1).
+    pub organization_name: String,
+    /// 관리자 이름.
     pub name: String,
     /// 숫자 6~8자리 (관리자).
     pub pin: String,
@@ -40,6 +44,7 @@ impl SetupRequest {
 impl std::fmt::Debug for SetupRequest {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SetupRequest")
+            .field("organization_name", &self.organization_name)
             .field("name", &self.name)
             .field("pin", &"***")
             .finish()

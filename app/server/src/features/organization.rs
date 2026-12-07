@@ -2,7 +2,7 @@
 //!
 //! 로그인 전에도 보이는 이름이라 읽기는 처음 설정(`GET /api/setup`)이 함께 돌려준다.
 
-mod dto;
+pub(crate) mod dto;
 pub(crate) mod handler;
 pub(crate) mod repository;
 #[cfg(test)]

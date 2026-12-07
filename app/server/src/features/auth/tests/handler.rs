@@ -19,7 +19,8 @@ use crate::test_support::http::{app, app_without_staff, get, json_body, post};
 
 /// 처음 설정으로 관리자(PIN 123456)를 만들고 id를 돌려준다.
 async fn setup_admin(router: Router) -> i64 {
-    let body = json!({ "name": "관리자", "pin": "123456" }).to_string();
+    let body = json!({ "organizationName": "배움 문화센터", "name": "관리자", "pin": "123456" })
+        .to_string();
     let response = post(router.clone(), "/api/setup", &body).await;
     assert_eq!(response.status(), StatusCode::CREATED);
     let list = json_body(get(router, "/api/login/staff").await).await;
@@ -310,7 +311,8 @@ async fn unlock_needs_a_session() {
 
 /// 처음 설정으로 관리자(PIN 123456)를 만들고 (관리자 id, 복구 코드)를 돌려준다.
 async fn setup_admin_with_code(router: Router) -> (i64, String) {
-    let body = json!({ "name": "관리자", "pin": "123456" }).to_string();
+    let body = json!({ "organizationName": "배움 문화센터", "name": "관리자", "pin": "123456" })
+        .to_string();
     let response = post(router.clone(), "/api/setup", &body).await;
     let code = json_body(response).await["recoveryCode"]
         .as_str()

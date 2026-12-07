@@ -4972,7 +4972,7 @@
         "tags": [
           "setup"
         ],
-        "summary": "첫 관리자와 복구 코드를 만든다. 성공하면 201과 복구 코드를 돌려준다.",
+        "summary": "기관 이름을 저장하고 첫 관리자와 복구 코드를 만든다. 성공하면 201과 복구 코드를 돌려준다.",
         "description": "이미 직원이 있으면 409. 복구 코드는 이 응답에서만 보이고 DB에는 해시만 남는다.",
         "operationId": "setup",
         "requestBody": {
@@ -4987,7 +4987,7 @@
         },
         "responses": {
           "201": {
-            "description": "첫 관리자와 복구 코드를 만듦",
+            "description": "기관 이름을 저장하고 첫 관리자와 복구 코드를 만듦",
             "content": {
               "application/json": {
                 "schema": {
@@ -8436,14 +8436,20 @@
       },
       "SetupRequest": {
         "type": "object",
-        "description": "`POST /api/setup` 본문: 첫 관리자. 확인 전이라 글자 그대로다.",
+        "description": "`POST /api/setup` 본문: 기관 이름과 첫 관리자. 확인 전이라 글자 그대로다.",
         "required": [
+          "organizationName",
           "name",
           "pin"
         ],
         "properties": {
+          "organizationName": {
+            "type": "string",
+            "description": "1~40자(BR-O1)."
+          },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "관리자 이름."
           },
           "pin": {
             "type": "string",
