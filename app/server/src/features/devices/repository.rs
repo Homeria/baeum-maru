@@ -182,8 +182,6 @@ pub async fn open_requests(
 }
 
 /// 기다리는 요청을 허락해 기기를 만들고 접속 기록을 남긴다. 만든 기기의 id를 돌려준다.
-///
-/// 허락한 관리자는 PIN을 맞게 넣었으므로 BR-K7의 틀린 횟수도 0으로 돌린다.
 pub async fn approve(
     pool: &SqlitePool,
     request_id: i64,
@@ -213,10 +211,6 @@ pub async fn approve(
     .execute(&mut *tx)
     .await?
     .last_insert_rowid();
-    sqlx::query("UPDATE staff SET failed_pin_count = 0, locked_until = NULL WHERE id = ?")
-        .bind(staff_id)
-        .execute(&mut *tx)
-        .await?;
     sqlx::query("UPDATE device_requests SET status = 'approved', device_id = ? WHERE id = ?")
         .bind(device_id)
         .bind(request_id)

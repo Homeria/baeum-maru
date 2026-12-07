@@ -67,8 +67,6 @@ pub struct LoginAccount {
     pub pin_hash: String,
     pub valid_until: Option<Date>,
     pub disabled: bool,
-    /// 잠갔으면 풀리는 시각. 지난 시각이면 이미 풀렸다.
-    pub locked_until: Option<OffsetDateTime>,
 }
 
 impl LoginAccount {
@@ -88,7 +86,6 @@ struct LoginAccountRow {
     pin_hash: String,
     valid_until: Option<Date>,
     disabled: bool,
-    locked_until: Option<OffsetDateTime>,
 }
 
 impl TryFrom<LoginAccountRow> for LoginAccount {
@@ -103,7 +100,6 @@ impl TryFrom<LoginAccountRow> for LoginAccount {
             pin_hash: row.pin_hash,
             valid_until: row.valid_until,
             disabled: row.disabled,
-            locked_until: row.locked_until,
         })
     }
 }
@@ -114,7 +110,7 @@ pub async fn get_login_account(
     id: i64,
 ) -> Result<Option<LoginAccount>, sqlx::Error> {
     let row: Option<LoginAccountRow> = sqlx::query_as(
-        "SELECT id, name, role, pin_hash, valid_until, disabled, locked_until
+        "SELECT id, name, role, pin_hash, valid_until, disabled
          FROM staff WHERE id = ?",
     )
     .bind(id)
@@ -123,15 +119,20 @@ pub async fn get_login_account(
     row.map(LoginAccount::try_from).transpose()
 }
 
-/// 직원의 PIN 틀린 횟수.
-pub(super) async fn failed_pin_count(
+/// 직원의 PIN 틀린 횟수와 잠금.
+pub(super) async fn failed_pin(
     conn: &mut SqliteConnection,
     staff_id: i64,
-) -> Result<u32, sqlx::Error> {
-    sqlx::query_scalar("SELECT failed_pin_count FROM staff WHERE id = ?")
-        .bind(staff_id)
-        .fetch_one(conn)
-        .await
+) -> Result<FailedPin, sqlx::Error> {
+    let (failed_count, locked_until) =
+        sqlx::query_as("SELECT failed_pin_count, locked_until FROM staff WHERE id = ?")
+            .bind(staff_id)
+            .fetch_one(conn)
+            .await?;
+    Ok(FailedPin {
+        failed_count,
+        locked_until,
+    })
 }
 
 /// 틀린 횟수와 잠금을 `failed`로 바꾼다(BR-K7).
@@ -150,13 +151,10 @@ pub(super) async fn set_failed_pin(
 }
 
 /// 틀린 횟수와 잠금을 푼다(BR-K7).
-pub(super) async fn clear_failed_pin(
-    conn: &mut SqliteConnection,
-    staff_id: i64,
-) -> Result<(), sqlx::Error> {
+pub(super) async fn clear_failed_pin(pool: &SqlitePool, staff_id: i64) -> Result<(), sqlx::Error> {
     sqlx::query("UPDATE staff SET failed_pin_count = 0, locked_until = NULL WHERE id = ?")
         .bind(staff_id)
-        .execute(conn)
+        .execute(pool)
         .await?;
     Ok(())
 }
@@ -193,7 +191,7 @@ pub async fn find(
 ) -> Result<Option<SessionRecord>, sqlx::Error> {
     let row: Option<SessionRow> = sqlx::query_as(
         "SELECT se.id AS session_id, se.last_seen_at,
-                s.id, s.name, s.role, s.pin_hash, s.valid_until, s.disabled, s.locked_until
+                s.id, s.name, s.role, s.pin_hash, s.valid_until, s.disabled
          FROM sessions se JOIN staff s ON s.id = se.staff_id
          WHERE se.token_hash = ?",
     )
@@ -210,26 +208,16 @@ pub async fn find(
     .transpose()
 }
 
-/// BR-K8: 세션의 마지막 요청 시각을 `now`로 바꾼다. 잠기지 않은 세션에만 부른다.
+/// BR-K8: 세션의 마지막 요청 시각을 `now`로 바꾼다. 잠긴 세션은 PIN을 확인한 뒤에만 부른다.
 pub async fn touch(
     pool: &SqlitePool,
-    session_id: i64,
-    now: OffsetDateTime,
-) -> Result<(), sqlx::Error> {
-    let mut conn = pool.acquire().await?;
-    set_last_seen(&mut conn, session_id, now).await
-}
-
-/// 세션의 마지막 요청 시각을 `now`로 바꾼다.
-pub(super) async fn set_last_seen(
-    conn: &mut SqliteConnection,
     session_id: i64,
     now: OffsetDateTime,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("UPDATE sessions SET last_seen_at = ? WHERE id = ?")
         .bind(timestamp_text(now))
         .bind(session_id)
-        .execute(conn)
+        .execute(pool)
         .await?;
     Ok(())
 }

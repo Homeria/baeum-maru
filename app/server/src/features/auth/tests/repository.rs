@@ -8,8 +8,8 @@ use time::macros::{date, datetime};
 use crate::features::auth::repository::*;
 use crate::features::auth::service::*;
 use crate::features::setup::service::setup;
-use crate::infra::access_log::{AccessEvent, list_for_test};
-use crate::infra::db::{open_temp, timestamp_text};
+use crate::infra::access_log::list_for_test;
+use crate::infra::db::open_temp;
 use crate::test_support::data::insert_staff;
 
 fn now() -> OffsetDateTime {
@@ -70,47 +70,28 @@ async fn reads_login_account() {
             pin_hash: "hash".to_owned(),
             valid_until: Some(date!(2027 - 02 - 28)),
             disabled: false,
-            locked_until: None,
         }
     );
     assert_eq!(get_login_account(&pool, id + 1).await.unwrap(), None);
 }
 
 #[tokio::test]
-async fn fifth_failed_pin_locks_account_and_every_failure_is_logged() {
+async fn br_k7_fifth_attempt_locks_and_sixth_is_not_counted() {
     let (_dir, pool) = open_temp().await;
     let id = insert_staff(&pool, "직원1", "staff", None).await.unwrap();
 
     for expected in 1..=4 {
-        let failed = add_failed_pin(&pool, id, None, AccessEvent::LoginFailed, now())
-            .await
-            .unwrap();
-        assert_eq!(failed.failed_count, expected);
-        assert_eq!(failed.locked_until, None);
+        let attempt = count_attempt(&pool, id, now()).await.unwrap().unwrap();
+        assert_eq!(attempt.failed_count, expected);
+        assert_eq!(attempt.locked_until, None);
     }
-    let failed = add_failed_pin(&pool, id, None, AccessEvent::UnlockFailed, now())
-        .await
-        .unwrap();
+    let fifth = count_attempt(&pool, id, now()).await.unwrap().unwrap();
 
     let unlock_at = now() + baeum_domain::ACCOUNT_LOCK;
-    assert_eq!(failed.locked_until, Some(unlock_at));
-    let account = get_login_account(&pool, id).await.unwrap().unwrap();
-    assert_eq!(account.locked_until, Some(unlock_at));
-    let events: Vec<String> = list_for_test(&pool)
-        .await
-        .into_iter()
-        .map(|(_, event)| event)
-        .collect();
-    assert_eq!(
-        events,
-        [
-            "login_failed",
-            "login_failed",
-            "login_failed",
-            "login_failed",
-            "unlock_failed"
-        ]
-    );
+    assert_eq!(fifth.locked_until, Some(unlock_at));
+    assert_eq!(count_attempt(&pool, id, now()).await.unwrap(), None);
+    let after = count_attempt(&pool, id, unlock_at).await.unwrap().unwrap();
+    assert_eq!(after.failed_count, 1);
 }
 
 fn at(minute: u8) -> OffsetDateTime {
@@ -127,28 +108,15 @@ async fn session_hashes(pool: &SqlitePool) -> Vec<Vec<u8>> {
 }
 
 #[tokio::test]
-async fn start_saves_session_resets_failures_and_logs() {
+async fn start_saves_session_and_logs() {
     let (_dir, pool) = open_temp().await;
     let staff_id = insert_staff(&pool, "직원1", "staff", None).await.unwrap();
-    sqlx::query("UPDATE staff SET failed_pin_count = 3, locked_until = ? WHERE id = ?")
-        .bind(timestamp_text(at(0)))
-        .bind(staff_id)
-        .execute(&pool)
-        .await
-        .unwrap();
 
     start(&pool, staff_id, None, &[1; 32], at(10))
         .await
         .unwrap();
 
     assert_eq!(session_hashes(&pool).await, [vec![1; 32]]);
-    let (count, locked_until): (i64, Option<String>) =
-        sqlx::query_as("SELECT failed_pin_count, locked_until FROM staff WHERE id = ?")
-            .bind(staff_id)
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-    assert_eq!((count, locked_until), (0, None));
     assert_eq!(
         list_for_test(&pool).await,
         [(Some(staff_id), "login".to_owned())]
@@ -211,29 +179,6 @@ async fn finds_session_with_account_and_touches_it() {
 
     let session = find(&pool, &[1; 32]).await.unwrap().unwrap();
     assert_eq!(session.last_seen_at, at(3));
-}
-
-#[tokio::test]
-async fn unlock_reopens_session_and_resets_failures() {
-    let (_dir, pool) = open_temp().await;
-    let staff_id = insert_staff(&pool, "직원1", "staff", None).await.unwrap();
-    start(&pool, staff_id, None, &[1; 32], at(0)).await.unwrap();
-    sqlx::query("UPDATE staff SET failed_pin_count = 2 WHERE id = ?")
-        .bind(staff_id)
-        .execute(&pool)
-        .await
-        .unwrap();
-    let session = find(&pool, &[1; 32]).await.unwrap().unwrap();
-
-    unlock(&pool, session.id, staff_id, at(30)).await.unwrap();
-
-    let session = find(&pool, &[1; 32]).await.unwrap().unwrap();
-    assert_eq!(session.last_seen_at, at(30));
-    let count: i64 = sqlx::query_scalar("SELECT failed_pin_count FROM staff")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(count, 0);
 }
 
 #[tokio::test]

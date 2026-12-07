@@ -15,8 +15,8 @@ use crate::infra::secret;
 
 /// 맞으면 계정을 그대로 돌려준다. `device_id`는 요청한 기기, 호스트 PC 자신이면 `None`.
 ///
-/// 계정을 쓸 수 없거나(BR-K5, BR-K6) 잠겼으면(BR-K7) PIN을 확인하지 않는다.
-/// 실패는 모두 `failed_event`로 접속 기록에 남긴다 (BR-K13).
+/// 계정을 쓸 수 없거나(BR-K5, BR-K6) 잠겼으면(BR-K7) PIN을 확인하지 않는다. 맞으면 틀린 횟수를 0으로
+/// 돌린다(BR-K7). 실패는 모두 `failed_event`로 접속 기록에 남긴다 (BR-K13).
 ///
 /// # Errors
 ///
@@ -29,19 +29,29 @@ pub async fn check_pin(
     failed_event: AccessEvent,
     now: OffsetDateTime,
 ) -> Result<LoginAccount, PinRefusal> {
-    let refusal = if !account.is_usable() {
-        Some(PinRefusal::AccountUnavailable)
-    } else if is_account_locked(account.locked_until, now) {
-        Some(PinRefusal::AccountLocked)
-    } else {
-        None
-    };
-    if let Some(refusal) = refusal {
-        access_log::record_on_device(db, Some(account.id), device_id, failed_event, now)
+    let staff_id = account.id;
+    let checked = verify_pin(db, account, pin, now).await;
+    if checked.is_err() {
+        access_log::record_on_device(db, Some(staff_id), device_id, failed_event, now)
             .await
             .map_err(internal)?;
-        return Err(refusal);
     }
+    checked
+}
+
+async fn verify_pin(
+    db: &SqlitePool,
+    account: LoginAccount,
+    pin: String,
+    now: OffsetDateTime,
+) -> Result<LoginAccount, PinRefusal> {
+    if !account.is_usable() {
+        return Err(PinRefusal::AccountUnavailable);
+    }
+    let attempt = count_attempt(db, account.id, now)
+        .await
+        .map_err(internal)?
+        .ok_or(PinRefusal::AccountLocked)?;
 
     // 해시 확인은 일부러 느려서 따로 돌린다. 계정을 넘겼다가 돌려받는다
     let (account, pin_matches) = tokio::task::spawn_blocking(move || {
@@ -51,67 +61,42 @@ pub async fn check_pin(
     .await
     .map_err(internal)?;
     if pin_matches {
+        repository::clear_failed_pin(db, account.id)
+            .await
+            .map_err(internal)?;
         return Ok(account);
     }
-
-    let failed = add_failed_pin(db, account.id, device_id, failed_event, now)
-        .await
-        .map_err(internal)?;
-    Err(if failed.locked_until.is_some() {
+    Err(if attempt.locked_until.is_some() {
         PinRefusal::AccountLocked
     } else {
         PinRefusal::WrongPin
     })
 }
 
-/// BR-K7: `staff_id`인 직원이 PIN을 틀렸다. 틀린 횟수를 세고(5번째면 잠그고)
-/// 접속 기록에 `event`(로그인 실패나 잠금 풀기 실패)를 남긴 뒤, 바뀐 상태를 돌려준다.
+/// BR-K7: PIN을 확인하기 **전에** 틀린 것으로 세고(5번째면 잠그고) 바뀐 상태를 돌려준다.
+/// 이미 잠겼으면 세지 않고 `None`.
 ///
-/// 동시에 틀려도 횟수를 빠뜨리지 않게 읽기와 쓰기를 `BEGIN IMMEDIATE` 하나에서 한다.
-pub async fn add_failed_pin(
+/// 확인한 뒤에 세면, 확인이 느린 동안 한꺼번에 들어온 요청이 모두 잠금을 지나친다. 동시에 와도
+/// 횟수를 빠뜨리지 않게 읽기와 쓰기를 `BEGIN IMMEDIATE` 하나에서 한다.
+pub async fn count_attempt(
     pool: &SqlitePool,
     staff_id: i64,
-    device_id: Option<i64>,
-    event: AccessEvent,
     now: OffsetDateTime,
-) -> Result<FailedPin, sqlx::Error> {
+) -> Result<Option<FailedPin>, sqlx::Error> {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-
-    let failed_count = repository::failed_pin_count(&mut tx, staff_id).await?;
-    let failed = record_failed_pin(failed_count, now);
-
+    let before = repository::failed_pin(&mut tx, staff_id).await?;
+    if is_account_locked(before.locked_until, now) {
+        return Ok(None);
+    }
+    let failed = record_failed_pin(before.failed_count, now);
     repository::set_failed_pin(&mut tx, staff_id, &failed).await?;
-    access_log::insert_on_device(
-        &mut tx,
-        Some(staff_id),
-        device_id,
-        event,
-        &timestamp_text(now),
-    )
-    .await?;
-
     tx.commit().await?;
-    Ok(failed)
-}
-
-/// BR-K8: PIN을 맞게 넣어 잠긴 세션을 연다.
-/// BR-K7: 틀린 횟수도 0으로 돌린다 (로그인에서 맞게 넣은 것과 같다).
-pub async fn unlock(
-    pool: &SqlitePool,
-    session_id: i64,
-    staff_id: i64,
-    now: OffsetDateTime,
-) -> Result<(), sqlx::Error> {
-    let mut tx = pool.begin().await?;
-    repository::clear_failed_pin(&mut tx, staff_id).await?;
-    repository::set_last_seen(&mut tx, session_id, now).await?;
-    tx.commit().await
+    Ok(Some(failed))
 }
 
 /// `staff_id`인 직원의 로그인을 기록한다.
 ///
 /// 한 트랜잭션에서 다음을 함께 한다.
-/// - BR-K7: 틀린 횟수와 잠금을 푼다.
 /// - ADR 0014: 그 직원의 잠긴(마지막 요청에서 10분 지난) 세션을 지워 정리한다.
 /// - 새 세션을 저장하고 접속 기록에 로그인을 남긴다.
 pub async fn start(
@@ -125,7 +110,6 @@ pub async fn start(
     let now = timestamp_text(now);
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
 
-    repository::clear_failed_pin(&mut tx, staff_id).await?;
     repository::delete_locked_sessions(&mut tx, staff_id, &locked_before).await?;
     repository::insert_session(&mut tx, staff_id, token_hash, &now).await?;
     access_log::insert_on_device(&mut tx, Some(staff_id), device_id, AccessEvent::Login, &now)
