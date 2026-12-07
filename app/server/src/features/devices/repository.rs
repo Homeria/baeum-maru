@@ -1,7 +1,10 @@
 //! 기기 승인 요청과 승인한 기기 (BR-K14~K16). 증표 자체는 두지 않고 SHA-256 해시만 둔다.
 
-use baeum_domain::{APPROVAL_WINDOW, ApprovalCode, DeviceName, approval_time_left};
-use sqlx::SqlitePool;
+use baeum_domain::{
+    APPROVAL_WINDOW, ApprovalCode, ApprovalCommitment, ApprovalExchangeError, ApprovalNonce,
+    DeviceName, approval_time_left,
+};
+use sqlx::{SqliteConnection, SqlitePool};
 use time::{Duration, OffsetDateTime};
 
 use super::error::{DecideError, RequestError};
@@ -21,15 +24,7 @@ pub async fn request(
     now: OffsetDateTime,
 ) -> Result<i64, RequestError> {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    let open: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM device_requests WHERE status = 'pending' AND requested_at > ?",
-    )
-    .bind(timestamp_text(now - APPROVAL_WINDOW))
-    .fetch_one(&mut *tx)
-    .await?;
-    if open >= MAX_OPEN_REQUESTS {
-        return Err(RequestError::TooMany);
-    }
+    require_room(&mut tx, now).await?;
     let id = sqlx::query(
         "INSERT INTO device_requests (name, code, token_hash, requested_at) VALUES (?, ?, ?, ?)",
     )
@@ -42,6 +37,100 @@ pub async fn request(
     .last_insert_rowid();
     tx.commit().await?;
     Ok(id)
+}
+
+/// 승인 요청을 시작한다(BR-K18). 요청한 PC가 난수를 밝혀 번호가 정해져야 호스트 화면에 뜬다.
+pub async fn start(
+    pool: &SqlitePool,
+    name: &DeviceName,
+    exchange: Exchange,
+    token_hash: &[u8; 32],
+    now: OffsetDateTime,
+) -> Result<i64, RequestError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    require_room(&mut tx, now).await?;
+    let id = sqlx::query(
+        "INSERT INTO device_requests (name, commitment, host_nonce, token_hash, requested_at)
+         VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind(name.as_str())
+    .bind(exchange.commitment.to_string())
+    .bind(exchange.host_nonce.to_string())
+    .bind(token_hash.as_slice())
+    .bind(timestamp_text(now))
+    .execute(&mut *tx)
+    .await?
+    .last_insert_rowid();
+    tx.commit().await?;
+    Ok(id)
+}
+
+/// 기다리는 요청이 너무 많으면 거절한다.
+///
+/// 아직 번호가 정해지지 않은 요청도 센다. 중간에 낀 PC가 요청을 많이 시작해 놓고 원하는 번호가
+/// 나온 것만 호스트 화면에 띄우지 못하게 한다(BR-K18).
+async fn require_room(
+    conn: &mut SqliteConnection,
+    now: OffsetDateTime,
+) -> Result<(), RequestError> {
+    let open: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM device_requests WHERE status = 'pending' AND requested_at > ?",
+    )
+    .bind(timestamp_text(now - APPROVAL_WINDOW))
+    .fetch_one(conn)
+    .await?;
+    if open >= MAX_OPEN_REQUESTS {
+        return Err(RequestError::TooMany);
+    }
+    Ok(())
+}
+
+/// 승인 번호를 정하려고 먼저 주고받은 값(BR-K18).
+#[derive(Clone, Copy)]
+pub struct Exchange {
+    /// 요청한 PC가 보낸, 난수의 봉인.
+    pub commitment: ApprovalCommitment,
+    /// 호스트가 낸 난수.
+    pub host_nonce: ApprovalNonce,
+}
+
+/// 증표 해시가 `token_hash`인 기다리는 요청에서 먼저 주고받은 값. 없거나 5분이 지났으면 `None`.
+pub async fn open_exchange(
+    pool: &SqlitePool,
+    token_hash: &[u8; 32],
+    now: OffsetDateTime,
+) -> Result<Option<Exchange>, sqlx::Error> {
+    let row: Option<(String, String)> = sqlx::query_as(
+        "SELECT commitment, host_nonce FROM device_requests
+         WHERE token_hash = ? AND status = 'pending' AND requested_at > ?
+           AND commitment IS NOT NULL AND host_nonce IS NOT NULL",
+    )
+    .bind(token_hash.as_slice())
+    .bind(timestamp_text(now - APPROVAL_WINDOW))
+    .fetch_optional(pool)
+    .await?;
+    row.map(|(commitment, host_nonce)| {
+        Ok(Exchange {
+            commitment: ApprovalCommitment::parse(&commitment)?,
+            host_nonce: ApprovalNonce::parse(&host_nonce)?,
+        })
+    })
+    .transpose()
+    .map_err(|error: ApprovalExchangeError| sqlx::Error::Decode(Box::new(error)))
+}
+
+/// 증표 해시가 `token_hash`인 기다리는 요청의 승인 번호를 적는다. 이제 호스트 화면에 뜬다.
+pub async fn set_code(
+    pool: &SqlitePool,
+    token_hash: &[u8; 32],
+    code: &ApprovalCode,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE device_requests SET code = ? WHERE token_hash = ? AND status = 'pending'")
+        .bind(code.as_str())
+        .bind(token_hash.as_slice())
+        .execute(pool)
+        .await?;
+    Ok(())
 }
 
 /// 요청한 기기가 보는 승인 요청의 상태.
@@ -99,14 +188,14 @@ pub async fn open_request_count(
     Ok(open_requests(pool, now).await?.len())
 }
 
-/// 5분이 지나지 않은 기다리는 요청을 먼저 온 것부터 읽는다.
+/// 번호가 정해졌고 5분이 지나지 않은 기다리는 요청을 먼저 온 것부터 읽는다.
 pub async fn open_requests(
     pool: &SqlitePool,
     now: OffsetDateTime,
 ) -> Result<Vec<OpenRequest>, sqlx::Error> {
     sqlx::query_as(
         "SELECT id, name, code, requested_at FROM device_requests
-         WHERE status = 'pending' AND requested_at > ?
+         WHERE status = 'pending' AND requested_at > ? AND code IS NOT NULL
          ORDER BY id",
     )
     .bind(timestamp_text(now - APPROVAL_WINDOW))
@@ -127,7 +216,7 @@ pub async fn approve(
     let now_text = timestamp_text(now);
     let Some((name, token_hash)): Option<(String, Vec<u8>)> = sqlx::query_as(
         "SELECT name, token_hash FROM device_requests
-         WHERE id = ? AND status = 'pending' AND requested_at > ?",
+         WHERE id = ? AND status = 'pending' AND requested_at > ? AND code IS NOT NULL",
     )
     .bind(request_id)
     .bind(timestamp_text(now - APPROVAL_WINDOW))

@@ -10,23 +10,26 @@ use axum::extract::rejection::{JsonRejection, PathRejection};
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{delete, get, post};
-use baeum_domain::{APPROVAL_WINDOW, Action, DeviceName};
+use baeum_domain::{
+    APPROVAL_WINDOW, Action, ApprovalCode, ApprovalCommitment, ApprovalNonce, DeviceName,
+};
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
 use super::dto::{
     ApprovalRequest, ApprovalRequestResponse, ApprovalStatusResponse, ApproveDeviceRequest,
     DeviceListResponse, DeviceRequestListResponse, DeviceRequestResponse, DeviceResponse,
-    seconds_rounded_up,
+    RevealApprovalRequest, StartApprovalRequest, StartApprovalResponse, seconds_rounded_up,
 };
 use super::error::{DecideError, RequestError};
-use super::repository;
+use super::repository::{self, Exchange};
 use crate::features::auth::middleware::{Client, CurrentDevice, CurrentStaff, device_token};
 use crate::features::auth::repository as auth;
 use crate::features::auth::service::check_pin;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::{ApiError, ErrorResponse, FieldError};
 use crate::infra::access_log::AccessEvent;
+use crate::infra::host_certificate;
 use crate::infra::secret::{self, DeviceToken};
 
 /// 승인받지 않은 기기가 승인을 요청하고 결과를 보는 주소 (BR-K15). 기기 확인과 로그인 확인 바깥에 들어간다.
@@ -37,6 +40,8 @@ where
 {
     Router::new()
         .route("/api/approval/request", post(request_approval))
+        .route("/api/approval/start", post(start_approval))
+        .route("/api/approval/reveal", post(reveal_approval))
         .route("/api/approval/status", get(approval_status))
 }
 
@@ -85,20 +90,12 @@ async fn request_approval(
     body: Result<Json<ApprovalRequest>, JsonRejection>,
 ) -> Result<(StatusCode, Json<ApprovalRequestResponse>), ApiError> {
     let Json(request) = body?;
-    let name = DeviceName::parse(&request.name).map_err(|error| {
-        ApiError::InvalidInput(vec![FieldError {
-            field: "name".to_owned(),
-            message: error.to_string(),
-        }])
-    })?;
+    let name = DeviceName::parse(&request.name).map_err(|error| invalid("name", &error))?;
     let token = DeviceToken::new().map_err(ApiError::internal)?;
     let code = secret::new_approval_code().map_err(ApiError::internal)?;
     let id = repository::request(&db, &name, &code, &token.hash(), OffsetDateTime::now_utc())
         .await
-        .map_err(|error| match error {
-            RequestError::TooMany => ApiError::TooManyApprovalRequests,
-            RequestError::Db(error) => ApiError::internal(error),
-        })?;
+        .map_err(request_error)?;
     // 기기 이름과 번호는 남기지 않는다
     tracing::info!(request_id = id, "기기 승인 요청");
     Ok((
@@ -109,6 +106,113 @@ async fn request_approval(
             remaining_seconds: seconds_rounded_up(APPROVAL_WINDOW),
         }),
     ))
+}
+
+fn invalid(field: &str, error: &impl ToString) -> ApiError {
+    ApiError::InvalidInput(vec![FieldError {
+        field: field.to_owned(),
+        message: error.to_string(),
+    }])
+}
+
+fn request_error(error: RequestError) -> ApiError {
+    match error {
+        RequestError::TooMany => ApiError::TooManyApprovalRequests,
+        RequestError::Db(error) => ApiError::internal(error),
+    }
+}
+
+/// BR-K15, BR-K18: 이 PC의 승인 요청을 시작한다. 기기 증표와 호스트의 난수를 돌려준다.
+///
+/// 이어서 `reveal`로 난수를 밝혀야 승인 번호가 정해지고 호스트 화면에 뜬다(ADR 0029).
+#[utoipa::path(
+    post,
+    path = "/api/approval/start",
+    tag = "devices",
+    request_body = StartApprovalRequest,
+    security(()),
+    responses(
+        (status = 201, description = "기기 증표와 호스트의 난수를 줌", body = StartApprovalResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 422, description = "기기 이름이나 봉인이 틀림 (fields)", body = ErrorResponse),
+        (status = 429, description = "기다리는 승인 요청이 너무 많음", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
+async fn start_approval(
+    State(db): State<SqlitePool>,
+    body: Result<Json<StartApprovalRequest>, JsonRejection>,
+) -> Result<(StatusCode, Json<StartApprovalResponse>), ApiError> {
+    let Json(request) = body?;
+    let name = DeviceName::parse(&request.name).map_err(|error| invalid("name", &error))?;
+    let commitment = ApprovalCommitment::parse(&request.commitment)
+        .map_err(|error| invalid("commitment", &error))?;
+    let token = DeviceToken::new().map_err(ApiError::internal)?;
+    let host_nonce = secret::new_approval_nonce().map_err(ApiError::internal)?;
+    let exchange = Exchange {
+        commitment,
+        host_nonce,
+    };
+    let id = repository::start(
+        &db,
+        &name,
+        exchange,
+        &token.hash(),
+        OffsetDateTime::now_utc(),
+    )
+    .await
+    .map_err(request_error)?;
+    // 기기 이름과 주고받은 값은 남기지 않는다
+    tracing::info!(request_id = id, "기기 승인 요청 시작");
+    Ok((
+        StatusCode::CREATED,
+        Json(StartApprovalResponse {
+            token: token.to_hex(),
+            host_nonce: host_nonce.to_string(),
+            remaining_seconds: seconds_rounded_up(APPROVAL_WINDOW),
+        }),
+    ))
+}
+
+/// BR-K18: 요청한 PC가 봉인한 난수를 밝힌다. 승인 번호가 정해져 호스트 화면에 뜬다. 성공하면 204.
+///
+/// 응답을 못 받아 같은 난수로 다시 보내도 번호는 같다.
+#[utoipa::path(
+    post,
+    path = "/api/approval/reveal",
+    tag = "devices",
+    request_body = RevealApprovalRequest,
+    security(("device" = [])),
+    responses(
+        (status = 204, description = "승인 번호를 정함"),
+        (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
+        (status = 409, description = "기다리는 요청이 없거나, 봉인한 난수가 아님", body = ErrorResponse),
+        (status = 422, description = "난수의 모양이 틀림 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
+async fn reveal_approval(
+    State(db): State<SqlitePool>,
+    headers: HeaderMap,
+    body: Result<Json<RevealApprovalRequest>, JsonRejection>,
+) -> Result<StatusCode, ApiError> {
+    let token = device_token(&headers).ok_or(ApiError::ApprovalRequestNotOpen)?;
+    let Json(request) = body?;
+    let nonce = ApprovalNonce::parse(&request.nonce).map_err(|error| invalid("nonce", &error))?;
+    let now = OffsetDateTime::now_utc();
+    let exchange = repository::open_exchange(&db, &token.hash(), now)
+        .await
+        .map_err(ApiError::internal)?
+        .filter(|exchange| exchange.commitment == nonce.commitment())
+        .ok_or(ApiError::ApprovalRequestNotOpen)?;
+    let certificate = host_certificate::load_or_create(&db, now)
+        .await
+        .map_err(ApiError::internal)?;
+    let code = ApprovalCode::agree(certificate.fingerprint(), nonce, exchange.host_nonce);
+    repository::set_code(&db, &token.hash(), &code)
+        .await
+        .map_err(ApiError::internal)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// 요청에 실린 기기 증표의 승인 요청 상태.

@@ -31,6 +31,41 @@ pub struct ApprovalRequestResponse {
     pub remaining_seconds: i64,
 }
 
+/// `POST /api/approval/start` 본문.
+#[derive(Debug, Deserialize, TS, ToSchema)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct StartApprovalRequest {
+    /// 이 PC의 이름. 호스트 화면에 보인다. 1~40자.
+    pub name: String,
+    /// 이 PC가 만든 난수의 봉인(16진수 64자). 난수는 `reveal`에서 밝힌다.
+    pub commitment: String,
+}
+
+/// `POST /api/approval/start` 응답. 승인 번호는 싣지 않고 두 PC가 각자 계산한다(BR-K18).
+// 기기 증표가 담겨 Debug를 만들지 않는다
+#[derive(Serialize, TS, ToSchema)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct StartApprovalResponse {
+    /// 기기 증표(16진수 64자). 허락받은 뒤에만 쓸 수 있다. 앱이 보관한다.
+    pub token: String,
+    /// 호스트가 낸 난수(16진수 64자).
+    pub host_nonce: String,
+    /// 관리자가 허락할 수 있는 남은 시간(초). BR-K15: 5분.
+    #[ts(type = "number")]
+    pub remaining_seconds: i64,
+}
+
+/// `POST /api/approval/reveal` 본문.
+#[derive(Deserialize, TS, ToSchema)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RevealApprovalRequest {
+    /// 이 PC가 `start`에서 봉인한 난수(16진수 64자).
+    pub nonce: String,
+}
+
 /// 승인 요청의 상태.
 #[derive(Debug, Clone, Copy, Serialize, TS, ToSchema)]
 #[serde(rename_all = "snake_case")]

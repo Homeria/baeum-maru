@@ -32,8 +32,8 @@ pub use course::{
     SectionName, weekday_from_number,
 };
 pub use device::{
-    APPROVAL_WINDOW, ApprovalCode, CertificateFingerprint, DeviceError, DeviceName,
-    approval_time_left,
+    APPROVAL_WINDOW, ApprovalCode, ApprovalCommitment, ApprovalExchangeError, ApprovalNonce,
+    CertificateFingerprint, DeviceError, DeviceName, approval_time_left,
 };
 pub use handover::{DataBundleId, DataBundleIdError, HostCheck, HostIdentity, check_host};
 pub use instructor::{

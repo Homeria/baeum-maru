@@ -96,6 +96,8 @@ use crate::http::version;
         setup::handler::setup,
         organization::handler::update_organization,
         devices::handler::request_approval,
+        devices::handler::start_approval,
+        devices::handler::reveal_approval,
         devices::handler::approval_status,
         devices::handler::list_device_requests,
         devices::handler::approve_device,

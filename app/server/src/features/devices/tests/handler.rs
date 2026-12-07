@@ -3,15 +3,17 @@
 use axum::Router;
 use axum::http::StatusCode;
 use axum::http::{HeaderName, HeaderValue};
+use baeum_domain::{ApprovalCode, ApprovalNonce, CertificateFingerprint};
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
-use time::Duration;
+use time::{Duration, OffsetDateTime};
 use tower_http::set_header::SetRequestHeaderLayer;
 
 use crate::features::auth::middleware::DEVICE_HEADER;
 use crate::features::devices::dto::seconds_rounded_up;
 use crate::features::devices::repository::{self};
 use crate::infra::access_log::list_for_test;
+use crate::infra::host_certificate;
 use crate::test_support::http::{
     app_as, app_without_staff, delete, from_other_pc, get, json_body, post,
 };
@@ -280,4 +282,125 @@ fn remaining_seconds_round_up() {
     assert_eq!(seconds_rounded_up(Duration::milliseconds(1)), 1);
     assert_eq!(seconds_rounded_up(Duration::seconds(272)), 272);
     assert_eq!(seconds_rounded_up(Duration::milliseconds(272_001)), 273);
+}
+
+/// 다른 PC에서 `nonce`를 봉인해 승인 요청을 시작한다. (증표를 실은 라우터, 호스트의 난수)
+async fn start_from_other_pc(router: Router, nonce: ApprovalNonce) -> (Router, ApprovalNonce) {
+    let other = from_other_pc(router);
+    let body = json!({ "name": "접수 노트북", "commitment": nonce.commitment().to_string() });
+    let response = post(other.clone(), "/api/approval/start", &body.to_string()).await;
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let body = json_body(response).await;
+    assert!(body.get("code").is_none());
+    let host_nonce = ApprovalNonce::parse(body["hostNonce"].as_str().unwrap())
+        .unwrap_or_else(|error| panic!("{error}"));
+    let token = body["token"].as_str().unwrap();
+    (with_header(other, DEVICE_HEADER, token), host_nonce)
+}
+
+async fn reveal(other: Router, nonce: ApprovalNonce) -> StatusCode {
+    let body = json!({ "nonce": nonce.to_string() }).to_string();
+    post(other, "/api/approval/reveal", &body).await.status()
+}
+
+fn nonce(byte: u8) -> ApprovalNonce {
+    ApprovalNonce::from_random([byte; 32])
+}
+
+async fn requests(admin: Router) -> Value {
+    json_body(get(admin, "/api/device-requests").await).await["items"].clone()
+}
+
+#[tokio::test]
+async fn br_k18_both_sides_get_same_code_from_certificate() {
+    let (_dir, db, router, admin) = host_admin().await;
+    let (other, host_nonce) = start_from_other_pc(router, nonce(1)).await;
+    // 난수를 밝히기 전에는 호스트 화면에 뜨지 않는다
+    assert_eq!(requests(admin.clone()).await, json!([]));
+
+    assert_eq!(
+        reveal(other.clone(), nonce(1)).await,
+        StatusCode::NO_CONTENT
+    );
+
+    let certificate = host_certificate::load_or_create(&db, OffsetDateTime::now_utc())
+        .await
+        .unwrap();
+    let code = ApprovalCode::agree(certificate.fingerprint(), nonce(1), host_nonce);
+    let shown = requests(admin.clone()).await;
+    assert_eq!(shown[0]["code"], code.as_str());
+    // 다른 인증서를 만난 PC라면 번호가 다르다
+    let fake = CertificateFingerprint::of(b"fake");
+    assert_ne!(ApprovalCode::agree(fake, nonce(1), host_nonce), code);
+    // 다시 밝혀도 번호는 같다
+    reveal(other.clone(), nonce(1)).await;
+    assert_eq!(requests(admin.clone()).await, shown);
+
+    let uri = format!("/api/device-requests/{}/approve", shown[0]["id"]);
+    let response = post(admin, &uri, r#"{"pin":"123456"}"#).await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert_eq!(status_of(other).await, "approved");
+}
+
+#[tokio::test]
+async fn br_k18_other_nonce_than_committed_is_refused() {
+    let (_dir, _db, router, admin) = host_admin().await;
+    let (other, _) = start_from_other_pc(router, nonce(1)).await;
+
+    assert_eq!(reveal(other, nonce(2)).await, StatusCode::CONFLICT);
+    assert_eq!(requests(admin).await, json!([]));
+}
+
+#[tokio::test]
+async fn br_k18_request_without_code_cannot_be_approved() {
+    let (_dir, db, router, admin) = host_admin().await;
+    let (other, _) = start_from_other_pc(router, nonce(1)).await;
+    let id: i64 = sqlx::query_scalar("SELECT id FROM device_requests")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+    let uri = format!("/api/device-requests/{id}/approve");
+    let response = post(admin, &uri, r#"{"pin":"123456"}"#).await;
+
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    assert_eq!(status_of(other).await, "pending");
+}
+
+#[tokio::test]
+async fn br_k18_unrevealed_requests_also_count_toward_limit() {
+    let (_dir, _db, router, _admin) = host_admin().await;
+    for byte in 0..5 {
+        let _ = start_from_other_pc(router.clone(), nonce(byte)).await;
+    }
+
+    let body = json!({ "name": "접수 노트북", "commitment": nonce(9).commitment().to_string() });
+    let response = post(
+        from_other_pc(router),
+        "/api/approval/start",
+        &body.to_string(),
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[tokio::test]
+async fn malformed_approval_values_are_refused() {
+    let (_dir, _db, router, _admin) = host_admin().await;
+    let (other, _) = start_from_other_pc(router.clone(), nonce(1)).await;
+
+    let body = r#"{"name":"접수 노트북","commitment":"ab"}"#;
+    let start = post(from_other_pc(router.clone()), "/api/approval/start", body).await;
+    let reveal = post(other, "/api/approval/reveal", r#"{"nonce":"ab"}"#).await;
+    let without_token = post(
+        from_other_pc(router),
+        "/api/approval/reveal",
+        &json!({ "nonce": nonce(1).to_string() }).to_string(),
+    )
+    .await;
+
+    assert_eq!(start.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(reveal.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(without_token.status(), StatusCode::CONFLICT);
 }

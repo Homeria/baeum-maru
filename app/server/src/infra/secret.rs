@@ -5,7 +5,7 @@
 //! 세션 증표는 길고 무작위라 빠른 SHA-256으로 충분하다.
 
 use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
-use baeum_domain::{ApprovalCode, LotterySeed, Pin, RecoveryCode};
+use baeum_domain::{ApprovalCode, ApprovalNonce, LotterySeed, Pin, RecoveryCode};
 use sha2::{Digest, Sha256};
 
 /// 해시나 난수를 만들지 못했다. 오류 문장에 비밀 글자는 들어가지 않는다.
@@ -55,6 +55,13 @@ pub fn new_approval_code() -> Result<ApprovalCode, SecretError> {
     let mut bytes = [0; 4];
     getrandom::fill(&mut bytes).map_err(SecretError::Random)?;
     Ok(ApprovalCode::from_random(u32::from_le_bytes(bytes)))
+}
+
+/// 운영체제의 난수로 승인 번호를 정할 때 낼 난수를 만든다(BR-K18).
+pub fn new_approval_nonce() -> Result<ApprovalNonce, SecretError> {
+    let mut bytes = [0; 32];
+    getrandom::fill(&mut bytes).map_err(SecretError::Random)?;
+    Ok(ApprovalNonce::from_random(bytes))
 }
 
 /// 관리자의 새 PIN 해시와 새 복구 코드. 처음 설정(BR-K11)과 복구 코드 사용(BR-K12)에서 만든다.

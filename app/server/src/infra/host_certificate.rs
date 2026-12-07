@@ -2,6 +2,7 @@
 //!
 //! 비밀 키는 로그와 응답에 내보내지 않는다.
 
+use baeum_domain::CertificateFingerprint;
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
@@ -27,6 +28,13 @@ pub struct HostCertificate {
     pub certificate: Vec<u8>,
     /// PKCS#8 DER. 호스트 밖으로 내보내지 않는다.
     pub private_key: Vec<u8>,
+}
+
+impl HostCertificate {
+    /// 인증서의 지문.
+    pub fn fingerprint(&self) -> CertificateFingerprint {
+        CertificateFingerprint::of(&self.certificate)
+    }
 }
 
 /// 호스트 인증서를 읽는다. 없으면 만들어 저장한다.
