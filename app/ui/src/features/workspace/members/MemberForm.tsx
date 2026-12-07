@@ -1,8 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { MemberResponse } from "../../../api/generated/MemberResponse";
+import type { MemberListItem } from "../../../api/generated/MemberListItem";
 import { NO_FORM_ERRORS } from "../../../api/formErrors";
-import { Drawer } from "../../../components/overlay/Drawer";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
@@ -23,17 +22,17 @@ import styles from "./MemberForm.module.css";
 
 /** {@link MemberForm}의 속성. */
 export interface MemberFormProps {
-  /** 고칠 회원. 없으면 새 회원 등록. */
-  editing?: MemberResponse;
-  /** 저장이나 등록을 끝낸 뒤 서랍을 닫으며 보여 줄 알림을 넘긴다. */
+  /** 고칠 회원. 없으면 새 회원 추가. */
+  editing?: MemberListItem;
+  /** 저장이나 추가를 끝낸 뒤 대화상자를 닫으며 보여 줄 알림을 넘긴다. */
   onSaved: (notice: string) => void;
-  /** 회원을 지운 뒤 서랍을 닫으며 보여 줄 알림을 넘긴다. */
+  /** 회원을 삭제한 뒤 대화상자를 닫으며 보여 줄 알림을 넘긴다. */
   onDeleted?: (notice: string) => void;
-  /** 저장하지 않고 서랍을 닫는다. */
+  /** 저장하지 않고 대화상자를 닫는다. */
   onClose: () => void;
 }
 
-/** 회원 등록과 정보 고치기를 맡는 오른쪽 편집 서랍. */
+/** 회원 추가와 정보 고치기를 맡는 모달 대화상자. */
 export function MemberForm({
   editing,
   onSaved,
@@ -49,6 +48,7 @@ export function MemberForm({
   const [errors, setErrors] = useState<MemberFormErrors>(NO_FORM_ERRORS);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const canDelete = useCan("deleteMembers");
+  const memberNoInputRef = useRef<HTMLInputElement>(null);
   const cancelDeleteRef = useRef<HTMLButtonElement>(null);
   const inputs = useRef<Partial<Record<MemberField, HTMLInputElement | null>>>(
     {},
@@ -81,7 +81,7 @@ export function MemberForm({
       void queryClient.invalidateQueries({ queryKey: ["members"] });
       setErrors(NO_FORM_ERRORS);
       onSaved(
-        editing ? `${name}님 정보를 저장했습니다` : `${name}님을 등록했습니다`,
+        editing ? `${name}님 정보를 저장했습니다` : `${name}님을 추가했습니다`,
       );
     },
     onError: showErrors,
@@ -91,9 +91,9 @@ export function MemberForm({
     mutationFn: deleteMember,
     onSuccess: () => {
       setConfirmingDelete(false);
-      // 목록만 새로 고침. 지운 회원 하나 보기를 다시 받으면 404가 남
+      // 목록만 새로 고침. 삭제한 회원 하나 보기를 다시 받으면 404가 남
       void queryClient.invalidateQueries({ queryKey: ["members", "search"] });
-      (onDeleted ?? onSaved)(`${editing?.name ?? ""}님을 지웠습니다`);
+      (onDeleted ?? onSaved)(`${editing?.name ?? ""}님을 삭제했습니다`);
     },
     onError: (error) => {
       setConfirmingDelete(false);
@@ -108,6 +108,7 @@ export function MemberForm({
     setErrors((current) => ({
       ...current,
       fields: { ...current.fields, [field]: undefined },
+      form: null,
     }));
   };
 
@@ -120,18 +121,16 @@ export function MemberForm({
   };
 
   return (
-    <Drawer
+    <ModalDialog
       open
-      title={editing ? "회원 정보 고치기" : "새 회원 등록"}
-      subtitle={
-        editing
-          ? `회원번호 ${editing.memberNo}`
-          : "필수 항목을 입력한 뒤 등록하세요"
-      }
+      size="md"
+      title={editing ? "회원 고치기" : "새 회원 추가"}
+      subtitle={editing ? editing.name : undefined}
       isDirty={isDirty}
       busy={busy}
+      initialFocusRef={memberNoInputRef}
       onClose={onClose}
-      cancelLabel="그만두기"
+      cancelLabel="취소"
       footerLeft={
         editing && canDelete ? (
           <Button
@@ -139,20 +138,20 @@ export function MemberForm({
             disabled={busy}
             onClick={() => setConfirmingDelete(true)}
           >
-            지우기
+            회원 삭제
           </Button>
         ) : undefined
       }
-      footerRight={
+      footer={
         <Button
           type="submit"
           form={formId}
           variant="primary"
           busy={save.isPending}
-          busyLabel={editing ? "저장하는 중…" : "등록하는 중…"}
+          busyLabel={editing ? "저장하는 중…" : "추가하는 중…"}
           disabled={remove.isPending}
         >
-          {editing ? "저장" : "등록"}
+          {editing ? "회원 저장" : "회원 추가"}
         </Button>
       }
     >
@@ -160,11 +159,21 @@ export function MemberForm({
         <MemberFields
           values={values}
           fieldErrors={errors.fields}
+          disabled={busy}
           onChange={change}
           onInputRef={(field, element) => {
             inputs.current[field] = element;
+            if (field === "memberNo") {
+              memberNoInputRef.current = element;
+            }
           }}
         />
+
+        {editing && canDelete && (
+          <p className={styles.deleteHint}>
+            신청 기록이 없는 회원만 삭제할 수 있습니다.
+          </p>
+        )}
 
         {errors.form && <NoticeBanner tone="error" message={errors.form} />}
       </form>
@@ -172,7 +181,7 @@ export function MemberForm({
       <ModalDialog
         open={Boolean(editing && confirmingDelete)}
         size="sm"
-        title={`${editing?.name ?? ""}님을 지울까요?`}
+        title={`${editing?.name ?? ""}님을 삭제할까요?`}
         busy={remove.isPending}
         initialFocusRef={cancelDeleteRef}
         onClose={() => setConfirmingDelete(false)}
@@ -184,27 +193,27 @@ export function MemberForm({
               disabled={remove.isPending}
               onClick={() => setConfirmingDelete(false)}
             >
-              그만두기
+              취소
             </Button>
             <Button
               variant="dangerSolid"
               busy={remove.isPending}
-              busyLabel="지우는 중…"
+              busyLabel="삭제하는 중…"
               onClick={() => {
                 if (editing) {
                   remove.mutate(editing.id);
                 }
               }}
             >
-              지우기
+              회원 삭제
             </Button>
           </>
         }
       >
         <p className={styles.confirmText}>
-          지우면 되돌릴 수 없습니다. 계속할까요?
+          삭제하면 되돌릴 수 없습니다. 계속할까요?
         </p>
       </ModalDialog>
-    </Drawer>
+    </ModalDialog>
   );
 }

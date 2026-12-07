@@ -1,6 +1,6 @@
 import type { Gender } from "../../../api/generated/Gender";
+import type { MemberListItem } from "../../../api/generated/MemberListItem";
 import type { MemberRequest } from "../../../api/generated/MemberRequest";
-import type { MemberResponse } from "../../../api/generated/MemberResponse";
 import {
   firstErrorField as firstOf,
   formErrorsFrom,
@@ -38,7 +38,12 @@ export const MEMBER_FIELDS: readonly MemberField[] = [
 ];
 
 /** 고칠 회원으로 입력 칸을 채운다. 연락처는 읽기 쉽게 하이픈을 넣는다. */
-export function memberFormValuesFrom(member: MemberResponse): MemberFormValues {
+export function memberFormValuesFrom(
+  member: Pick<
+    MemberListItem,
+    "memberNo" | "name" | "phoneNumber" | "birthDate" | "gender"
+  >,
+): MemberFormValues {
   return {
     memberNo: member.memberNo,
     name: member.name,

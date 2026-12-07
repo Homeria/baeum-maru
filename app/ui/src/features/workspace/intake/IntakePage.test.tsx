@@ -159,7 +159,7 @@ test("새 회원 정보와 일반·마감 강좌를 함께 저장하면 요약�
   await user.type(screen.getByLabelText(/이름/), "홍길동");
   await user.type(screen.getByLabelText(/연락처/), "010-1234-5678");
   await user.type(screen.getByLabelText(/생년월일/), "19550315");
-  await user.click(screen.getByRole("radio", { name: "여" }));
+  await user.click(screen.getByRole("radio", { name: "여성" }));
 
   // 마감 강좌는 추가 신청 미리 보기 꼬리표가 보인다
   expect(await screen.findByText("추가 신청: 바로 당첨")).toBeInTheDocument();
