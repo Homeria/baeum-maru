@@ -7,7 +7,7 @@
 //! 2. 바꾸기([`apply_pending`]): 다음 시작 때 DB를 열기 전에 받아 둔 파일로 바꾼다.
 //!    실패하면 지금 DB를 그대로 둔다.
 //! 3. 기록([`record`]): DB를 연 뒤 되돌리기 전의 묶음 ID와 세대 번호를 다시 써 넣고(BR-H4),
-//!    모두 로그아웃시키고(BR-K19), 되돌린 DB의 접속 기록에 남긴다.
+//!    승인을 취소한 기기를 다시 막고(BR-K16), 모두 로그아웃시키고(BR-K19), 되돌린 DB의 접속 기록에 남긴다.
 //!
 //! DB가 깨졌을 때([`restore_broken`])는 DB를 쥔 곳이 없어서 그 자리에서 바꾼다. 깨진 DB는
 //! 복원 직전 백업을 만들 수 없으니 데이터 폴더에 `baeum-maru.broken.db` 하나로 남긴다.
@@ -22,6 +22,7 @@ use time::{OffsetDateTime, PrimitiveDateTime};
 use super::inspect::{BackupPreview, inspect};
 use crate::features::auth::repository as auth;
 use crate::features::backups::error::{BrokenRestoreError, PrepareError};
+use crate::features::devices::repository as devices;
 use crate::infra::access_log::{self, AccessEvent};
 use crate::infra::backup_file::name::{BackupKind, BackupName};
 use crate::infra::backup_file::store::{self, StoredBackup};
@@ -43,7 +44,7 @@ pub(in crate::features::backups) const REPLACED: &str = ".replaced";
 const SIDE_FILES: [&str; 2] = ["-wal", "-shm"];
 
 /// 시작할 때 복원한 결과. 백업 탭에 보여 준다.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RestoreOutcome {
     /// 되돌렸다. `staff_id`는 복원한 관리자.
     Restored {
@@ -51,6 +52,8 @@ pub enum RestoreOutcome {
         /// 되돌리기 전의 묶음 ID와 세대 번호. 되돌린 DB에 다시 써 넣는다(BR-H4).
         /// 읽지 못했으면 `None`이고, 백업에 있던 값을 그대로 쓴다.
         identity: Option<HostIdentity>,
+        /// 되돌리기 전에 승인을 취소한 기기들의 증표 해시. 되돌린 DB에서 다시 취소한다(BR-K16).
+        revoked_devices: Vec<String>,
         /// 이 PC의 지역 시각.
         at: PrimitiveDateTime,
     },
@@ -65,6 +68,9 @@ struct PendingInfo {
     /// 이 칸이 생기기 전에 받아 둔 복원이면 없다.
     #[serde(default)]
     identity: Option<StoredIdentity>,
+    /// 승인을 취소한 기기들의 증표 해시. 위와 같이 없을 수 있다.
+    #[serde(default)]
+    revoked_devices: Vec<String>,
 }
 
 /// 파일에 적는 묶음 ID와 세대 번호.
@@ -119,8 +125,16 @@ pub async fn prepare(
         .inspect_err(|error| tracing::warn!(%error, "데이터 묶음 정보를 읽지 못했습니다"))
         .ok()
         .map(StoredIdentity::from);
-    let info =
-        serde_json::to_vec(&PendingInfo { staff_id, identity }).map_err(std::io::Error::other)?;
+    let revoked_devices = devices::revoked_hashes(pool)
+        .await
+        .inspect_err(|error| tracing::warn!(%error, "승인을 취소한 기기를 읽지 못했습니다"))
+        .unwrap_or_default();
+    let info = serde_json::to_vec(&PendingInfo {
+        staff_id,
+        identity,
+        revoked_devices,
+    })
+    .map_err(std::io::Error::other)?;
     write_then_rename(&data_dir.join(PENDING_INFO), Content::Bytes(&info)).await?;
     // 받아 둔 파일이 마지막에 생겨야 반쯤 준비된 복원이 일어나지 않는다
     write_then_rename(&data_dir.join(PENDING_DB), Content::CopyOf(source)).await?;
@@ -143,6 +157,7 @@ pub async fn apply_pending(data_dir: &Path, now: OffsetDateTime) -> Option<Resto
         .as_ref()
         .and_then(|info| info.identity.as_ref())
         .and_then(StoredIdentity::parse);
+    let revoked_devices = info.map(|info| info.revoked_devices).unwrap_or_default();
     let at = clock::local_datetime(now);
     let outcome = match swap(data_dir, &pending).await {
         Ok(()) => {
@@ -150,6 +165,7 @@ pub async fn apply_pending(data_dir: &Path, now: OffsetDateTime) -> Option<Resto
             RestoreOutcome::Restored {
                 staff_id,
                 identity,
+                revoked_devices,
                 at,
             }
         }
@@ -181,22 +197,29 @@ pub async fn install_copy(data_dir: &Path, source: &Path) -> std::io::Result<()>
     swapped
 }
 
-/// 되돌렸으면 되돌리기 전의 묶음 ID와 세대 번호를 다시 써 넣고(BR-H4), 모두 로그아웃시키고(BR-K19),
-/// 접속 기록에 남긴다.
+/// 되돌렸으면 되돌리기 전의 묶음 ID와 세대 번호를 다시 써 넣고(BR-H4), 승인을 취소한 기기를 다시
+/// 막고(BR-K16), 모두 로그아웃시키고(BR-K19), 접속 기록에 남긴다.
 ///
 /// 복원한 관리자가 되돌린 DB에 없으면 직원 칸을 비운다. DB를 열어 구조 변경을 적용한 뒤 부른다.
-pub async fn record(pool: &SqlitePool, outcome: RestoreOutcome, now: OffsetDateTime) {
+pub async fn record(pool: &SqlitePool, outcome: &RestoreOutcome, now: OffsetDateTime) {
     let RestoreOutcome::Restored {
-        staff_id, identity, ..
+        staff_id,
+        identity,
+        revoked_devices,
+        ..
     } = outcome
     else {
         return;
     };
-    if let Some(identity) = identity
+    if let Some(identity) = *identity
         && let Err(error) = data_bundle::write(pool, identity).await
     {
         // 앱을 멈추지는 않는다. 접속 PC가 옛 세대로 보고 막으면 관리자가 알아챈다
         tracing::error!(%error, "되돌리기 전 데이터 묶음 정보를 다시 쓰지 못했습니다");
+    }
+    // 앱을 멈추지는 않는다. 관리자가 기기 목록에서 다시 취소할 수 있다
+    if let Err(error) = devices::revoke_again(pool, revoked_devices, now).await {
+        tracing::error!(%error, "승인을 취소한 기기를 다시 막지 못했습니다");
     }
     // 백업에 담긴 로그인이 되살아나지 않게 한다(BR-K19)
     if let Err(error) = auth::delete_all_sessions(pool).await {
@@ -204,7 +227,7 @@ pub async fn record(pool: &SqlitePool, outcome: RestoreOutcome, now: OffsetDateT
     }
     let result = async {
         let known = match staff_id {
-            Some(id) => {
+            &Some(id) => {
                 sqlx::query_scalar::<_, i64>("SELECT id FROM staff WHERE id = ?")
                     .bind(id)
                     .fetch_optional(pool)
@@ -254,8 +277,9 @@ pub async fn restore_broken(
 ) -> Result<(), BrokenRestoreError> {
     inspect(source).await?;
     let db_file = db::file(data_dir);
-    // 깨진 DB라도 이 표는 읽힐 수 있다. 못 읽으면 백업에 있던 값을 쓴다(BR-H4)
+    // 깨진 DB라도 이 표는 읽힐 수 있다. 못 읽으면 백업에 있던 값을 쓴다(BR-H4, BR-K16)
     let identity = data_bundle::read_file(&db_file).await;
+    let revoked_devices = devices::revoked_hashes_in_file(&db_file).await;
     let broken = data_dir.join(BROKEN_DB);
     // 지난번에 남긴 깨진 DB는 지운다. 회원 정보 사본이 쌓이지 않게 하나만 둔다
     for old in db_family(&broken) {
@@ -270,9 +294,10 @@ pub async fn restore_broken(
         Ok(pool) => {
             record(
                 &pool,
-                RestoreOutcome::Restored {
+                &RestoreOutcome::Restored {
                     staff_id: None,
                     identity,
+                    revoked_devices,
                     at: clock::local_datetime(now),
                 },
                 now,

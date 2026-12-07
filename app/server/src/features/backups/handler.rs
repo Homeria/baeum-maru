@@ -94,7 +94,7 @@ async fn list_backups(
         at: local_text(failure.at),
         kind: BackupKindCode::split(failure.kind).0,
     });
-    let last_restore = backups.restore_outcome().map(|outcome| match outcome {
+    let last_restore = backups.restore_outcome().map(|outcome| match *outcome {
         RestoreOutcome::Restored { at, .. } => RestoreOutcomeResponse {
             at: local_text(at),
             restored: true,

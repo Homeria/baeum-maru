@@ -17,6 +17,7 @@ use time::macros::datetime;
 use crate::features::auth::service::{end, start};
 use crate::features::backups::error::{BrokenRestoreError, PrepareError};
 use crate::features::backups::service::restore::*;
+use crate::features::devices::repository as devices;
 use crate::infra::db::open_temp;
 use crate::test_support::data::{insert_member, insert_staff};
 
@@ -68,7 +69,7 @@ async fn restores_backup_on_next_start() {
     pool.close().await;
     let outcome = apply_pending(dir.path(), NOW).await;
     let pool = db::open(dir.path()).await.unwrap();
-    record(&pool, outcome.unwrap(), NOW).await;
+    record(&pool, outcome.as_ref().unwrap(), NOW).await;
 
     assert!(matches!(
         outcome,
@@ -123,7 +124,7 @@ async fn br_h4_restore_keeps_bundle_id_and_generation() {
     pool.close().await;
     let outcome = apply_pending(dir.path(), NOW).await.unwrap();
     let pool = db::open(dir.path()).await.unwrap();
-    record(&pool, outcome, NOW).await;
+    record(&pool, &outcome, NOW).await;
 
     assert_eq!(data_bundle::read(&pool).await.unwrap(), now);
 }
@@ -164,7 +165,7 @@ async fn br_k19_restore_logs_everyone_out() {
     let outcome = apply_pending(dir.path(), NOW).await.unwrap();
     let pool = db::open(dir.path()).await.unwrap();
     assert_eq!(session_count(&pool).await, 1);
-    record(&pool, outcome, NOW).await;
+    record(&pool, &outcome, NOW).await;
 
     assert_eq!(session_count(&pool).await, 0);
 }
@@ -182,6 +183,91 @@ async fn br_k19_restoring_broken_db_logs_everyone_out() {
 
     let pool = db::open(dir.path()).await.unwrap();
     assert_eq!(session_count(&pool).await, 0);
+}
+
+/// 기기 둘(증표 해시가 1뿐인 것과 2뿐인 것)을 승인한 DB에 넣는다.
+async fn approve_two_devices(pool: &SqlitePool, admin: i64) {
+    for (id, hash) in [(1, [1; 32]), (2, [2; 32])] {
+        sqlx::query(
+            "INSERT INTO devices (id, name, token_hash, approved_at, approved_by)
+             VALUES (?, '시험 PC', ?, '2026-11-20T00:00:00.000Z', ?)",
+        )
+        .bind(id)
+        .bind(hash.as_slice())
+        .bind(admin)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+}
+
+async fn approved_devices(pool: &SqlitePool) -> Vec<i64> {
+    devices::list(pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|device| device.id)
+        .collect()
+}
+
+#[tokio::test]
+async fn br_k16_restore_keeps_revoked_device_revoked() {
+    let (dir, pool) = open_temp().await;
+    let admin = insert_staff(&pool, "관리자", "admin", None).await.unwrap();
+    approve_two_devices(&pool, admin).await;
+    let backups = crate::infra::backup_file::dir(dir.path());
+    let both_approved = store::create(
+        &pool,
+        &backups,
+        BackupKind::Daily,
+        datetime!(2026-11-22 09:00),
+    )
+    .await
+    .unwrap();
+    devices::revoke(&pool, 1, admin, NOW).await.unwrap();
+
+    prepare(
+        &pool,
+        dir.path(),
+        &backups.join(both_approved.to_string()),
+        admin,
+        NOW,
+    )
+    .await
+    .unwrap();
+    pool.close().await;
+    let outcome = apply_pending(dir.path(), NOW).await.unwrap();
+    let pool = db::open(dir.path()).await.unwrap();
+    assert_eq!(approved_devices(&pool).await, [1, 2]);
+    record(&pool, &outcome, NOW).await;
+
+    assert_eq!(approved_devices(&pool).await, [2]);
+}
+
+#[tokio::test]
+async fn br_k16_unusable_db_still_tells_revoked_devices() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = db::open(dir.path()).await.unwrap();
+    let admin = insert_staff(&pool, "관리자", "admin", None).await.unwrap();
+    approve_two_devices(&pool, admin).await;
+    let backups = crate::infra::backup_file::dir(dir.path());
+    let both_approved = store::create(
+        &pool,
+        &backups,
+        BackupKind::Daily,
+        datetime!(2026-11-22 09:00),
+    )
+    .await
+    .unwrap();
+    devices::revoke(&pool, 1, admin, NOW).await.unwrap();
+    pool.close().await;
+
+    restore_broken(dir.path(), &backups.join(both_approved.to_string()), NOW)
+        .await
+        .unwrap();
+
+    let pool = db::open(dir.path()).await.unwrap();
+    assert_eq!(approved_devices(&pool).await, [2]);
 }
 
 #[tokio::test]
@@ -269,7 +355,7 @@ async fn admin_missing_in_restored_db_is_logged_without_staff() {
     pool.close().await;
     let outcome = apply_pending(dir.path(), NOW).await.unwrap();
     let pool = db::open(dir.path()).await.unwrap();
-    record(&pool, outcome, NOW).await;
+    record(&pool, &outcome, NOW).await;
 
     let logged: Vec<Option<i64>> =
         sqlx::query_scalar("SELECT staff_id FROM access_logs WHERE event = 'restore'")
