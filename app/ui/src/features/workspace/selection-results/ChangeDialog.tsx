@@ -12,6 +12,12 @@ import styles from "./SelectionResultsPage.module.css";
 export type ChangeRequest =
   | { kind: "withdraw"; member: ResultMemberResponse; from: "당첨" | "대기" }
   | {
+      kind: "decline";
+      member: ResultMemberResponse;
+      phoneNumber: string | null;
+      waitlistNumber: number;
+    }
+  | {
       kind: "contact";
       member: ResultMemberResponse;
       phoneNumber: string | null;
@@ -52,8 +58,8 @@ export interface ChangeDialogProps {
 /**
  * 포기, 대기자 연락·포기 처리, 잘못 처리 바로잡기 모달 대화상자.
  *
- * 대기자 창은 승격 연락 결과(BR-W2~W5)와 연락 전 본인 요청 포기(BR-C3)를 한 창 안에서
- * 구역으로 나누어, 목록 오클릭을 막으면서도 두 기록 경로를 모두 보존한다.
+ * 대기자 포기·연락 창은 승격 연락 결과(BR-W2~W5)와 연락 전 본인 요청 포기(BR-C3)를
+ * 구역으로 나누어 두 기록 경로를 모두 보존한다.
  */
 export function ChangeDialog({
   request,
@@ -88,7 +94,7 @@ export function ChangeDialog({
             disabled={busy}
             onClick={onCancel}
           >
-            그만두기
+            취소
           </Button>
           {request.kind === "withdraw" && (
             <Button
@@ -153,6 +159,78 @@ export function ChangeDialog({
               }}
               error={shownReasonError ?? undefined}
             />
+          </>
+        )}
+
+        {request.kind === "decline" && (
+          <>
+            <section
+              className={styles.dialogSection}
+              aria-label="승격 연락 거절"
+            >
+              <h3 className={styles.dialogSectionTitle}>
+                승격 연락 거절로 포기
+              </h3>
+              <p className={styles.dialogDesc}>
+                대기 {request.waitlistNumber}번
+                {request.phoneNumber !== null &&
+                  ` · ${formatPhoneNumber(request.phoneNumber)}`}
+                <br />
+                승격 연락에서 거절한 경우 연락 기록과 함께 포기로 바꾸고 다음
+                대기자가 연락할 차례가 됩니다.
+              </p>
+              <div className={styles.dialogButtonRowEnd}>
+                <Button
+                  variant="dangerSolid"
+                  busy={busy}
+                  busyLabel="바꾸는 중…"
+                  onClick={() =>
+                    onChoose({ kind: "contact", result: "declined" })
+                  }
+                >
+                  거절로 포기
+                </Button>
+              </div>
+            </section>
+
+            <section
+              className={styles.dialogSectionDivided}
+              aria-label="본인 요청 포기"
+            >
+              <h3 className={styles.dialogSectionTitle}>
+                본인 요청 포기 (연락 전 취소)
+              </h3>
+              <p className={styles.dialogDesc}>
+                대기자가 먼저 포기를 알려 온 경우 연락 기록 없이 포기로
+                바꿉니다.
+              </p>
+              <TextField
+                label="사유 (선택)"
+                placeholder="예: 본인 전화, 건강 문제"
+                maxLength={100}
+                value={reason}
+                onChange={(event) => {
+                  setReason(event.target.value);
+                  setBlankReason(false);
+                }}
+                error={shownReasonError ?? undefined}
+              />
+              <div className={styles.dialogButtonRowEnd}>
+                <Button
+                  variant="danger"
+                  busy={busy}
+                  busyLabel="바꾸는 중…"
+                  onClick={() =>
+                    onChoose({
+                      kind: "withdraw",
+                      reason: reason.trim() === "" ? null : reason,
+                    })
+                  }
+                >
+                  포기로 바꾸기
+                </Button>
+              </div>
+            </section>
           </>
         )}
 
@@ -287,6 +365,7 @@ export function ChangeDialog({
 
 const TITLES: Record<ChangeRequest["kind"], string> = {
   withdraw: "포기로 바꿀까요?",
+  decline: "대기자 포기 처리",
   contact: "대기자 연락·포기 처리",
   correct: "잘못 처리한 포기를 바로잡을까요?",
   correctConfirmation: "잘못 누른 확정을 바로잡을까요?",

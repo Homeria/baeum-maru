@@ -1,1 +1,1 @@
-export { SelectionPage } from "./SelectionPage";
+export { SelectionPage, type SelectionPageProps } from "./SelectionPage";

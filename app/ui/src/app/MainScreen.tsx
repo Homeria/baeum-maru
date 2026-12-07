@@ -6,6 +6,7 @@ import {
   type AppShellNavSection,
 } from "../components/shell/AppShell";
 import type { BottomAlertItem } from "../components/shell/BottomAlertStack";
+import { Button } from "../components/ui/Button";
 import { StatusPill } from "../components/ui/StatusPill";
 import {
   can,
@@ -91,6 +92,7 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
     notice: string;
   } | null>(null);
   const [courseView, setCourseView] = useState<CourseView>("list");
+  const [audienceMode, setAudienceMode] = useState(false);
   const [staffTab, setStaffTab] = useState<StaffAdminTab>("staff");
   const [systemTab, setSystemTab] = useState<SystemTab>("devices");
   const [editingOrganization, setEditingOrganization] = useState(false);
@@ -103,6 +105,7 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
 
   const role = session.staff.role;
   const canIntake = can(role, "editMembers") && can(role, "takeApplications");
+  const canRunLottery = can(role, "runLottery");
   const canEditOrganization = can(role, "editOrganization");
   const manageStaff = can(role, "manageStaff");
   const manageDevices = can(role, "manageDevices");
@@ -217,6 +220,9 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
           if (next !== "courses") {
             setCourseLanding(null);
           }
+          if (next !== "selection") {
+            setAudienceMode(false);
+          }
           setMenu(next);
         }}
         pageTitle={MENU_TITLES[menu]}
@@ -224,6 +230,21 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
         headerActions={
           menu === "courses" ? (
             <CourseViewToggle value={courseView} onChange={setCourseView} />
+          ) : menu === "selection" ? (
+            !host ? (
+              <StatusPill tone="neutral">
+                접속 PC · 추첨과 마감은 호스트 PC에서만 실행합니다
+              </StatusPill>
+            ) : canRunLottery ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setAudienceMode(true)}
+              >
+                참관 모드로 크게 보기
+              </Button>
+            ) : undefined
           ) : undefined
         }
         organizationName={organizationName}
@@ -255,7 +276,12 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
         ) : menu === "intake" && canIntake ? (
           <IntakePage />
         ) : menu === "selection" ? (
-          <SelectionPage />
+          <SelectionPage
+            isHost={host}
+            canRunLottery={canRunLottery}
+            audienceMode={audienceMode}
+            onAudienceModeChange={setAudienceMode}
+          />
         ) : menu === "selectionResults" ? (
           <SelectionResultsPage />
         ) : menu === "terms" ? (

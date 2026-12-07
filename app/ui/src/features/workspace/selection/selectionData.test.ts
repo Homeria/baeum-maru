@@ -3,12 +3,15 @@ import type { CourseLotteryResponse } from "../../../api/generated/CourseLottery
 import type { EntrantResponse } from "../../../api/generated/EntrantResponse";
 import {
   SHUFFLE_INTERVAL_MS,
+  adjacentCourses,
   drawPool,
   entrantLabel,
   guaranteedOf,
-  remainingSeats,
+  isCourseDone,
   lotteryButtons,
+  lotteryCourseBadge,
   needsShuffle,
+  remainingSeats,
   resultColumns,
   shuffled,
   splitResult,
@@ -131,10 +134,15 @@ describe("lotteryButtons", () => {
     );
   });
 
-  test("추첨한 뒤에는 다시 추첨·마감", () => {
+  test("추첨한 뒤 정원 초과면 다시 추첨·마감, 정원 이하면 마감만", () => {
     expect(lotteryButtons(lottery({ stage: "drawn", selectedCount: 2 }))).toBe(
       "redraw",
     );
+    expect(
+      lotteryButtons(
+        lottery({ stage: "drawn", entrants: entrants(2), selectedCount: 2 }),
+      ),
+    ).toBe("closeOnly");
   });
 
   test("마감, 신청 없음, 이 PC·역할로 할 수 없음은 버튼 없음", () => {
@@ -162,11 +170,11 @@ describe("자리 보장(BR-S4, BR-S5)", () => {
     expect(remainingSeats(current)).toBe(2);
   });
 
-  test("추첨 전과 섞는 중에도 자리 보장은 당첨자 칸 맨 위에 고정된다", () => {
+  test("추첨 전에는 빈 상태를 보이고 섞는 중에는 자리 보장을 당첨자 맨 위에 고정한다", () => {
     const current = lottery({ capacity: 3, entrants: withGuaranteed(5, 1) });
 
     const before = resultColumns(current, null);
-    expect(before.selected.map((e) => e.applicationId)).toEqual([1]);
+    expect(before.selected).toEqual([]);
     expect(before.waitlisted).toEqual([]);
 
     const pool = drawPool(current.entrants).slice().reverse();
@@ -196,5 +204,90 @@ describe("자리 보장(BR-S4, BR-S5)", () => {
     expect(remainingSeats(current)).toBe(0);
     expect(lotteryButtons(current)).toBe("overCapacity");
     expect(lotteryButtons({ ...current, canDraw: false })).toBe("overCapacity");
+  });
+});
+
+describe("강좌 목록 버킷과 상태 배지", () => {
+  test("마감된 강좌만 끝남 탭에 들어가고 정원 이하면 전원 당첨 배지를 준다", () => {
+    expect(isCourseDone("not_drawn")).toBe(false);
+    expect(isCourseDone("drawn")).toBe(false);
+    expect(isCourseDone("closed")).toBe(true);
+
+    expect(
+      lotteryCourseBadge(
+        {
+          courseId: 1,
+          applicationCount: 12,
+          guaranteedCount: 0,
+          selectionStage: "closed",
+          selectionSummary: null,
+        },
+        15,
+        false,
+      ),
+    ).toEqual({ label: "전원 당첨", tone: "ok" });
+
+    expect(
+      lotteryCourseBadge(
+        {
+          courseId: 1,
+          applicationCount: 22,
+          guaranteedCount: 2,
+          selectionStage: "closed",
+          selectionSummary: null,
+        },
+        15,
+        false,
+      ),
+    ).toEqual({ label: "선발 마감", tone: "ok" });
+
+    expect(lotteryCourseBadge(undefined, 15, true)).toEqual({
+      label: "섞는 중",
+      tone: "primary",
+    });
+  });
+});
+
+describe("adjacentCourses", () => {
+  const course = (id: number, subjectName: string) => ({
+    id,
+    termId: 1,
+    subjectId: id,
+    subjectName,
+    level: null,
+    section: null,
+    capacity: 10,
+    instructorId: null,
+    instructorName: null,
+    schedules: [],
+  });
+  const all = [
+    course(1, "서예"),
+    course(2, "요가"),
+    course(3, "탁구"),
+    course(4, "노래"),
+  ];
+
+  test("방금 마감해 남은 목록에서 빠진 강좌에서도 다음 미마감 강좌를 가리킨다", () => {
+    const remaining = [all[1]!, all[2]!];
+    expect(adjacentCourses(all, remaining, all[0]!)).toEqual({
+      prevCourse: null,
+      nextCourse: all[1],
+    });
+  });
+
+  test("뒤쪽 강좌를 먼저 마감했을 때 앞쪽에 남은 강좌가 있으면 첫 남은 강좌로 이어 준다", () => {
+    const remaining = [all[0]!, all[1]!];
+    expect(adjacentCourses(all, remaining, all[2]!)).toEqual({
+      prevCourse: all[1],
+      nextCourse: all[0],
+    });
+  });
+
+  test("남은 강좌가 모두 끝나면 이미 마감된 강좌로 넘어가지 않는다", () => {
+    expect(adjacentCourses(all, [], all[2]!)).toEqual({
+      prevCourse: null,
+      nextCourse: null,
+    });
   });
 });

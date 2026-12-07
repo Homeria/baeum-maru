@@ -106,12 +106,6 @@ export function useIntakeSubmit({
         void queryClient.invalidateQueries({
           queryKey: ["course-statuses", termId],
         });
-        void queryClient.invalidateQueries({
-          queryKey: ["applicationCounts", termId],
-        });
-        void queryClient.invalidateQueries({
-          queryKey: ["closed-courses", termId],
-        });
       }
     },
     onError: (failure) => {

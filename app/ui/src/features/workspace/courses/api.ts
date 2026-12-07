@@ -1,11 +1,9 @@
 import { getJson, patchJson, postJson, sendDelete } from "../../../api/client";
-import type { ApplicationCountListResponse } from "../../../api/generated/ApplicationCountListResponse";
 import type { CourseListResponse } from "../../../api/generated/CourseListResponse";
 import type { CourseRequest } from "../../../api/generated/CourseRequest";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { CourseStatusListResponse } from "../../../api/generated/CourseStatusListResponse";
 import type { CreateCourseResponse } from "../../../api/generated/CreateCourseResponse";
-import type { SelectionListResponse } from "../../../api/generated/SelectionListResponse";
 import type { TermSetupRequest } from "../../../api/generated/TermSetupRequest";
 import type { TermSetupResponse } from "../../../api/generated/TermSetupResponse";
 
@@ -21,20 +19,6 @@ export function listCourseStatuses(
   return getJson<CourseStatusListResponse>(
     `/api/terms/${termId}/course-statuses`,
   );
-}
-
-/** 이 학기 강좌별 신청 인원을 받는다. 신청이 없는 강좌는 빠진다. */
-export function listApplicationCounts(
-  termId: number,
-): Promise<ApplicationCountListResponse> {
-  return getJson<ApplicationCountListResponse>(
-    `/api/terms/${termId}/application-counts`,
-  );
-}
-
-/** 이 학기 강좌마다 선발 단계(추첨 전, 추첨함, 마감)를 받는다. 강좌 id 순. */
-export function listSelections(termId: number): Promise<SelectionListResponse> {
-  return getJson<SelectionListResponse>(`/api/terms/${termId}/selections`);
 }
 
 /** 학기에 새 강좌를 저장하고 새 id를 받는다. */
