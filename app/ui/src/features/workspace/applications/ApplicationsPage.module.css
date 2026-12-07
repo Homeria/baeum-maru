@@ -7,12 +7,12 @@
 /* 왼쪽: 3열 회원 고르기 / 오른쪽: 단계형 강좌 고르기 */
 .content {
   display: grid;
-  grid-template-columns: minmax(340px, 390px) minmax(0, 1fr);
+  grid-template-columns: clamp(430px, 38%, 540px) minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1120px) {
   .content {
     grid-template-columns: minmax(0, 1fr);
   }
