@@ -101,15 +101,14 @@ mod handler {
     }
 
     #[tokio::test]
-    async fn setup_without_organization_name_is_accepted() {
+    async fn br_o1_setup_without_organization_name_is_rejected() {
         let (_dir, _db, router) = app_without_staff().await;
 
         let body = r#"{"name":"관리자","pin":"123456"}"#;
         let response = post(router.clone(), "/api/setup", body).await;
 
-        assert_eq!(response.status(), StatusCode::CREATED);
-        let status = json_body(get(router, "/api/setup").await).await;
-        assert_eq!(status, json!({ "needed": false, "organizationName": null }));
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert!(setup_needed(router).await);
     }
 
     #[tokio::test]
@@ -188,7 +187,7 @@ mod repository {
 
         let id = setup(
             &pool,
-            Some(&organization("배움 문화센터")),
+            &organization("배움 문화센터"),
             &name(" 관리 자 "),
             "pin-hash",
             "code-hash",
@@ -229,7 +228,7 @@ mod repository {
         let (_dir, pool) = open_temp().await;
         setup(
             &pool,
-            Some(&organization("배움 문화센터")),
+            &organization("배움 문화센터"),
             &name("관리자"),
             "pin-hash",
             "code-hash",
@@ -240,7 +239,7 @@ mod repository {
 
         let result = setup(
             &pool,
-            Some(&organization("다른 기관")),
+            &organization("다른 기관"),
             &name("다른관리자"),
             "pin-2",
             "code-2",

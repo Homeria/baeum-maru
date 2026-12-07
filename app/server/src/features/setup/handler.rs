@@ -78,11 +78,7 @@ async fn setup(
     body: Result<Json<SetupRequest>, JsonRejection>,
 ) -> Result<impl IntoResponse, ApiError> {
     let Json(request) = body?;
-    let organization_name = request
-        .organization_name
-        .as_deref()
-        .map(OrganizationName::parse)
-        .transpose()
+    let organization_name = OrganizationName::parse(&request.organization_name)
         .map_err(|error| ApiError::invalid_input(vec![error], organization_field_name));
     let admin = NewStaff::parse(request.as_input(), &request.pin)
         .map_err(|errors| ApiError::invalid_input(errors, field_name));
@@ -108,7 +104,7 @@ async fn setup(
 
     let admin_id = service::setup(
         &db,
-        organization_name.as_ref(),
+        &organization_name,
         admin.profile().name(),
         &secrets.pin_hash,
         &secrets.recovery_code_hash,

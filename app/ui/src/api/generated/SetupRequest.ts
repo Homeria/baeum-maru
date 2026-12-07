@@ -5,9 +5,9 @@
  */
 export type SetupRequest = { 
 /**
- * 1~40자(BR-O1). 지금은 없어도 받는다.
+ * 1~40자(BR-O1).
  */
-organizationName?: string, 
+organizationName: string, 
 /**
  * 관리자 이름.
  */

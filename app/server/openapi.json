@@ -8438,16 +8438,14 @@
         "type": "object",
         "description": "`POST /api/setup` 본문: 기관 이름과 첫 관리자. 확인 전이라 글자 그대로다.",
         "required": [
+          "organizationName",
           "name",
           "pin"
         ],
         "properties": {
           "organizationName": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "1~40자(BR-O1). 지금은 없어도 받는다."
+            "type": "string",
+            "description": "1~40자(BR-O1)."
           },
           "name": {
             "type": "string",
