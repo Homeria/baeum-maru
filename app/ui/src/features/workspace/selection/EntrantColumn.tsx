@@ -16,6 +16,8 @@ export interface EntrantColumnProps {
   showPriorityBadge?: boolean;
   /** 공개 참관 결과 강조(진한 테두리·바탕 채움). */
   emphasized?: boolean;
+  /** 부모 그리드 높이를 꽉 채우고 내부 목록만 스크롤할지 여부(참관 모드). */
+  fillHeight?: boolean;
   /** 비어 있을 때 굵은 제목. */
   emptyTitle?: string;
   /** 비어 있을 때 설명 문구. */
@@ -31,6 +33,7 @@ export function EntrantColumn({
   shuffling = false,
   showPriorityBadge = true,
   emphasized = false,
+  fillHeight = false,
   emptyTitle,
   emptyText,
 }: EntrantColumnProps) {
@@ -52,7 +55,11 @@ export function EntrantColumn({
 
   return (
     <section
-      className={[styles.column, columnEmphasizedClass]
+      className={[
+        styles.column,
+        fillHeight ? styles.columnFillHeight : "",
+        columnEmphasizedClass,
+      ]
         .filter(Boolean)
         .join(" ")}
       data-shuffling={shuffling ? "true" : undefined}

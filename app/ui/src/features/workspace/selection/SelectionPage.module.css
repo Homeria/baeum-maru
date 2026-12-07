@@ -236,6 +236,21 @@
   overflow: hidden;
 }
 
+/* 참관 모드에서는 뷰포트의 남은 세로 공간을 모두 채우고 내부 카드 목록만 스크롤한다 */
+.columnFillHeight {
+  min-block-size: 0;
+  max-block-size: none;
+  block-size: 100%;
+}
+
+@media (max-width: 960px) {
+  .columnFillHeight {
+    min-block-size: 280px;
+    max-block-size: 460px;
+    block-size: auto;
+  }
+}
+
 .column[data-shuffling="true"] {
   border-color: var(--color-primary);
 }
