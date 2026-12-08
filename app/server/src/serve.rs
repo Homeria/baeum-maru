@@ -7,14 +7,15 @@ mod tls;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-use axum::Router;
 use axum::serve::ListenerExt;
+use axum::{Router, middleware};
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 use tokio::net::TcpListener;
 
 use self::tls::TlsListener;
 use crate::features::backups::service::Backups;
+use crate::http::local_site::require_local_site;
 use crate::infra::host_certificate::{self, HostCertificate};
 use crate::infra::version::Version;
 use crate::router::{AppState, router};
@@ -54,6 +55,12 @@ pub async fn serve(host: Version, db: SqlitePool, backups: Backups) {
 async fn listen(app: Router) -> io::Result<()> {
     let listener = TcpListener::bind(HTTP_ADDR).await?;
     tracing::info!(addr = %HTTP_ADDR, version = crate::infra::version::CURRENT, "서버 시작");
+    serve_http(listener, app).await
+}
+
+/// `listener`로 이 PC의 화면이 보낸 요청만 받아 `app`으로 넘긴다.
+async fn serve_http(listener: TcpListener, app: Router) -> io::Result<()> {
+    let app = app.layer(middleware::from_fn(require_local_site));
     // 처리 함수가 요청을 보낸 PC의 주소를 알게 한다 (BR-L6, auth::middleware::Client)
     axum::serve(
         listener,
