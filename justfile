@@ -14,7 +14,19 @@ setup:
 # 개발 모드: Vite와 앱 창을 함께 띄운다. 서버 API 명세는 http://localhost:47800/docs (ADR 0027)
 [working-directory: 'app/launcher']
 dev:
-    ../ui/node_modules/.bin/tauri dev --features api-docs
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # 앱이 스스로 다시 켜지면(실행 모드 고르기, 복원 등) tauri dev는 끝난 줄 알고 자기가 켠 Vite를 끈다.
+    # 다시 켜진 앱도 화면을 받게 Vite를 따로 켠다
+    (cd ../ui && exec node_modules/.bin/vite --strictPort) &
+    vite=$!
+    trap 'kill "$vite" 2> /dev/null || true' EXIT
+    trap 'pkill -x baeum-maru || true; exit 130' INT TERM
+    ../ui/node_modules/.bin/tauri dev --features api-docs --config '{"build":{"beforeDevCommand":null}}'
+    # 다시 켜진 앱이 있으면 꺼질 때까지 기다린다
+    while pgrep -x baeum-maru > /dev/null; do
+        sleep 1
+    done
 
 # 실제 앱 빌드 (설치 파일 없이)
 [working-directory: 'app/launcher']

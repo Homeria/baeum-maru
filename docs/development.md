@@ -79,4 +79,5 @@ just reset       # 처음 설치한 상태로: 더미 데이터와 앱 데이터
 - **API 명세 비교 실패**: 요청·응답 구조체나 `#[utoipa::path]`를 고치고 `app/server/openapi.json`을 커밋하지 않았다. `just check-openapi`가 다시 만든 파일을 함께 스테이징한다.
 - **API 명세 주소 비교 실패**(`spec_lists_every_route`): 새 주소에 `#[utoipa::path]`를 달지 않았거나 `api_docs.rs`의 `paths(...)`에 더하지 않았다.
 - **`/docs`가 열리지 않음**: 서버는 호스트로 켰을 때만 뜬다. 처음 실행이면 앱 창에서 호스트를 고르거나 `just seed`로 더미 데이터를 먼저 만든다. `/docs`는 `just dev`에만 있고 `just build`에는 없다.
+- **Rust 코드를 고쳐도 다시 빌드되지 않음**: 앱이 스스로 다시 켜진 뒤(실행 모드 고르기, 복원, 호스트 넘기기)에는 `just dev`가 Rust 코드를 지켜보지 않는다. 앱을 닫고 `just dev`를 다시 켠다. 화면 코드는 그대로 바로 반영된다.
 - **cargo-deny 라이선스 실패**: 새 의존성의 라이선스가 `deny.toml`의 허용 목록에 없다. 넣어도 되는 라이선스인지 먼저 확인한다.
