@@ -71,6 +71,8 @@ const INSTRUCTORS: [(&str, &str, Option<&str>); 5] = [
 
 /// 강좌 하나. 수업 시간은 (요일, 시작, 끝, 강의실 이름).
 pub struct CourseSpec {
+    /// 강좌 번호(BR-T8). 과목 이름순과 다르게 붙이고, 일부는 비워 번호 없는 강좌가 뒤에 오는 것도 보이게 했다.
+    number: Option<u16>,
     pub subject: &'static str,
     level: Option<&'static str>,
     section: Option<&'static str>,
@@ -85,6 +87,7 @@ pub struct CourseSpec {
 /// 정원은 5명부터 30명까지. 주 2회 강좌, 같은 과목의 여러 수준·반이 섞여 있다.
 pub const COURSES: [CourseSpec; 12] = [
     CourseSpec {
+        number: Some(101),
         subject: "요가",
         level: Some("초급"),
         section: Some("1반"),
@@ -97,6 +100,7 @@ pub const COURSES: [CourseSpec; 12] = [
         demand: 40,
     },
     CourseSpec {
+        number: Some(102),
         subject: "요가",
         level: Some("초급"),
         section: Some("2반"),
@@ -109,6 +113,7 @@ pub const COURSES: [CourseSpec; 12] = [
         demand: 22,
     },
     CourseSpec {
+        number: Some(103),
         subject: "요가",
         level: Some("중급"),
         section: None,
@@ -118,6 +123,7 @@ pub const COURSES: [CourseSpec; 12] = [
         demand: 15,
     },
     CourseSpec {
+        number: Some(201),
         subject: "라인댄스",
         level: None,
         section: None,
@@ -127,6 +133,7 @@ pub const COURSES: [CourseSpec; 12] = [
         demand: 45,
     },
     CourseSpec {
+        number: Some(202),
         subject: "탁구",
         level: Some("초급"),
         section: None,
@@ -139,6 +146,7 @@ pub const COURSES: [CourseSpec; 12] = [
         demand: 8,
     },
     CourseSpec {
+        number: Some(301),
         subject: "노래교실",
         level: None,
         section: None,
@@ -148,6 +156,7 @@ pub const COURSES: [CourseSpec; 12] = [
         demand: 30,
     },
     CourseSpec {
+        number: Some(302),
         subject: "하모니카",
         level: Some("초급"),
         section: None,
@@ -157,6 +166,7 @@ pub const COURSES: [CourseSpec; 12] = [
         demand: 0,
     },
     CourseSpec {
+        number: Some(401),
         subject: "서예",
         level: None,
         section: None,
@@ -166,6 +176,7 @@ pub const COURSES: [CourseSpec; 12] = [
         demand: 18,
     },
     CourseSpec {
+        number: Some(402),
         subject: "수채화",
         level: Some("초급"),
         section: None,
@@ -175,6 +186,7 @@ pub const COURSES: [CourseSpec; 12] = [
         demand: 5,
     },
     CourseSpec {
+        number: None,
         subject: "스마트폰 활용",
         level: Some("기초"),
         section: None,
@@ -184,6 +196,7 @@ pub const COURSES: [CourseSpec; 12] = [
         demand: 33,
     },
     CourseSpec {
+        number: None,
         subject: "스마트폰 활용",
         level: Some("심화"),
         section: None,
@@ -193,6 +206,7 @@ pub const COURSES: [CourseSpec; 12] = [
         demand: 9,
     },
     CourseSpec {
+        number: None,
         subject: "영어 회화",
         level: None,
         section: None,
@@ -386,7 +400,7 @@ fn course_input(
         })
         .collect();
     NewCourse::parse(CourseInput {
-        number: None,
+        number: spec.number.map(i64::from),
         subject_id: subject_ids.get(spec.subject).copied(),
         level: spec.level,
         section: spec.section,

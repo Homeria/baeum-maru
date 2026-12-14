@@ -92,9 +92,25 @@ export function CourseList({
 
   const columns: DataTableColumn<CourseResponse>[] = [
     {
+      key: "number",
+      header: "번호",
+      width: "8%",
+      render: (course) =>
+        course.number === null ? (
+          <span
+            className={`${listStyles.mutedCell} ${styles.numberCell}`}
+            aria-label="번호 없음"
+          >
+            -
+          </span>
+        ) : (
+          <span className={styles.numberCell}>{course.number}</span>
+        ),
+    },
+    {
       key: "name",
       header: "과목·수준·반",
-      width: "24%",
+      width: "22%",
       isRowHeader: true,
       render: (course) => (
         <span className={listStyles.primaryCell}>{courseName(course)}</span>
@@ -103,7 +119,7 @@ export function CourseList({
     {
       key: "schedules",
       header: "수업 시간",
-      width: "24%",
+      width: "22%",
       render: (course) => {
         const summary = scheduleSummary(course.schedules, showBuilding);
         const lines = summary.times
@@ -123,7 +139,7 @@ export function CourseList({
     {
       key: "room",
       header: "강의실",
-      width: "14%",
+      width: "13%",
       render: (course) => {
         const room = scheduleSummary(course.schedules, showBuilding).room;
         return (
@@ -136,7 +152,7 @@ export function CourseList({
     {
       key: "instructor",
       header: "강사",
-      width: "12%",
+      width: "11%",
       render: (course) =>
         course.instructorId === null ? (
           <span
@@ -155,7 +171,7 @@ export function CourseList({
     {
       key: "ratio",
       header: "신청 / 정원",
-      width: "14%",
+      width: "13%",
       align: "right",
       render: (course) => {
         const status = statuses.get(course.id);
@@ -185,7 +201,7 @@ export function CourseList({
     columns.push({
       key: "actions",
       header: "",
-      width: "12%",
+      width: "11%",
       align: "right",
       isAction: true,
       render: (course) => (

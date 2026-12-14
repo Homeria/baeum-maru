@@ -64,6 +64,7 @@ describe("addScheduleRow", () => {
 describe("courseFormValuesFrom과 toCourseRequest", () => {
   test("고르지 않은 값은 null, 숫자 칸은 숫자로", () => {
     expect(toCourseRequest(EMPTY_COURSE_FORM)).toEqual({
+      number: null,
       subjectId: null,
       level: "",
       section: "",
@@ -77,7 +78,7 @@ describe("courseFormValuesFrom과 toCourseRequest", () => {
     const values = courseFormValuesFrom({
       id: 1,
       termId: 1,
-      number: null,
+      number: 101,
       subjectId: 2,
       subjectName: "서예",
       level: "초급",
@@ -91,11 +92,13 @@ describe("courseFormValuesFrom과 toCourseRequest", () => {
       ],
     });
 
+    expect(values.number).toBe("101");
     expect(values.schedules).toEqual([
       { key: 1, weekdays: [1, 3], start: "10:00", end: "11:30", roomId: "3" },
     ]);
 
     expect(toCourseRequest(values)).toEqual({
+      number: 101,
       subjectId: 2,
       level: "초급",
       section: "A반",
@@ -106,6 +109,8 @@ describe("courseFormValuesFrom과 toCourseRequest", () => {
         { weekday: 3, start: "10:00", end: "11:30", roomId: 3 },
       ],
     });
+
+    expect(toCourseRequest({ ...values, number: "" }).number).toBeNull();
   });
 });
 
@@ -235,6 +240,33 @@ describe("courseFormErrorsFrom", () => {
       capacity: "정원을 입력해 주세요",
       schedules:
         "1번째 수업 시간: 시작·종료 시각을 입력해 주세요\n2번째 수업 시간: 종료 시각은 시작 시각보다 늦어야 합니다",
+    });
+  });
+
+  test("강좌 번호 범위 밖과 중복 오류를 번호 칸에 붙인다 (BR-T8)", () => {
+    const rangeError = new HostError(
+      422,
+      "입력을 확인해 주세요",
+      "INVALID_INPUT",
+      null,
+      [{ field: "number", message: "강좌 번호는 1부터 9999까지입니다" }],
+    );
+    expect(courseFormErrorsFrom(rangeError)).toEqual({
+      fields: { number: "강좌 번호는 1부터 9999까지입니다" },
+      form: null,
+    });
+
+    const dupMessage =
+      "이 학기에 같은 강좌 번호가 있습니다. 다른 번호를 넣어 주세요";
+    const dupError = new HostError(
+      409,
+      dupMessage,
+      "DUPLICATE_COURSE_NUMBER",
+      "BR-T8",
+    );
+    expect(courseFormErrorsFrom(dupError)).toEqual({
+      fields: { number: dupMessage },
+      form: null,
     });
   });
 

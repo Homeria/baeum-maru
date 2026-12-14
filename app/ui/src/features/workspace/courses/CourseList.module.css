@@ -67,6 +67,11 @@
   white-space: nowrap;
 }
 
+.numberCell {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .unassignedMark {
   color: var(--color-turn);
   font-weight: var(--font-weight-bold);

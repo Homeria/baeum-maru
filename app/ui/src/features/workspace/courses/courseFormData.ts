@@ -39,6 +39,7 @@ export interface ScheduleRowValues {
 
 /** 입력 칸에 들어 있는 값 그대로. 고르지 않았거나 비웠으면 `""`. */
 export interface CourseFormValues {
+  number: string;
   subjectId: string;
   level: string;
   section: string;
@@ -55,6 +56,7 @@ const EMPTY_ROW: Omit<ScheduleRowValues, "key"> = {
 };
 
 export const EMPTY_COURSE_FORM: CourseFormValues = {
+  number: "",
   subjectId: "",
   level: "",
   section: "",
@@ -66,6 +68,7 @@ export const EMPTY_COURSE_FORM: CourseFormValues = {
 /** 화면에 보이는 칸 순서. 오류가 나면 이 순서로 첫 칸에 커서를 둔다. */
 export const COURSE_FIELDS: readonly CourseField[] = [
   "subjectId",
+  "number",
   "level",
   "section",
   "capacity",
@@ -152,6 +155,7 @@ export function courseFormValuesFrom(course: CourseResponse): CourseFormValues {
     groups.size > 0 ? [...groups.values()] : [{ key: 1, ...EMPTY_ROW }];
 
   return {
+    number: course.number === null ? "" : String(course.number),
     subjectId: String(course.subjectId),
     level: course.level ?? "",
     section: course.section ?? "",
@@ -174,8 +178,10 @@ export function toCourseRequest(values: CourseFormValues): CourseRequest {
         roomId: row.roomId === "" ? null : Number(row.roomId),
       })),
   );
+  const trimmedNumber = values.number.trim();
 
   return {
+    number: trimmedNumber === "" ? null : Number(trimmedNumber),
     subjectId: values.subjectId === "" ? null : Number(values.subjectId),
     level: values.level,
     section: values.section,
@@ -410,10 +416,12 @@ export type CourseFormErrors = FormErrors<CourseField>;
  * 저장·삭제 실패를 칸에 나눠 붙인다.
  *
  * 수업 시간 오류는 줄마다 여러 개일 수 있어 모두 줄을 바꿔 이어 붙인다. 문장에 줄 번호가 있다.
- * 같은 강좌 겹침(BR-T3)은 과목·수준·반 세 칸에 걸쳐 있어 칸이 아닌 전체 문구로.
+ * 강좌 번호 겹침(BR-T8)은 번호 칸에, 같은 강좌 겹침(BR-T3)은 과목·수준·반 세 칸에 걸쳐 있어 전체 문구로.
  */
 export function courseFormErrorsFrom(error: unknown): CourseFormErrors {
-  const errors = formErrorsFrom(error, COURSE_FIELDS);
+  const errors = formErrorsFrom(error, COURSE_FIELDS, {
+    DUPLICATE_COURSE_NUMBER: "number",
+  });
   if (error instanceof HostError && error.code === "INVALID_INPUT") {
     const messages = error.fields
       .filter((field) => field.field === "schedules")
