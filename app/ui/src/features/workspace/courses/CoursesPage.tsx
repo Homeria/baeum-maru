@@ -12,7 +12,7 @@ import { listTerms, TermBar, TermForm, currentTerm } from "../terms";
 import { listCourses, listCourseStatuses } from "./api";
 import { CourseBatchForm } from "./CourseBatchForm";
 import { CourseForm } from "./CourseForm";
-import { usedTimeRanges } from "./courseFormData";
+import { suggestedCourseDurations, usedTimeRanges } from "./courseFormData";
 import { CourseList } from "./CourseList";
 import { courseStatusesById, totalApplications } from "./courseStatusData";
 import { CourseTimetable } from "./CourseTimetable";
@@ -231,6 +231,7 @@ export function CoursesPage({
                 otherCourses={courses.data.items}
                 showBuilding={showBuilding}
                 usedTimes={usedTimeRanges(courses.data.items)}
+                durationPresets={suggestedCourseDurations(courses.data.items)}
                 onSaved={finishCourse}
                 onClose={closeDrawer}
               />
@@ -247,6 +248,7 @@ export function CoursesPage({
                 )}
                 showBuilding={showBuilding}
                 usedTimes={usedTimeRanges(courses.data.items)}
+                durationPresets={suggestedCourseDurations(courses.data.items)}
                 editing={selectedCourse ?? undefined}
                 onSaved={finishCourse}
                 onDeleted={finishCourse}

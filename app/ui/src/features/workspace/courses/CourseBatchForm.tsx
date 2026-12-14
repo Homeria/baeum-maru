@@ -53,6 +53,8 @@ export interface CourseBatchFormProps {
   showBuilding: boolean;
   /** 이 학기 강좌들이 이미 쓰는 시간대. */
   usedTimes: readonly TimeRange[];
+  /** 끝 시각 빠른 채우기 버튼에 띄울 수업 길이(분). */
+  durationPresets?: readonly number[];
   /** 추가를 마친 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
   onSaved: (notice: string) => void;
   /** 저장하지 않고 대화상자를 닫는다. */
@@ -107,6 +109,7 @@ export function CourseBatchForm({
   otherCourses,
   showBuilding,
   usedTimes,
+  durationPresets,
   onSaved,
   onClose,
 }: CourseBatchFormProps) {
@@ -654,6 +657,7 @@ export function CourseBatchForm({
                     rooms={rooms}
                     showBuilding={showBuilding}
                     usedTimes={usedTimes}
+                    durationPresets={durationPresets}
                     conflictCheck={conflictCheck}
                     error={rowErrors.schedules}
                     disabled={busy}

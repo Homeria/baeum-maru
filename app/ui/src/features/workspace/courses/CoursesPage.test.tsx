@@ -748,3 +748,47 @@ test("배치 저장 409 겹침 오류를 해당 줄 칸에 붙이고 요약 바�
   ).toBeInTheDocument();
   expect(secondSection).toHaveFocus();
 });
+
+test("수업 시간에서 숫자 4자리 간편 입력과 끝 시각 빠른 채우기 버튼이 동작한다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(createCoursesBatch).mockResolvedValue({ ids: [205] });
+
+  renderPage("admin");
+  expect(await screen.findByText("서예 초급 1반")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "+ 강좌 추가" }));
+  const dialog = screen.getByRole("dialog", { name: "새 강좌 추가" });
+
+  await user.selectOptions(within(dialog).getByLabelText("과목"), "10");
+  await user.type(within(dialog).getByLabelText("정원"), "15");
+
+  const startInput = within(dialog).getByLabelText("1번째 시작 시각");
+  const endInput = within(dialog).getByLabelText("1번째 종료 시각");
+
+  // 시작 시각이 비어 있을 때는 빠른 채우기 버튼이 비활성이다
+  expect(within(dialog).getByRole("button", { name: "+50분" })).toBeDisabled();
+  expect(
+    within(dialog).getByRole("button", { name: "+1시간 50분" }),
+  ).toBeDisabled();
+
+  // 숫자만 입력하고 포커스를 옮기면 HH:MM으로 보정되고 버튼에 계산된 끝 시각이 뜬다
+  await user.type(startInput, "1330");
+  await user.tab();
+  expect(startInput).toHaveValue("13:30");
+
+  const quickButton = within(dialog).getByRole("button", {
+    name: "+1시간 30분 (15:00)",
+  });
+  expect(quickButton).toBeEnabled();
+  await user.click(quickButton);
+  expect(endInput).toHaveValue("15:00");
+
+  await user.click(within(dialog).getByRole("button", { name: "강좌 추가" }));
+  expect(createCoursesBatch).toHaveBeenCalledWith(1, {
+    items: [
+      expect.objectContaining({
+        schedules: [{ weekday: 1, start: "13:30", end: "15:00", roomId: null }],
+      }),
+    ],
+  });
+});
