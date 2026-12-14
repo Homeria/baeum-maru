@@ -36,6 +36,11 @@
   inline-size: min(720px, calc(100vw - 32px));
 }
 
+.xl {
+  inline-size: min(900px, calc(100vw - 32px));
+  max-block-size: min(720px, calc(100dvh - 40px));
+}
+
 .header {
   display: flex;
   align-items: flex-start;
@@ -102,8 +107,16 @@
 
 .body {
   flex: 1 1 auto;
+  min-block-size: 0;
   overflow-y: auto;
   padding: var(--space-4);
+}
+
+.bodyFixed {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
 }
 
 .footer {

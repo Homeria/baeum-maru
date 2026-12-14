@@ -252,3 +252,22 @@ test("부제목을 표시하고 isDirty가 참이면 닫기 전 확인 대화상
   await user.click(screen.getByRole("button", { name: "버리고 닫기" }));
   expect(onClose).toHaveBeenCalledTimes(1);
 });
+
+test("size='xl'과 bodyLayout='fixed' 옵션을 지정해 열 수 있다", () => {
+  render(
+    <ModalDialog
+      open
+      size="xl"
+      bodyLayout="fixed"
+      title="강좌 추가"
+      onClose={() => {}}
+    >
+      <div>내부 스크롤 본문</div>
+    </ModalDialog>,
+  );
+
+  const dialog = screen.getByRole("dialog", { name: "강좌 추가" });
+  expect(dialog.className).toContain("xl");
+  const body = screen.getByText("내부 스크롤 본문").parentElement;
+  expect(body?.className).toContain("bodyFixed");
+});
