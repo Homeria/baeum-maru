@@ -105,6 +105,7 @@ beforeEach(() => {
         subjectName: "서예",
         level: "초급",
         section: "A반",
+        takesApplications: true,
         capacity: 15,
         instructorId: 30,
         instructorName: "김강사",

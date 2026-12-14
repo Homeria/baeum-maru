@@ -68,6 +68,7 @@ async fn creates_and_lists_course() {
             "subjectName": "요가",
             "level": "초급",
             "section": null,
+            "takesApplications": true,
             "capacity": 20,
             "instructorId": null,
             "instructorName": null,
@@ -354,4 +355,99 @@ async fn br_t6_course_with_application_is_conflict() {
     assert_eq!(body["rule"], "BR-T6");
     let still = get(router, &format!("/api/courses/{id}")).await;
     assert_eq!(still.status(), StatusCode::OK);
+}
+
+/// 신청을 받지 않는 자유 수강 강좌 요청. 정원은 `capacity`로 따로 정한다.
+fn open_course(subject_id: i64, capacity: Value) -> String {
+    json!({
+        "subjectId": subject_id,
+        "level": null,
+        "section": null,
+        "takesApplications": false,
+        "capacity": capacity,
+        "schedules": [{ "weekday": 2, "start": "15:00", "end": "17:00", "roomId": null }],
+    })
+    .to_string()
+}
+
+#[tokio::test]
+async fn br_t9_open_course_has_no_capacity() {
+    let (_dir, _db, router) = app().await;
+    let (term_id, subject_id, _) = setup(&router).await;
+
+    let id = create(
+        router.clone(),
+        &courses_uri(term_id),
+        &open_course(subject_id, json!(null)),
+    )
+    .await;
+
+    let read = json_body(get(router.clone(), &format!("/api/courses/{id}")).await).await;
+    assert_eq!(read["takesApplications"], false);
+    assert_eq!(read["capacity"], Value::Null);
+    // 자유 수강 강좌에 정원을 넣으면 거절한다
+    let response = post(
+        router,
+        &courses_uri(term_id),
+        &open_course(subject_id, json!(20)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(field_names(&json_body(response).await), ["capacity"]);
+}
+
+#[tokio::test]
+async fn br_t9_course_can_switch_while_it_has_no_application() {
+    let (_dir, _db, router) = app().await;
+    let (term_id, subject_id, _) = setup(&router).await;
+    let id = create(
+        router.clone(),
+        &courses_uri(term_id),
+        &open_course(subject_id, json!(null)),
+    )
+    .await;
+    let uri = format!("/api/courses/{id}");
+    let taking = course(
+        json!(subject_id),
+        json!([{ "weekday": 1, "start": "10:00", "end": "11:00", "roomId": null }]),
+    );
+
+    let response = patch(router.clone(), &uri, &taking).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let read = json_body(response).await;
+    assert_eq!(read["takesApplications"], true);
+    assert_eq!(read["capacity"], 20);
+
+    let response = patch(router, &uri, &open_course(subject_id, json!(null))).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(json_body(response).await["capacity"], Value::Null);
+}
+
+#[tokio::test]
+async fn br_t9_course_with_application_cannot_become_open() {
+    let (_dir, db, router) = app().await;
+    let (term_id, subject_id, _) = setup(&router).await;
+    let body = course(
+        json!(subject_id),
+        json!([{ "weekday": 1, "start": "10:00", "end": "11:00", "roomId": null }]),
+    );
+    let id = create(router.clone(), &courses_uri(term_id), &body).await;
+    let member_id = insert_member(&db, "00001").await.unwrap();
+    let staff_id: i64 = sqlx::query_scalar("SELECT id FROM staff")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    insert_application(&db, member_id, id, "submitted", staff_id)
+        .await
+        .unwrap();
+    let uri = format!("/api/courses/{id}");
+
+    let response = patch(router.clone(), &uri, &open_course(subject_id, json!(null))).await;
+
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    let body = json_body(response).await;
+    assert_eq!(body["code"], "COURSE_IN_USE");
+    assert_eq!(body["rule"], "BR-T9");
+    let still = json_body(get(router, &uri).await).await;
+    assert_eq!(still["takesApplications"], true);
 }

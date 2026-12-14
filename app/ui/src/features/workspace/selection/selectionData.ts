@@ -145,7 +145,7 @@ export function isCourseDone(stage: SelectionStageCode): boolean {
 /** 왼쪽 강좌 카드의 상태 배지 문구와 색 성격. */
 export function lotteryCourseBadge(
   status: CourseStatusResponse | undefined,
-  capacity: number,
+  capacity: number | null,
   shuffling: boolean,
 ): { label: string; tone: StatusPillTone } {
   if (shuffling) {
@@ -155,7 +155,7 @@ export function lotteryCourseBadge(
   if (stage === "closed") {
     const count = status?.applicationCount ?? 0;
     return {
-      label: count <= capacity ? "전원 당첨" : "선발 마감",
+      label: capacity !== null && count <= capacity ? "전원 당첨" : "선발 마감",
       tone: "ok",
     };
   }

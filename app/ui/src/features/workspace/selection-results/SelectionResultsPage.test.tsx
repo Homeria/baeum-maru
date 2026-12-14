@@ -67,6 +67,7 @@ const SAMPLE_COURSE: CourseResponse = {
   subjectName: "서예",
   level: "초급",
   section: "1반",
+  takesApplications: true,
   capacity: 2,
   instructorId: null,
   instructorName: null,

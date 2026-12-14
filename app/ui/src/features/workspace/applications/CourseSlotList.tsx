@@ -79,7 +79,13 @@ export interface CourseSlotListProps {
   footerRight?: ReactNode;
 }
 
-function capacityMeta(count: number, capacity: number): string {
+function capacityMeta(
+  count: number,
+  capacity: number | null,
+): string | undefined {
+  if (capacity === null) {
+    return undefined;
+  }
   return count >= capacity
     ? `${count} / ${capacity}명 (추첨 예정)`
     : `${count} / ${capacity}명`;
@@ -231,7 +237,7 @@ export function CourseSlotList({
                         >
                           추가 신청: {additionalLabel(item.preview)}
                         </StatusPill>
-                      ) : (
+                      ) : item.course.capacity !== null ? (
                         <span
                           className={[
                             styles.candidateRatio,
@@ -243,7 +249,7 @@ export function CourseSlotList({
                           {item.count} / {item.course.capacity}명
                           {item.willDraw ? " (추첨)" : ""}
                         </span>
-                      )}
+                      ) : null}
                     </span>
                   </button>
                 </li>

@@ -123,7 +123,7 @@ export function slotCandidates({
     candidates.push({
       course,
       count,
-      willDraw: count >= course.capacity,
+      willDraw: course.capacity !== null && count >= course.capacity,
       preview,
       ruleHints,
     });

@@ -305,7 +305,9 @@ export function SelectionPage({
                             </StatusPill>
                           </div>
                           <span className={styles.courseItemMeta}>
-                            {count} / {course.capacity}명 · 우선 {guaranteed}
+                            {course.capacity !== null
+                              ? `${count} / ${course.capacity}명 · 우선 ${guaranteed}`
+                              : `우선 ${guaranteed}`}
                           </span>
                         </button>
                       </li>

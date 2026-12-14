@@ -1,7 +1,9 @@
 //! 새 강좌 입력과 확인.
 
 use super::schedule::parse_schedules;
-use super::{Capacity, CourseError, CourseNumber, LevelName, Schedule, ScheduleInput, SectionName};
+use super::{
+    CourseError, CourseNumber, Enrollment, LevelName, Schedule, ScheduleInput, SectionName,
+};
 
 /// 화면에서 받은 강좌 입력. 확인 전이다. 학기는 주소에서 따로 받는다.
 #[derive(Debug, Clone)]
@@ -14,7 +16,9 @@ pub struct CourseInput<'a> {
     pub level: Option<&'a str>,
     /// 반. 선택.
     pub section: Option<&'a str>,
-    /// 정원. 넣지 않았으면 `None`.
+    /// 신청을 받는지. BR-T9: `false`면 자유 수강 강좌다.
+    pub takes_applications: bool,
+    /// 정원. 넣지 않았으면 `None`. 자유 수강 강좌는 비워야 한다.
     pub capacity: Option<i64>,
     /// 강사 DB id. BR-I3: 선택이라 `None`이어도 된다.
     pub instructor_id: Option<i64>,
@@ -31,7 +35,7 @@ pub struct NewCourse {
     subject_id: i64,
     level: Option<LevelName>,
     section: Option<SectionName>,
-    capacity: Capacity,
+    enrollment: Enrollment,
     instructor_id: Option<i64>,
     schedules: Vec<Schedule>,
 }
@@ -41,37 +45,34 @@ impl NewCourse {
     ///
     /// # Errors
     ///
-    /// 틀린 항목이 있으면 [`CourseError`]를 화면 순서(강좌 번호, 과목, 수준, 반, 정원, 수업 시간)대로
+    /// 틀린 항목이 있으면 [`CourseError`]를 화면 순서(강좌 번호, 과목, 수준, 반, 신청 받는지·정원, 수업 시간)대로
     /// **모두** 모아 돌려준다. 줄끼리 겹치는지는 모든 줄이 맞을 때만 본다.
     pub fn parse(input: CourseInput<'_>) -> Result<Self, Vec<CourseError>> {
         let number = input.number.map(CourseNumber::new).transpose();
         let subject_id = input.subject_id.ok_or(CourseError::MissingSubject);
         let level = input.level.map_or(Ok(None), LevelName::parse);
         let section = input.section.map_or(Ok(None), SectionName::parse);
-        let capacity = input
-            .capacity
-            .ok_or(CourseError::MissingCapacity)
-            .and_then(Capacity::new);
+        let enrollment = Enrollment::new(input.takes_applications, input.capacity);
         let schedules = parse_schedules(&input.schedules);
 
-        match (number, subject_id, level, section, capacity, schedules) {
-            (Ok(number), Ok(subject_id), Ok(level), Ok(section), Ok(capacity), Ok(schedules)) => {
+        match (number, subject_id, level, section, enrollment, schedules) {
+            (Ok(number), Ok(subject_id), Ok(level), Ok(section), Ok(enrollment), Ok(schedules)) => {
                 Ok(NewCourse {
                     number,
                     subject_id,
                     level,
                     section,
-                    capacity,
+                    enrollment,
                     instructor_id: input.instructor_id,
                     schedules,
                 })
             }
-            (number, subject_id, level, section, capacity, schedules) => Err([
+            (number, subject_id, level, section, enrollment, schedules) => Err([
                 number.err(),
                 subject_id.err(),
                 level.err(),
                 section.err(),
-                capacity.err(),
+                enrollment.err(),
             ]
             .into_iter()
             .flatten()
@@ -105,9 +106,9 @@ impl NewCourse {
         self.section.as_ref()
     }
 
-    /// 정원.
-    pub fn capacity(&self) -> Capacity {
-        self.capacity
+    /// 신청을 받는지와 정원.
+    pub fn enrollment(&self) -> Enrollment {
+        self.enrollment
     }
 
     /// 수업 시간. 한 줄 이상이고 서로 겹치지 않는다.

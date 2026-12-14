@@ -29,6 +29,7 @@ describe("violationMessage", () => {
       subjectName,
       level,
       section: null,
+      takesApplications: true,
       capacity: 20,
       instructorId: null,
       instructorName: null,

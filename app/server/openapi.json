@@ -6512,13 +6512,20 @@
             ],
             "description": "선택. 비었거나 공백뿐이면 없음."
           },
+          "takesApplications": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "BR-T9: `false`면 자유 수강 강좌. 빼거나 `null`이면 신청 받는 강좌다."
+          },
           "capacity": {
             "type": [
               "integer",
               "null"
             ],
             "format": "int64",
-            "description": "넣지 않았으면 `null`."
+            "description": "신청 받는 강좌의 정원. 넣지 않았으면 `null`. 자유 수강 강좌는 `null`이어야 한다."
           },
           "instructorId": {
             "type": [
@@ -6545,7 +6552,7 @@
           "termId",
           "subjectId",
           "subjectName",
-          "capacity",
+          "takesApplications",
           "schedules"
         ],
         "properties": {
@@ -6585,9 +6592,17 @@
               "null"
             ]
           },
+          "takesApplications": {
+            "type": "boolean",
+            "description": "BR-T9: `false`면 자유 수강 강좌다."
+          },
           "capacity": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32",
+            "description": "신청 받는 강좌의 정원. 자유 수강 강좌는 `null`.",
             "minimum": 0
           },
           "instructorId": {

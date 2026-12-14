@@ -174,6 +174,13 @@ export function CourseList({
       width: "13%",
       align: "right",
       render: (course) => {
+        if (course.capacity === null) {
+          return (
+            <span className={`${listStyles.mutedCell} ${styles.nowrapCell}`}>
+              -
+            </span>
+          );
+        }
         const status = statuses.get(course.id);
         if (!status) {
           return (

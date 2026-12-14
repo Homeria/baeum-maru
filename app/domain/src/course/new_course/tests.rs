@@ -1,6 +1,7 @@
 use time::Weekday;
 
 use super::*;
+use crate::course::Capacity;
 
 fn row(weekday: Weekday, start: &'static str, end: &'static str) -> ScheduleInput<'static> {
     ScheduleInput {
@@ -17,6 +18,7 @@ fn input() -> CourseInput<'static> {
         subject_id: Some(1),
         level: Some("초급"),
         section: Some("1반"),
+        takes_applications: true,
         capacity: Some(20),
         instructor_id: None,
         schedules: vec![
@@ -34,7 +36,10 @@ fn parse_keeps_every_field() {
     assert_eq!(course.subject_id(), 1);
     assert_eq!(course.level().map(LevelName::as_str), Some("초급"));
     assert_eq!(course.section().map(SectionName::as_str), Some("1반"));
-    assert_eq!(course.capacity().value(), 20);
+    assert_eq!(
+        course.enrollment().capacity().map(Capacity::value),
+        Some(20)
+    );
     assert_eq!(course.schedules().len(), 2);
     assert_eq!(course.schedules()[1].weekday(), Weekday::Wednesday);
 }
@@ -120,6 +125,7 @@ fn collects_every_error_in_screen_order() {
         subject_id: None,
         level: Some(&"가".repeat(21)),
         section: None,
+        takes_applications: true,
         capacity: None,
         instructor_id: None,
         schedules: Vec::new(),
@@ -147,4 +153,16 @@ fn br_t8_number_is_optional() {
     .unwrap();
 
     assert_eq!(course.number(), None);
+}
+
+#[test]
+fn br_t9_open_course_leaves_capacity_empty() {
+    let course = NewCourse::parse(CourseInput {
+        takes_applications: false,
+        capacity: None,
+        ..input()
+    })
+    .unwrap();
+
+    assert_eq!(course.enrollment(), Enrollment::Open);
 }

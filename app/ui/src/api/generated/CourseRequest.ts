@@ -22,7 +22,11 @@ level: string | null,
  */
 section: string | null, 
 /**
- * 넣지 않았으면 `null`.
+ * BR-T9: `false`면 자유 수강 강좌. 빼거나 `null`이면 신청 받는 강좌다.
+ */
+takesApplications?: boolean | null, 
+/**
+ * 신청 받는 강좌의 정원. 넣지 않았으면 `null`. 자유 수강 강좌는 `null`이어야 한다.
  */
 capacity: number | null, 
 /**

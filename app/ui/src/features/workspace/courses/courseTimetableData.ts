@@ -162,13 +162,18 @@ export function buildTimetableGrid(
     const hasStatus = status !== undefined;
     const count = status?.applicationCount ?? null;
     const overCapacity =
-      count !== null && isOverCapacity(count, course.capacity);
+      count !== null &&
+      course.capacity !== null &&
+      isOverCapacity(count, course.capacity);
     const unassigned = course.instructorId === null;
     const instructorText = unassigned
       ? "강사 -"
       : courseInstructorLabel(course, instructorLabels);
     const title = courseName(course);
-    const ratioLabel = `${count === null ? "-" : count} / ${course.capacity}명`;
+    const ratioLabel =
+      course.capacity === null
+        ? "-"
+        : `${count === null ? "-" : count} / ${course.capacity}명`;
 
     course.schedules.forEach((schedule, index) => {
       const startMinutes = parseTimeMinutes(schedule.start);

@@ -8,7 +8,15 @@ export type CourseResponse = { id: number, termId: number,
 /**
  * BR-T8: 강좌 번호. 없으면 `null`.
  */
-number: number | null, subjectId: number, subjectName: string, level: string | null, section: string | null, capacity: number, 
+number: number | null, subjectId: number, subjectName: string, level: string | null, section: string | null, 
+/**
+ * BR-T9: `false`면 자유 수강 강좌다.
+ */
+takesApplications: boolean, 
+/**
+ * 신청 받는 강좌의 정원. 자유 수강 강좌는 `null`.
+ */
+capacity: number | null, 
 /**
  * 정하지 않았으면 `null`.
  */

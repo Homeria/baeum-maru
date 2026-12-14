@@ -17,6 +17,7 @@ function makeCourse(
     subjectName,
     level: options.level ?? null,
     section: options.section ?? null,
+    takesApplications: true,
     capacity: 20,
     instructorId: null,
     instructorName: null,

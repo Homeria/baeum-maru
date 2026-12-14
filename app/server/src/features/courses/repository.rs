@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use baeum_domain::{
-    ClassTime, CourseNumber, LevelName, NewCourse, NewTerm, Schedule, SectionName,
+    Capacity, ClassTime, CourseNumber, LevelName, NewCourse, NewTerm, Schedule, SectionName,
     weekday_from_number,
 };
 use sqlx::{SqliteConnection, SqlitePool};
@@ -26,7 +26,10 @@ pub struct CourseRecord {
     pub subject_name: String,
     pub level: Option<String>,
     pub section: Option<String>,
-    pub capacity: u16,
+    /// BR-T9: `false`면 자유 수강 강좌다.
+    pub takes_applications: bool,
+    /// 신청 받는 강좌의 정원. 자유 수강 강좌는 `None`.
+    pub capacity: Option<u16>,
     /// BR-I3: 정하지 않았으면 `None`.
     pub instructor: Option<CourseInstructor>,
     /// 요일, 시작 시각 순서.
@@ -83,16 +86,17 @@ pub async fn insert(
     let now = timestamp_text(now);
     let id = sqlx::query(
         "INSERT INTO courses
-             (term_id, number, subject_id, level, section, capacity, instructor_id,
-              created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             (term_id, number, subject_id, level, section, takes_applications, capacity,
+              instructor_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(term_id)
     .bind(course.number().map(CourseNumber::value))
     .bind(course.subject_id())
     .bind(course.level().map(LevelName::as_str))
     .bind(course.section().map(SectionName::as_str))
-    .bind(course.capacity().value())
+    .bind(course.enrollment().takes_applications())
+    .bind(course.enrollment().capacity().map(Capacity::value))
     .bind(course.instructor_id())
     .bind(&now)
     .bind(&now)
@@ -126,17 +130,21 @@ pub async fn update(
     };
     check_references(&mut tx, course).await?;
     check_number(&mut tx, term_id, course.number(), Some(id)).await?;
+    if !course.enrollment().takes_applications() {
+        check_no_applications(&mut tx, id).await?;
+    }
 
     sqlx::query(
-        "UPDATE courses SET number = ?, subject_id = ?, level = ?, section = ?, capacity = ?,
-                instructor_id = ?, updated_at = ?
+        "UPDATE courses SET number = ?, subject_id = ?, level = ?, section = ?,
+                takes_applications = ?, capacity = ?, instructor_id = ?, updated_at = ?
          WHERE id = ?",
     )
     .bind(course.number().map(CourseNumber::value))
     .bind(course.subject_id())
     .bind(course.level().map(LevelName::as_str))
     .bind(course.section().map(SectionName::as_str))
-    .bind(course.capacity().value())
+    .bind(course.enrollment().takes_applications())
+    .bind(course.enrollment().capacity().map(Capacity::value))
     .bind(course.instructor_id())
     .bind(timestamp_text(now))
     .bind(id)
@@ -199,7 +207,7 @@ pub struct CourseCopy<'a> {
 
 /// 새 학기를 저장하고 `copy`의 강좌를 그 학기로 복사한다(새 학기 준비, BR-T7). 새 학기 `id`를 돌려준다.
 ///
-/// 강좌 번호, 과목, 수준, 반, 정원, 강사, 수업 시간(강의실 포함)만 복사한다.
+/// 강좌 번호, 과목, 수준, 반, 신청 받는지와 정원, 강사, 수업 시간(강의실 포함)만 복사한다.
 /// 한 학기의 강좌끼리는 번호가 겹치지 않으므로 새 학기에서도 겹치지 않는다(BR-T8).
 /// 신청, 추첨 기록, 선발 마감은 다른 테이블에 있어 따라오지 않는다. 하나라도 실패하면 학기까지 모두 되돌린다.
 /// 확인하고 저장하므로 [`insert`]처럼 `BEGIN IMMEDIATE`로 한다.
@@ -233,9 +241,10 @@ async fn copy_course(
 ) -> Result<(), TermSetupError> {
     let result = sqlx::query(
         "INSERT INTO courses
-             (term_id, number, subject_id, level, section, capacity, instructor_id,
-              created_at, updated_at)
-         SELECT ?, number, subject_id, level, section, capacity, instructor_id, ?, ?
+             (term_id, number, subject_id, level, section, takes_applications, capacity,
+              instructor_id, created_at, updated_at)
+         SELECT ?, number, subject_id, level, section, takes_applications, capacity,
+                instructor_id, ?, ?
          FROM courses WHERE id = ? AND term_id = ?",
     )
     .bind(to_term_id)
@@ -339,6 +348,25 @@ async fn check_number(
     }
 }
 
+/// BR-T9: 신청이나 삭제 기록이 있는 강좌는 자유 수강 강좌로 바꿀 수 없다([`SaveCourseError::InUse`]).
+async fn check_no_applications(
+    conn: &mut SqliteConnection,
+    course_id: i64,
+) -> Result<(), SaveCourseError> {
+    let in_use: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM applications WHERE course_id = ?1)
+             OR EXISTS (SELECT 1 FROM application_deletions WHERE course_id = ?1)",
+    )
+    .bind(course_id)
+    .fetch_one(conn)
+    .await?;
+    if in_use {
+        Err(SaveCourseError::InUse)
+    } else {
+        Ok(())
+    }
+}
+
 async fn insert_schedules(
     conn: &mut SqliteConnection,
     course_id: i64,
@@ -376,7 +404,7 @@ macro_rules! courses_sql {
     ($filter:literal) => {
         concat!(
             "SELECT c.id, c.term_id, c.number, c.subject_id, s.name AS subject_name,
-                    c.level, c.section, c.capacity, c.instructor_id,
+                    c.level, c.section, c.takes_applications, c.capacity, c.instructor_id,
                     i.name AS instructor_name
              FROM courses c
              JOIN subjects s ON s.id = c.subject_id
@@ -427,7 +455,8 @@ struct CourseRow {
     subject_name: String,
     level: Option<String>,
     section: Option<String>,
-    capacity: u16,
+    takes_applications: bool,
+    capacity: Option<u16>,
     instructor_id: Option<i64>,
     instructor_name: Option<String>,
 }
@@ -505,6 +534,7 @@ async fn read(
             subject_name: row.subject_name,
             level: row.level,
             section: row.section,
+            takes_applications: row.takes_applications,
             capacity: row.capacity,
         })
         .collect())
