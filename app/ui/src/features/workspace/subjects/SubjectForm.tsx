@@ -13,6 +13,7 @@ import {
   firstErrorField,
   subjectFormErrorsFrom,
   subjectFormValuesFrom,
+  subjectNameLevelSectionHint,
   toSubjectRequest,
   type SubjectField,
   type SubjectFormErrors,
@@ -100,6 +101,7 @@ export function SubjectForm({
   });
 
   const busy = save.isPending || remove.isPending;
+  const levelSectionHint = subjectNameLevelSectionHint(values.name);
 
   const change = (field: SubjectField, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -126,7 +128,7 @@ export function SubjectForm({
       subtitle={
         editing
           ? `${editing.name} 과목 정보를 고칩니다.`
-          : "과목 이름과 분류(선택)를 입력해 주세요."
+          : "수준(초급·중급)과 반(1반·2반)은 강좌를 열 때 따로 적습니다."
       }
       isDirty={isDirty}
       busy={busy}
@@ -158,18 +160,27 @@ export function SubjectForm({
       }
     >
       <form id={formId} className={styles.form} onSubmit={submit} noValidate>
-        <TextField
-          ref={(element) => {
-            inputs.current.name = element;
-            nameInputRef.current = element;
-          }}
-          label="이름"
-          required
-          autoComplete="off"
-          value={values.name}
-          onChange={(event) => change("name", event.target.value)}
-          error={errors.fields.name}
-        />
+        <div>
+          <TextField
+            ref={(element) => {
+              inputs.current.name = element;
+              nameInputRef.current = element;
+            }}
+            label="과목 이름"
+            required
+            autoComplete="off"
+            placeholder="예: 에어로빅, 스마트폰"
+            hint="수준·반을 뺀 과목 이름만 적어 주세요."
+            value={values.name}
+            onChange={(event) => change("name", event.target.value)}
+            error={errors.fields.name}
+          />
+          {levelSectionHint && (
+            <p role="status" className={styles.softWarning}>
+              {levelSectionHint}
+            </p>
+          )}
+        </div>
 
         <div>
           <TextField

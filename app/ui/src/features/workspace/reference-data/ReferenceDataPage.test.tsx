@@ -198,7 +198,21 @@ test("과목 탭에서 검색·최근 학기 강좌 수·모달 등록과 닫기
   await user.click(screen.getByRole("button", { name: "+ 과목 추가" }));
 
   const dialog = screen.getByRole("dialog", { name: "새 과목 등록" });
-  await user.type(within(dialog).getByLabelText("이름"), "요가");
+  expect(
+    within(dialog).getByText(
+      "수준(초급·중급)과 반(1반·2반)은 강좌를 열 때 따로 적습니다.",
+    ),
+  ).toBeInTheDocument();
+  const nameInput = within(dialog).getByLabelText("과목 이름");
+  await user.type(nameInput, "에어로빅 1반");
+  expect(
+    within(dialog).getByText(/수준이나 반이 들어간 것 같습니다/),
+  ).toBeInTheDocument();
+  await user.clear(nameInput);
+  await user.type(nameInput, "요가");
+  expect(
+    within(dialog).queryByText(/수준이나 반이 들어간 것 같습니다/),
+  ).not.toBeInTheDocument();
   await user.click(within(dialog).getByRole("button", { name: "취소" }));
   expect(
     screen.getByRole("dialog", { name: "저장하지 않은 내용이 있습니다" }),

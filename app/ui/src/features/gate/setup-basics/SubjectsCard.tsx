@@ -16,6 +16,7 @@ import {
   deleteSubject,
   firstErrorField,
   subjectFormErrorsFrom,
+  subjectNameLevelSectionHint,
   toSubjectRequest,
   type SubjectField,
   type SubjectFormErrors,
@@ -124,6 +125,7 @@ export function SubjectsCard({
   ];
 
   const categories = categoryNames(subjects);
+  const levelSectionHint = subjectNameLevelSectionHint(name);
 
   return (
     <Card
@@ -134,6 +136,17 @@ export function SubjectsCard({
       }
     >
       <div className={styles.cardStack}>
+        <div className={styles.guideBox}>
+          <p className={styles.guideTitle}>
+            과목 이름만 적어 주세요. 수준(초급·중급)과 반(1반·2반)은 나중에
+            강좌를 열 때 따로 적습니다.
+          </p>
+          <p className={styles.guideText}>
+            예: &lsquo;에어로빅 1반&rsquo; 대신 &lsquo;에어로빅&rsquo;으로
+            등록해야 같은 과목 중복 신청 막기(BR-A2)가 정확히 동작합니다.
+          </p>
+        </div>
+
         <form className={styles.subjectForm} onSubmit={submit} noValidate>
           <TextField
             id="setup-subject-category"
@@ -166,7 +179,7 @@ export function SubjectsCard({
             }}
             label="과목 이름"
             required
-            placeholder="새 과목 이름 입력"
+            placeholder="예: 에어로빅, 스마트폰"
             value={name}
             error={errors.fields.name}
             onChange={(event) => {
@@ -189,6 +202,12 @@ export function SubjectsCard({
             </Button>
           </div>
         </form>
+
+        {levelSectionHint && (
+          <p role="status" className={styles.softWarning}>
+            {levelSectionHint}
+          </p>
+        )}
 
         {errors.form && <NoticeBanner tone="error" message={errors.form} />}
 

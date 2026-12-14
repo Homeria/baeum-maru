@@ -9,6 +9,7 @@ export {
   categoryNames,
   firstErrorField,
   subjectFormErrorsFrom,
+  subjectNameLevelSectionHint,
   toSubjectRequest,
   type SubjectField,
   type SubjectFormErrors,

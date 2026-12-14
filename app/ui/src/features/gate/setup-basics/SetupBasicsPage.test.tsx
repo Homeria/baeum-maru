@@ -180,11 +180,24 @@ test("4단계 과목과 5단계 우선 배정 사유를 순서대로 등록·삭
 
   await user.click(screen.getByRole("button", { name: "다음: 과목 >" }));
 
-  // 4단계: 과목 분류 유지 + 추가
-  const categoryInput = await screen.findByLabelText("분류");
+  // 4단계: 과목 분류 유지 + 안내 + 부드러운 경고(저장은 막지 않음) + 추가
+  expect(
+    await screen.findByText(
+      /수준\(초급·중급\)과 반\(1반·2반\)은 나중에 강좌를/,
+    ),
+  ).toBeInTheDocument();
+  const categoryInput = screen.getByLabelText("분류");
   const subjectNameInput = screen.getByLabelText(/과목 이름/);
   await user.type(categoryInput, "취미여가");
+  await user.type(subjectNameInput, "에어로빅 1반");
+  expect(
+    screen.getByText(/수준이나 반이 들어간 것 같습니다/),
+  ).toBeInTheDocument();
+  await user.clear(subjectNameInput);
   await user.type(subjectNameInput, "서예");
+  expect(
+    screen.queryByText(/수준이나 반이 들어간 것 같습니다/),
+  ).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "추가" }));
 
   expect(await screen.findByText("서예")).toBeInTheDocument();
