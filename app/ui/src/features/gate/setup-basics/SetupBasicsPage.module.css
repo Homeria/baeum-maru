@@ -70,6 +70,43 @@
   border-radius: var(--radius-control);
 }
 
+.guideBox {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--color-primary-bg);
+}
+
+.guideTitle {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-primary);
+  line-height: 1.45;
+}
+
+.guideText {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  line-height: 1.45;
+}
+
+.softWarning {
+  margin: 0;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--color-turn-line);
+  border-radius: var(--radius-control);
+  background: var(--color-turn-bg);
+  color: var(--color-turn);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.45;
+}
+
 .privacyBox {
   display: flex;
   flex-direction: column;

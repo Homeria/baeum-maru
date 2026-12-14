@@ -7,6 +7,7 @@ import {
   firstErrorField,
   subjectFormErrorsFrom,
   subjectFormValuesFrom,
+  subjectNameLevelSectionHint,
   toSubjectRequest,
   usesCategories,
 } from "./subjectFormData";
@@ -110,5 +111,22 @@ describe("subjectFormErrorsFrom", () => {
 describe("firstErrorField", () => {
   test("화면에서 가장 위 칸을 고른다", () => {
     expect(firstErrorField({ category: "a", name: "b" })).toBe("name");
+  });
+});
+
+describe("subjectNameLevelSectionHint", () => {
+  test("수준이나 반이 들어간 과목 이름에만 권장 안내를 돌려준다", () => {
+    expect(subjectNameLevelSectionHint("에어로빅 1반")).not.toBeNull();
+    expect(subjectNameLevelSectionHint("에어로빅1반")).not.toBeNull();
+    expect(subjectNameLevelSectionHint("요가 A반")).not.toBeNull();
+    expect(subjectNameLevelSectionHint("스마트폰 초급")).not.toBeNull();
+    expect(subjectNameLevelSectionHint("영어 회화 중급반")).not.toBeNull();
+    expect(subjectNameLevelSectionHint("요가 오전반")).not.toBeNull();
+
+    expect(subjectNameLevelSectionHint("에어로빅")).toBeNull();
+    expect(subjectNameLevelSectionHint("스마트폰 활용")).toBeNull();
+    expect(subjectNameLevelSectionHint("반찬 만들기")).toBeNull();
+    expect(subjectNameLevelSectionHint("100세 건강체조")).toBeNull();
+    expect(subjectNameLevelSectionHint("   ")).toBeNull();
   });
 });

@@ -11,6 +11,34 @@
   align-items: start;
 }
 
+.namePreview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 10px var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-primary-bg);
+}
+
+.namePreviewLabel {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-primary);
+}
+
+.namePreviewValue {
+  font-size: var(--font-size);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.namePreviewEmpty {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
 .labelRow {
   display: flex;
   align-items: center;

@@ -187,6 +187,7 @@ export function CourseForm({
   });
 
   const busy = save.isPending || remove.isPending;
+  const previewName = nameOf(values);
 
   const change = (patch: Partial<CourseFormValues>, field: CourseField) => {
     setValues((current) => ({ ...current, ...patch }));
@@ -343,6 +344,17 @@ export function CourseForm({
             }
             error={errors.fields.section}
           />
+        </div>
+
+        <div className={styles.namePreview} aria-live="polite">
+          <span className={styles.namePreviewLabel}>목록에 보일 강좌 이름</span>
+          <span
+            className={
+              previewName ? styles.namePreviewValue : styles.namePreviewEmpty
+            }
+          >
+            {previewName || "과목을 고르면 강좌 이름이 미리 보입니다"}
+          </span>
         </div>
 
         <Checkbox

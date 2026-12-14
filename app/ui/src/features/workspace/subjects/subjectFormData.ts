@@ -58,6 +58,22 @@ export function subjectFormErrorsFrom(error: unknown): SubjectFormErrors {
   });
 }
 
+const LEVEL_OR_SECTION_PATTERN =
+  /(?:\d+|[A-Za-z])반(?=$|[\s)])|(?:^|[\s(])(?:(?:입문|기초|초급|중급|고급|심화)반?|(?:오전|오후|야간|주말|평일)반)(?=$|[\s)])/i;
+
+/**
+ * 과목 이름에 수준이나 반으로 보이는 표현이 섞여 있을 때 보여 줄 권장 안내.
+ *
+ * 저장을 막는 오류가 아니라 부드러운 안내다. 과목 이름만 적어야 같은 과목 중복 신청 막기(BR-A2)가
+ * 의도대로 동작한다.
+ */
+export function subjectNameLevelSectionHint(name: string): string | null {
+  if (!LEVEL_OR_SECTION_PATTERN.test(name.trim())) {
+    return null;
+  }
+  return "수준이나 반이 들어간 것 같습니다. 저장할 수는 있지만 과목 이름만 적어야 같은 과목 중복 신청 막기가 정확히 동작합니다.";
+}
+
 /** 오류가 난 칸 중 화면에서 가장 위에 있는 칸. */
 export function firstErrorField(
   fields: Partial<Record<SubjectField, string>>,
