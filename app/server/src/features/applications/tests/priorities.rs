@@ -104,7 +104,6 @@ impl Fixture {
         course_lottery(&self.pool, self.course_id)
             .await
             .unwrap()
-            .unwrap()
             .stage
     }
 }

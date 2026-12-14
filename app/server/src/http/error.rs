@@ -440,7 +440,7 @@ impl IntoResponse for ApiError {
             ApiError::CourseTakesNoApplications => (
                 StatusCode::CONFLICT,
                 ErrorCode::CourseTakesNoApplications,
-                "자유 수강 강좌는 신청을 받지 않습니다. 고른 강좌에서 빼 주세요",
+                "자유 수강 강좌는 신청을 받지 않습니다. 추첨과 선발 결과도 없습니다",
                 Some("BR-T9"),
                 Vec::new(),
             ),

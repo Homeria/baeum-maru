@@ -24,7 +24,9 @@ pub(crate) async fn closed_courses(
             .map_err(|error| match error {
                 CourseResultError::Db(error) => error,
                 // 같은 연결에서 방금 마감한 강좌로 읽었다
-                CourseResultError::CourseNotFound | CourseResultError::NotClosed => {
+                CourseResultError::CourseNotFound
+                | CourseResultError::TakesNoApplications
+                | CourseResultError::NotClosed => {
                     decode_error("마감한 강좌의 선발 결과가 없습니다")
                 }
             })?;

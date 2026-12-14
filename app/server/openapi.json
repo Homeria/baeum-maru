@@ -2799,7 +2799,7 @@
             }
           },
           "409": {
-            "description": "추첨한 강좌, 끝난 학기, 신청 규칙 위반 (RULES_BROKEN과 violations, BR-A5)",
+            "description": "자유 수강 강좌, 추첨한 강좌, 끝난 학기, 신청 규칙 위반 (RULES_BROKEN과 violations, BR-A5)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2973,7 +2973,7 @@
             }
           },
           "409": {
-            "description": "회원번호가 겹침, 추첨한 강좌, 끝난 학기, 신청 규칙 위반 (RULES_BROKEN)",
+            "description": "회원번호가 겹침, 자유 수강 강좌, 추첨한 강좌, 끝난 학기, 신청 규칙 위반 (RULES_BROKEN)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3254,6 +3254,16 @@
               }
             }
           },
+          "409": {
+            "description": "자유 수강 강좌 (BR-T9)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "500": {
             "description": "서버 오류",
             "content": {
@@ -3327,7 +3337,7 @@
             }
           },
           "409": {
-            "description": "선발을 마감함, 신청자가 없음, 우선 배정이 정원을 넘음",
+            "description": "자유 수강 강좌, 선발을 마감함, 신청자가 없음, 우선 배정이 정원을 넘음",
             "content": {
               "application/json": {
                 "schema": {
@@ -3403,7 +3413,7 @@
             }
           },
           "409": {
-            "description": "추첨 전이거나 이미 마감함",
+            "description": "자유 수강 강좌, 추첨 전이거나 이미 마감함",
             "content": {
               "application/json": {
                 "schema": {
@@ -3475,7 +3485,7 @@
             }
           },
           "409": {
-            "description": "선발 마감 전",
+            "description": "자유 수강 강좌, 선발 마감 전",
             "content": {
               "application/json": {
                 "schema": {

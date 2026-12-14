@@ -153,9 +153,9 @@ pub(super) async fn additional_outcome_for(
         .map_err(|error| match error {
             CourseResultError::Db(error) => error,
             // 위에서 같은 트랜잭션으로 마감한 강좌임을 확인했다
-            CourseResultError::CourseNotFound | CourseResultError::NotClosed => {
-                decode_error("마감한 강좌의 선발 결과가 없습니다")
-            }
+            CourseResultError::CourseNotFound
+            | CourseResultError::TakesNoApplications
+            | CourseResultError::NotClosed => decode_error("마감한 강좌의 선발 결과가 없습니다"),
         })?;
     Ok(next_additional(&result))
 }

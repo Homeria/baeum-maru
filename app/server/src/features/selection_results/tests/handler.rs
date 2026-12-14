@@ -5,7 +5,9 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 
-use crate::test_support::data::{DrawnCourse, insert_drawn_course};
+use crate::test_support::data::{
+    DrawnCourse, insert_drawn_course, insert_open_course, insert_subject, insert_term,
+};
 use crate::test_support::http::{app, app_as, get, json_body, post};
 
 /// 정원 2명 강좌에 신청 5건을 추첨했다. `close`면 마감까지. 당첨 2명, 대기 3명.
@@ -94,6 +96,29 @@ async fn br_c3_not_closed_course_is_conflict() {
 
     assert_eq!(shown["code"], "SELECTION_NOT_CLOSED");
     assert_eq!(status, StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn br_t9_open_course_has_no_result() {
+    let (_dir, db, router) = app().await;
+    let term_id = insert_term(&db, "2027년 1학기", "2027-03-02", "2027-06-30")
+        .await
+        .unwrap();
+    let subject_id = insert_subject(&db, "탁구", "탁구", None).await.unwrap();
+    let course_id = insert_open_course(&db, term_id, subject_id, None)
+        .await
+        .unwrap();
+
+    let response = get(
+        router,
+        &format!("/api/courses/{course_id}/selection-result"),
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    let body = json_body(response).await;
+    assert_eq!(body["code"], "COURSE_TAKES_NO_APPLICATIONS");
+    assert_eq!(body["rule"], "BR-T9");
 }
 
 #[tokio::test]
