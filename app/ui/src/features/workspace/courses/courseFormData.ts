@@ -43,6 +43,8 @@ export interface CourseFormValues {
   subjectId: string;
   level: string;
   section: string;
+  /** BR-T9: 거짓이면 자유 수강 강좌(정원 없음). */
+  takesApplications: boolean;
   capacity: string;
   instructorId: string;
   schedules: ScheduleRowValues[];
@@ -60,6 +62,7 @@ export const EMPTY_COURSE_FORM: CourseFormValues = {
   subjectId: "",
   level: "",
   section: "",
+  takesApplications: true,
   capacity: "",
   instructorId: "",
   schedules: [{ key: 1, ...EMPTY_ROW }],
@@ -71,6 +74,7 @@ export const COURSE_FIELDS: readonly CourseField[] = [
   "number",
   "level",
   "section",
+  "takesApplications",
   "capacity",
   "instructorId",
   "schedules",
@@ -159,7 +163,8 @@ export function courseFormValuesFrom(course: CourseResponse): CourseFormValues {
     subjectId: String(course.subjectId),
     level: course.level ?? "",
     section: course.section ?? "",
-    capacity: String(course.capacity),
+    takesApplications: course.takesApplications,
+    capacity: course.capacity === null ? "" : String(course.capacity),
     instructorId:
       course.instructorId === null ? "" : String(course.instructorId),
     schedules,
@@ -185,7 +190,12 @@ export function toCourseRequest(values: CourseFormValues): CourseRequest {
     subjectId: values.subjectId === "" ? null : Number(values.subjectId),
     level: values.level,
     section: values.section,
-    capacity: values.capacity === "" ? null : Number(values.capacity),
+    takesApplications: values.takesApplications,
+    capacity: values.takesApplications
+      ? values.capacity === ""
+        ? null
+        : Number(values.capacity)
+      : null,
     instructorId:
       values.instructorId === "" ? null : Number(values.instructorId),
     schedules,

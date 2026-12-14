@@ -141,4 +141,23 @@ describe("buildTimetableGrid", () => {
       "강의실 없음 · 박서예",
     );
   });
+
+  test("자유 수강 강좌는 정원 자리에 제한 없음으로 표시하고 중립 카드 상태를 쓴다", () => {
+    const openCourse: CourseResponse = {
+      ...SAMPLE_COURSES[1],
+      id: 4,
+      subjectName: "탁구",
+      takesApplications: false,
+      capacity: null,
+    };
+
+    const grid = buildTimetableGrid([openCourse], new Map(), false);
+    const card = grid.cells.get("13:00")?.get(2)?.[0];
+    expect(card).toMatchObject({
+      title: "탁구",
+      ratioLabel: "제한 없음",
+      hasStatus: false,
+      overCapacity: false,
+    });
+  });
 });

@@ -95,7 +95,9 @@ export function SelectionPage({
   }
 
   const failure = courses.error ?? statuses.error;
-  const courseItems = courses.data?.items ?? [];
+  const courseItems = (courses.data?.items ?? []).filter(
+    (course) => course.takesApplications,
+  );
   const statusMap = courseStatusesById(statuses.data?.items ?? []);
 
   const remainingCourses = courseItems.filter((course) => {

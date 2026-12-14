@@ -99,7 +99,9 @@ export function ApplicationsPage() {
     enabled: termId !== null && memberId !== null,
   });
 
-  const courseItems = courses.data?.items ?? [];
+  const courseItems = (courses.data?.items ?? []).filter(
+    (course) => course.takesApplications,
+  );
   const nameOf = (courseId: number) => {
     const course = courseItems.find((candidate) => candidate.id === courseId);
     return course ? courseName(course) : "지워진 강좌";

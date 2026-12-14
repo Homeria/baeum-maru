@@ -185,6 +185,7 @@ test("강좌 추가 대화상자에서 요일 묶음·강의실 시간 확인·�
     subjectId: 10,
     level: "",
     section: "",
+    takesApplications: true,
     capacity: 15,
     instructorId: null,
     schedules: [
@@ -355,6 +356,7 @@ test("동명이인 강사를 휴대전화 뒷자리로 구분해 보이고 강�
     subjectId: 10,
     level: "초급",
     section: "1반",
+    takesApplications: true,
     capacity: 20,
     instructorId: null,
     schedules: [
@@ -362,6 +364,106 @@ test("동명이인 강사를 휴대전화 뒷자리로 구분해 보이고 강�
       { weekday: 3, start: "14:00", end: "15:00", roomId: 20 },
     ],
   });
+});
+
+test("자유 수강 강좌는 신청 받음을 끄면 정원 칸을 숨기고 목록과 시간표에 제한 없음으로 보인다", async () => {
+  const user = userEvent.setup();
+  const openCourse: CourseResponse = {
+    ...SAMPLE_COURSE,
+    id: 105,
+    number: 203,
+    subjectName: "탁구",
+    level: null,
+    section: null,
+    takesApplications: false,
+    capacity: null,
+    schedules: [
+      {
+        weekday: 2,
+        start: "15:00",
+        end: "17:00",
+        room: { id: 21, building: "본관", name: "체육관" },
+      },
+    ],
+  };
+  vi.mocked(listCourses).mockResolvedValue({
+    items: [SAMPLE_COURSE, openCourse],
+  });
+  vi.mocked(updateCourse).mockRejectedValueOnce(
+    new HostError(
+      409,
+      "신청 기록이 있는 강좌는 자유 수강 강좌로 바꿀 수 없습니다",
+      "COURSE_IN_USE",
+      "BR-T9",
+    ),
+  );
+
+  renderPage("admin");
+  expect(await screen.findByText("탁구")).toBeInTheDocument();
+
+  // 목록 표에 자유 수강 강좌 정원이 '제한 없음'으로 나온다
+  const table = screen.getByRole("table", { name: "강좌 목록" });
+  const rows = within(table).getAllByRole("row").slice(1);
+  expect(rows[1]).toHaveTextContent("탁구");
+  expect(rows[1]).toHaveTextContent("제한 없음");
+
+  // 주간 시간표에도 '제한 없음'으로 나온다
+  await user.click(screen.getByRole("button", { name: "주간 시간표" }));
+  const timetable = screen.getByRole("table", { name: "주간 시간표" });
+  expect(within(timetable).getByText("제한 없음")).toBeInTheDocument();
+
+  // 자유 수강 강좌 고치기를 열면 신청 받음이 꺼져 있고 정원 칸이 없다
+  await user.click(within(timetable).getByRole("button", { name: /탁구/ }));
+  const openEditDialog = screen.getByRole("dialog", { name: "강좌 고치기" });
+  expect(within(openEditDialog).getByLabelText("신청 받음")).not.toBeChecked();
+  expect(
+    within(openEditDialog).queryByLabelText("정원"),
+  ).not.toBeInTheDocument();
+  await user.click(
+    within(openEditDialog).getByRole("button", { name: "취소" }),
+  );
+
+  // 새 강좌 추가에서 신청 받음을 끄면 정원 칸이 사라지고 takesApplications: false, capacity: null로 보낸다
+  await user.click(screen.getByRole("button", { name: "+ 강좌 추가" }));
+  const createDialog = screen.getByRole("dialog", { name: "새 강좌 추가" });
+  await user.selectOptions(within(createDialog).getByLabelText("과목"), "10");
+  await user.click(within(createDialog).getByLabelText("신청 받음"));
+  expect(within(createDialog).queryByLabelText("정원")).not.toBeInTheDocument();
+  await user.type(
+    within(createDialog).getByLabelText("1번째 시작 시각"),
+    "15:00",
+  );
+  await user.type(
+    within(createDialog).getByLabelText("1번째 종료 시각"),
+    "17:00",
+  );
+  await user.click(
+    within(createDialog).getByRole("button", { name: "강좌 추가" }),
+  );
+  expect(createCourse).toHaveBeenCalledWith(
+    1,
+    expect.objectContaining({
+      takesApplications: false,
+      capacity: null,
+    }),
+  );
+
+  // 신청 기록이 있는 강좌를 자유 수강으로 바꾸려 하면 409 COURSE_IN_USE 안내를 보여 준다
+  await user.click(screen.getByRole("button", { name: "목록 보기" }));
+  const listRows = within(screen.getByRole("table", { name: "강좌 목록" }))
+    .getAllByRole("row")
+    .slice(1);
+  await user.click(within(listRows[0]).getByRole("button", { name: "고치기" }));
+  const editDialog = screen.getByRole("dialog", { name: "강좌 고치기" });
+  await user.click(within(editDialog).getByLabelText("신청 받음"));
+  await user.click(
+    within(editDialog).getByRole("button", { name: "강좌 저장" }),
+  );
+  expect(
+    await within(editDialog).findByText(
+      "신청 기록이 있는 강좌는 자유 수강 강좌로 바꿀 수 없습니다",
+    ),
+  ).toBeInTheDocument();
 });
 
 test("강좌 번호를 목록 맨 앞에 서버 순서대로 보여 주고 고칠 때 유지하거나 비울 수 있다", async () => {

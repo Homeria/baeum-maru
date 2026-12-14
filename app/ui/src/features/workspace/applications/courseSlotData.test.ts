@@ -140,6 +140,29 @@ describe("slotCandidates", () => {
     expect(result.candidates[0].willDraw).toBe(true);
     expect(result.candidates[0].ruleHints?.[0]).toContain("겹침");
   });
+
+  test("자유 수강 강좌는 신청 후보에서 뺀다 (BR-T9)", () => {
+    const openCourse: CourseResponse = {
+      ...COURSES[2],
+      id: 4,
+      subjectName: "탁구",
+      takesApplications: false,
+      capacity: null,
+    };
+    const result = slotCandidates({
+      courses: [...COURSES, openCourse],
+      counts: new Map(),
+      appliedIds: new Set(),
+      prefixChosen: [],
+      stages: new Map(),
+      additional: new Map(),
+      termEnded: false,
+      rules,
+      showRuleViolations: true,
+    });
+
+    expect(result.candidates.map((item) => item.course.id)).toEqual([1, 2, 3]);
+  });
 });
 
 describe("computeSlotCount", () => {

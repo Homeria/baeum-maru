@@ -426,3 +426,22 @@ test("참관 모드 상단 강좌 선택 상자로 다른 강좌로 이동하고
     }),
   ).toBeEnabled();
 });
+
+test("자유 수강 강좌는 추첨 탭 목록에서 뺀다 (BR-T9)", async () => {
+  const openCourse: CourseResponse = {
+    ...SAMPLE_COURSES[1],
+    id: 102,
+    subjectName: "탁구",
+    level: null,
+    section: null,
+    takesApplications: false,
+    capacity: null,
+  };
+  vi.mocked(listCourses).mockResolvedValue({
+    items: [...SAMPLE_COURSES, openCourse],
+  });
+
+  renderPage(true);
+  expect(await screen.findByText("서예 초급 1반")).toBeInTheDocument();
+  expect(screen.queryByText("탁구")).not.toBeInTheDocument();
+});

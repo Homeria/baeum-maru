@@ -195,6 +195,21 @@ describe("마감 강좌 필터와 상태 요약", () => {
       label: "빈자리 없음",
     });
   });
+
+  test("자유 수강 강좌는 선발 결과 목록에서 뺀다 (BR-T9)", () => {
+    const openCourse: CourseResponse = {
+      ...courses[0]!,
+      id: 40,
+      subjectName: "탁구",
+      takesApplications: false,
+      capacity: null,
+    };
+    const closed = closedCoursesFrom(
+      [...courses, openCourse],
+      [...statuses, { ...statuses[0]!, courseId: 40 }],
+    );
+    expect(closed.map((item) => item.course.id)).toEqual([10, 20]);
+  });
 });
 
 describe("확정 받기 계산", () => {

@@ -174,10 +174,10 @@ export function CourseList({
       width: "13%",
       align: "right",
       render: (course) => {
-        if (course.capacity === null) {
+        if (!course.takesApplications || course.capacity === null) {
           return (
             <span className={`${listStyles.mutedCell} ${styles.nowrapCell}`}>
-              -
+              제한 없음
             </span>
           );
         }

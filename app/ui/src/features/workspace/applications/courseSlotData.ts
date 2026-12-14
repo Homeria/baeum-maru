@@ -102,7 +102,11 @@ export function slotCandidates({
   let hiddenByRulesCount = 0;
 
   for (const course of courses) {
-    if (appliedIds.has(course.id) || prefixSet.has(course.id)) {
+    if (
+      !course.takesApplications ||
+      appliedIds.has(course.id) ||
+      prefixSet.has(course.id)
+    ) {
       continue;
     }
     const stage = stages.get(course.id) ?? "not_drawn";

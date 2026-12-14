@@ -158,22 +158,21 @@ export function buildTimetableGrid(
   }
 
   for (const course of courses) {
-    const status = statuses.get(course.id);
+    const capacity = course.takesApplications ? course.capacity : null;
+    const status = capacity === null ? undefined : statuses.get(course.id);
     const hasStatus = status !== undefined;
     const count = status?.applicationCount ?? null;
     const overCapacity =
-      count !== null &&
-      course.capacity !== null &&
-      isOverCapacity(count, course.capacity);
+      capacity !== null && count !== null && isOverCapacity(count, capacity);
     const unassigned = course.instructorId === null;
     const instructorText = unassigned
       ? "강사 -"
       : courseInstructorLabel(course, instructorLabels);
     const title = courseName(course);
     const ratioLabel =
-      course.capacity === null
-        ? "-"
-        : `${count === null ? "-" : count} / ${course.capacity}명`;
+      capacity === null
+        ? "제한 없음"
+        : `${count === null ? "-" : count} / ${capacity}명`;
 
     course.schedules.forEach((schedule, index) => {
       const startMinutes = parseTimeMinutes(schedule.start);
