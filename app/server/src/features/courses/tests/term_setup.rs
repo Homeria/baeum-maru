@@ -18,7 +18,7 @@ use crate::test_support::http::{
 
 const URI: &str = "/api/term-setups";
 
-/// 지난 학기(2027년 1학기)와 강좌 둘. 요가 초급은 수업 시간 두 줄(하나는 강의실 있음), 요가 중급은 한 줄.
+/// 지난 학기(2027년 1학기)와 강좌 둘. 요가 초급(101번)은 수업 시간 두 줄(하나는 강의실 있음), 요가 중급(102번)은 한 줄.
 struct Source {
     term_id: i64,
     basic: i64,
@@ -29,8 +29,9 @@ async fn source(router: &Router) -> Source {
     let term_id = create_term(router.clone()).await;
     let yoga = create_subject(router.clone(), "요가").await;
     let room = create_room(router.clone()).await;
-    let course = |level: &str, capacity: i64, schedules: Value| {
+    let course = |number: i64, level: &str, capacity: i64, schedules: Value| {
         json!({
+            "number": number,
             "subjectId": yoga,
             "level": level,
             "section": null,
@@ -41,6 +42,7 @@ async fn source(router: &Router) -> Source {
     };
     let uri = format!("/api/terms/{term_id}/courses");
     let basic = course(
+        101,
         "초급",
         20,
         json!([
@@ -49,6 +51,7 @@ async fn source(router: &Router) -> Source {
         ]),
     );
     let middle = course(
+        102,
         "중급",
         15,
         json!([{ "weekday": 2, "start": "14:00", "end": "15:30", "roomId": null }]),
@@ -132,7 +135,7 @@ async fn br_t7_copies_chosen_courses_with_schedules() {
     let original = courses_of(router, s.term_id).await;
     assert_eq!(copied.len(), 1);
     assert_ne!(copied[0]["id"], s.basic);
-    // 과목, 수준, 반, 정원, 수업 시간(강의실 포함)이 같다
+    // 강좌 번호, 과목, 수준, 반, 정원, 수업 시간(강의실 포함)이 같다
     assert_eq!(content(&copied[0]), content(&original[0]));
     assert_eq!(original[1]["id"], s.middle);
 }

@@ -199,8 +199,9 @@ pub struct CourseCopy<'a> {
 
 /// 새 학기를 저장하고 `copy`의 강좌를 그 학기로 복사한다(새 학기 준비, BR-T7). 새 학기 `id`를 돌려준다.
 ///
-/// 과목, 수준, 반, 정원, 수업 시간(강의실 포함)만 복사한다. 신청, 추첨 기록, 선발 마감은 다른
-/// 테이블에 있어 따라오지 않는다. 하나라도 실패하면 학기까지 모두 되돌린다.
+/// 강좌 번호, 과목, 수준, 반, 정원, 강사, 수업 시간(강의실 포함)만 복사한다.
+/// 한 학기의 강좌끼리는 번호가 겹치지 않으므로 새 학기에서도 겹치지 않는다(BR-T8).
+/// 신청, 추첨 기록, 선발 마감은 다른 테이블에 있어 따라오지 않는다. 하나라도 실패하면 학기까지 모두 되돌린다.
 /// 확인하고 저장하므로 [`insert`]처럼 `BEGIN IMMEDIATE`로 한다.
 pub async fn setup_term(
     pool: &SqlitePool,
@@ -232,8 +233,9 @@ async fn copy_course(
 ) -> Result<(), TermSetupError> {
     let result = sqlx::query(
         "INSERT INTO courses
-             (term_id, subject_id, level, section, capacity, instructor_id, created_at, updated_at)
-         SELECT ?, subject_id, level, section, capacity, instructor_id, ?, ?
+             (term_id, number, subject_id, level, section, capacity, instructor_id,
+              created_at, updated_at)
+         SELECT ?, number, subject_id, level, section, capacity, instructor_id, ?, ?
          FROM courses WHERE id = ? AND term_id = ?",
     )
     .bind(to_term_id)
