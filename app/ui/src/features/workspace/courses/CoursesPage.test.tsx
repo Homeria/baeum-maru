@@ -151,7 +151,15 @@ test("강좌 추가 대화상자에서 요일 묶음·강의실 시간 확인·�
   await user.click(screen.getByRole("button", { name: "+ 강좌 추가" }));
   const dialog = screen.getByRole("dialog", { name: "새 강좌 추가" });
 
+  expect(
+    within(dialog).getByText("과목을 고르면 강좌 이름이 미리 보입니다"),
+  ).toBeInTheDocument();
   await user.selectOptions(within(dialog).getByLabelText("과목"), "10");
+  await user.type(within(dialog).getByLabelText("수준"), "초급");
+  await user.type(within(dialog).getByLabelText("반"), "1반");
+  expect(within(dialog).getByText("서예 초급 1반")).toBeInTheDocument();
+  await user.clear(within(dialog).getByLabelText("수준"));
+  await user.clear(within(dialog).getByLabelText("반"));
   await user.type(within(dialog).getByLabelText("정원"), "15");
   await user.click(within(dialog).getByLabelText("1번째 수요일"));
   await user.type(within(dialog).getByLabelText("1번째 시작 시각"), "10:00");
