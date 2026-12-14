@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
+import { HostError } from "../../../api/client";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { CourseStatusResponse } from "../../../api/generated/CourseStatusResponse";
 import type { RoomResponse } from "../../../api/generated/RoomResponse";
@@ -179,6 +180,7 @@ test("강좌 추가 대화상자에서 요일 묶음·강의실 시간 확인·�
 
   await user.click(within(dialog).getByRole("button", { name: "강좌 추가" }));
   expect(createCourse).toHaveBeenCalledWith(1, {
+    number: null,
     subjectId: 10,
     level: "",
     section: "",
@@ -347,6 +349,7 @@ test("동명이인 강사를 휴대전화 뒷자리로 구분해 보이고 강�
   await user.click(within(dialog).getByRole("button", { name: "강좌 저장" }));
 
   expect(updateCourse).toHaveBeenCalledWith(100, {
+    number: null,
     subjectId: 10,
     level: "초급",
     section: "1반",
@@ -357,4 +360,120 @@ test("동명이인 강사를 휴대전화 뒷자리로 구분해 보이고 강�
       { weekday: 3, start: "14:00", end: "15:00", roomId: 20 },
     ],
   });
+});
+
+test("강좌 번호를 목록 맨 앞에 서버 순서대로 보여 주고 고칠 때 유지하거나 비울 수 있다", async () => {
+  const user = userEvent.setup();
+  const numberedCourse: CourseResponse = {
+    ...SAMPLE_COURSE,
+    id: 102,
+    number: 101,
+    subjectId: 10,
+    subjectName: "요가",
+    level: null,
+    section: null,
+  };
+  const unnumberedCourse: CourseResponse = {
+    ...SAMPLE_COURSE,
+    id: 103,
+    number: null,
+    subjectId: 10,
+    subjectName: "가야금",
+    level: null,
+    section: null,
+  };
+  // 서버가 보낸 순서(번호 있는 강좌 먼저, 번호 없는 가나다순 강좌 뒤)를 그대로 유지한다
+  vi.mocked(listCourses).mockResolvedValue({
+    items: [numberedCourse, unnumberedCourse],
+  });
+  vi.mocked(updateCourse).mockResolvedValue(numberedCourse);
+
+  renderPage("admin");
+  expect(await screen.findByText("요가")).toBeInTheDocument();
+
+  const table = screen.getByRole("table", { name: "강좌 목록" });
+  const headers = within(table).getAllByRole("columnheader");
+  expect(headers[0]).toHaveTextContent("번호");
+  const rows = within(table).getAllByRole("row").slice(1);
+  expect(rows[0]).toHaveTextContent("101");
+  expect(rows[0]).toHaveTextContent("요가");
+  expect(rows[1]).toHaveTextContent("가야금");
+
+  // 번호를 건드리지 않고 저장해도 기존 번호가 그대로 간다
+  await user.click(within(rows[0]).getByRole("button", { name: "고치기" }));
+  const editDialog = screen.getByRole("dialog", { name: "강좌 고치기" });
+  const numberInput = within(editDialog).getByLabelText("강좌 번호");
+  expect(numberInput).toHaveValue(101);
+  await user.click(
+    within(editDialog).getByRole("button", { name: "강좌 저장" }),
+  );
+
+  expect(updateCourse).toHaveBeenCalledWith(
+    102,
+    expect.objectContaining({ number: 101 }),
+  );
+
+  // 번호를 비우고 저장하면 null로 보낸다
+  await user.click(within(rows[0]).getByRole("button", { name: "고치기" }));
+  const secondEditDialog = screen.getByRole("dialog", { name: "강좌 고치기" });
+  await user.clear(within(secondEditDialog).getByLabelText("강좌 번호"));
+  await user.click(
+    within(secondEditDialog).getByRole("button", { name: "강좌 저장" }),
+  );
+
+  expect(updateCourse).toHaveBeenCalledWith(
+    102,
+    expect.objectContaining({ number: null }),
+  );
+});
+
+test("강좌 번호 범위 밖과 중복 오류를 번호 칸 아래에 보여 주고 커서를 옮긴다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(createCourse)
+    .mockRejectedValueOnce(
+      new HostError(422, "입력을 확인해 주세요", "INVALID_INPUT", null, [
+        { field: "number", message: "강좌 번호는 1부터 9999까지입니다" },
+      ]),
+    )
+    .mockRejectedValueOnce(
+      new HostError(
+        409,
+        "이 학기에 같은 강좌 번호가 있습니다. 다른 번호를 넣어 주세요",
+        "DUPLICATE_COURSE_NUMBER",
+        "BR-T8",
+      ),
+    );
+
+  renderPage("admin");
+  expect(await screen.findByText("서예 초급 1반")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "+ 강좌 추가" }));
+  const dialog = screen.getByRole("dialog", { name: "새 강좌 추가" });
+
+  await user.selectOptions(within(dialog).getByLabelText("과목"), "10");
+  const numberInput = within(dialog).getByLabelText("강좌 번호");
+  await user.type(numberInput, "10000");
+  await user.type(within(dialog).getByLabelText("정원"), "15");
+  await user.type(within(dialog).getByLabelText("1번째 시작 시각"), "10:00");
+  await user.type(within(dialog).getByLabelText("1번째 종료 시각"), "11:00");
+
+  await user.click(within(dialog).getByRole("button", { name: "강좌 추가" }));
+  expect(
+    await within(dialog).findByText("강좌 번호는 1부터 9999까지입니다"),
+  ).toBeInTheDocument();
+  expect(numberInput).toHaveFocus();
+
+  await user.clear(numberInput);
+  await user.type(numberInput, "101");
+  await user.click(within(dialog).getByRole("button", { name: "강좌 추가" }));
+  expect(
+    await within(dialog).findByText(
+      "이 학기에 같은 강좌 번호가 있습니다. 다른 번호를 넣어 주세요",
+    ),
+  ).toBeInTheDocument();
+  expect(numberInput).toHaveFocus();
+  expect(createCourse).toHaveBeenLastCalledWith(
+    1,
+    expect.objectContaining({ number: 101 }),
+  );
 });

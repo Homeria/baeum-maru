@@ -113,6 +113,7 @@ export function CourseForm({
   const duplicateNames = duplicateInstructorNames(instructors);
 
   const isDirty =
+    values.number !== initialValues.number ||
     values.subjectId !== initialValues.subjectId ||
     values.level !== initialValues.level ||
     values.section !== initialValues.section ||
@@ -198,6 +199,18 @@ export function CourseForm({
     if (busy) {
       return;
     }
+    const trimmedNumber = values.number.trim();
+    if (trimmedNumber !== "" && !/^-?\d+$/.test(trimmedNumber)) {
+      setErrors((current) => ({
+        ...current,
+        fields: {
+          ...current.fields,
+          number: "강좌 번호는 1부터 9999까지입니다",
+        },
+      }));
+      inputs.current.number?.focus();
+      return;
+    }
     if (values.schedules.some((row) => row.weekdays.length === 0)) {
       setErrors((current) => ({
         ...current,
@@ -248,33 +261,55 @@ export function CourseForm({
       }
     >
       <form id={formId} className={styles.form} onSubmit={submit} noValidate>
-        <div>
-          <SelectField
+        <div className={styles.twoCol}>
+          <div>
+            <SelectField
+              ref={(element) => {
+                inputs.current.subjectId = element;
+                subjectSelectRef.current = element;
+              }}
+              label="과목"
+              required
+              disabled={busy}
+              value={values.subjectId}
+              onChange={(event) =>
+                change({ subjectId: event.target.value }, "subjectId")
+              }
+              error={errors.fields.subjectId}
+            >
+              <option value="">고르세요</option>
+              {subjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.name}
+                </option>
+              ))}
+            </SelectField>
+            {subjects.length === 0 && (
+              <p className={styles.empty}>
+                과목이 없습니다. 기초 정보 탭에서 과목을 먼저 등록해 주세요.
+              </p>
+            )}
+          </div>
+
+          <TextField
             ref={(element) => {
-              inputs.current.subjectId = element;
-              subjectSelectRef.current = element;
+              inputs.current.number = element;
             }}
-            label="과목"
-            required
+            label="강좌 번호"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={9999}
+            step={1}
+            autoComplete="off"
+            placeholder="예: 101 (선택)"
             disabled={busy}
-            value={values.subjectId}
+            value={values.number}
             onChange={(event) =>
-              change({ subjectId: event.target.value }, "subjectId")
+              change({ number: event.target.value }, "number")
             }
-            error={errors.fields.subjectId}
-          >
-            <option value="">고르세요</option>
-            {subjects.map((subject) => (
-              <option key={subject.id} value={subject.id}>
-                {subject.name}
-              </option>
-            ))}
-          </SelectField>
-          {subjects.length === 0 && (
-            <p className={styles.empty}>
-              과목이 없습니다. 기초 정보 탭에서 과목을 먼저 등록해 주세요.
-            </p>
-          )}
+            error={errors.fields.number}
+          />
         </div>
 
         <div className={styles.twoCol}>
