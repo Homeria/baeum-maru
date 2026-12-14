@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import appIconUrl from "./appIcon.png";
+import { OrganizationName } from "./OrganizationName";
 import styles from "./SplitAuthLayout.module.css";
 
 function StepCheckIcon() {
@@ -103,7 +104,7 @@ export function SplitAuthLayout({
                   배움마루 · {brandSubtitle}
                 </p>
               </div>
-              <p className={styles.organizationName}>{organizationName}</p>
+              <OrganizationName name={organizationName} variant="panel" />
             </>
           ) : (
             <div className={styles.brandPrimaryRow}>

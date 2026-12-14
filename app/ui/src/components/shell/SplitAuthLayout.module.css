@@ -11,6 +11,7 @@
   justify-content: flex-start;
   gap: var(--space-5);
   padding: var(--space-7);
+  min-inline-size: 0;
   background: var(--color-bar);
   color: #ffffff;
 }
@@ -20,6 +21,7 @@
   flex-direction: column;
   gap: var(--space-2);
   padding-block-end: var(--space-4);
+  min-inline-size: 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.14);
 }
 
@@ -69,16 +71,6 @@
   font-size: var(--font-size-sm);
   color: var(--color-bar-muted);
   line-height: 1.3;
-}
-
-.organizationName {
-  margin: 0;
-  font-size: var(--font-size-page-title);
-  font-weight: var(--font-weight-bold);
-  color: #ffffff;
-  line-height: 1.3;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
 }
 
 .panelBody {

@@ -89,7 +89,10 @@ test("기관 이름이 있으면 왼쪽 패널에 함께 표시하고 없으면 
   );
 
   const panel = screen.getByRole("complementary", { name: "안내" });
-  expect(within(panel).getByText("배움 문화센터")).toBeInTheDocument();
+  expect(within(panel).getByText("배움 문화센터")).toHaveAttribute(
+    "title",
+    "배움 문화센터",
+  );
   expect(within(panel).getByText(/배움마루/)).toBeInTheDocument();
 
   rerender(

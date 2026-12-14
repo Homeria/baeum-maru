@@ -137,7 +137,10 @@ test("기관 이름이 있으면 왼쪽 메뉴 상단에 함께 보여 주고 �
 
   const sidebar = screen.getByRole("complementary", { name: "주 메뉴" });
   expect(within(sidebar).getByText("배움마루")).toBeInTheDocument();
-  expect(within(sidebar).getByText("배움 문화센터")).toBeInTheDocument();
+  expect(within(sidebar).getByText("배움 문화센터")).toHaveAttribute(
+    "title",
+    "배움 문화센터",
+  );
 
   rerender(
     <AppShell

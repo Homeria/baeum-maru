@@ -29,16 +29,9 @@
 
 .brandRow {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-}
-
-.brandBlock {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-inline-size: 0;
 }
 
 .appMark {
@@ -78,15 +71,6 @@
   align-items: center;
   gap: 6px;
   min-inline-size: 0;
-}
-
-.organizationName {
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-bold);
-  color: #ffffff;
-  line-height: 1.3;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
 }
 
 .collapseButton {

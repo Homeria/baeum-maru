@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import appIconUrl from "./appIcon.png";
 import { BottomAlertStack, type BottomAlertItem } from "./BottomAlertStack";
+import { OrganizationName } from "./OrganizationName";
 import styles from "./AppShell.module.css";
 
 function SidebarToggleIcon({
@@ -162,37 +163,25 @@ export function AppShell<K extends string>({
         <aside className={styles.sidebar} aria-label="주 메뉴">
           <div className={styles.sidebarTop}>
             <div className={styles.brandRow}>
-              <div className={styles.brandBlock}>
-                <div className={styles.appMark}>
-                  <img
-                    src={appIconUrl}
-                    alt=""
-                    aria-hidden="true"
-                    className={[
-                      styles.brandIcon,
-                      organizationName ? styles.brandIconSm : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
-                  />
-                  <span
-                    className={
-                      organizationName ? styles.brandAppSubtle : styles.brand
-                    }
-                  >
-                    배움마루
-                  </span>
-                </div>
-                {(organizationName || organizationAction) && (
-                  <div className={styles.organizationRow}>
-                    {organizationName && (
-                      <span className={styles.organizationName}>
-                        {organizationName}
-                      </span>
-                    )}
-                    {organizationAction}
-                  </div>
-                )}
+              <div className={styles.appMark}>
+                <img
+                  src={appIconUrl}
+                  alt=""
+                  aria-hidden="true"
+                  className={[
+                    styles.brandIcon,
+                    organizationName ? styles.brandIconSm : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                />
+                <span
+                  className={
+                    organizationName ? styles.brandAppSubtle : styles.brand
+                  }
+                >
+                  배움마루
+                </span>
               </div>
               <button
                 ref={collapseButtonRef}
@@ -207,6 +196,14 @@ export function AppShell<K extends string>({
                 <SidebarToggleIcon direction="collapse" />
               </button>
             </div>
+            {(organizationName || organizationAction) && (
+              <div className={styles.organizationRow}>
+                {organizationName && (
+                  <OrganizationName name={organizationName} variant="sidebar" />
+                )}
+                {organizationAction}
+              </div>
+            )}
             {hostStatus && (
               <div className={styles.hostStatus}>{hostStatus}</div>
             )}
