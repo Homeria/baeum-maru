@@ -143,7 +143,7 @@ export function SubjectsCard({
           </p>
           <p className={styles.guideText}>
             예: &lsquo;에어로빅 1반&rsquo; 대신 &lsquo;에어로빅&rsquo;으로
-            등록해야 같은 과목 중복 신청 막기(BR-A2)가 정확히 동작합니다.
+            등록해야 같은 과목 중복 신청 막기가 정확히 동작합니다.
           </p>
         </div>
 

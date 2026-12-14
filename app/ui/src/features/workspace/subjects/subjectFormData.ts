@@ -71,7 +71,7 @@ export function subjectNameLevelSectionHint(name: string): string | null {
   if (!LEVEL_OR_SECTION_PATTERN.test(name.trim())) {
     return null;
   }
-  return "수준이나 반이 들어간 것 같습니다. 저장할 수는 있지만 과목 이름만 적어야 같은 과목 중복 신청 막기(BR-A2)가 정확히 동작합니다.";
+  return "수준이나 반이 들어간 것 같습니다. 저장할 수는 있지만 과목 이름만 적어야 같은 과목 중복 신청 막기가 정확히 동작합니다.";
 }
 
 /** 오류가 난 칸 중 화면에서 가장 위에 있는 칸. */
