@@ -1,15 +1,17 @@
 //! 결과 명단 SQL 테스트.
 
-use baeum_domain::{MaskChar, RosterChoice, RosterKind};
+use baeum_domain::{LotterySeed, MaskChar, RosterChoice, RosterKind};
 use baeum_domain::{RosterColumn, RosterSpec};
 use time::Weekday;
 use time::macros::datetime;
 
+use crate::features::lotteries::service as lotteries;
 use crate::features::rosters::repository::*;
 use crate::features::selection_results::service::changes as selection_changes;
 use crate::infra::db::open_temp;
 use crate::test_support::data::{
-    insert_course, insert_drawn_course, insert_room, insert_schedule, insert_subject,
+    insert_application, insert_course, insert_drawn_course, insert_member, insert_room,
+    insert_schedule, insert_subject,
 };
 
 #[tokio::test]
@@ -50,6 +52,53 @@ async fn br_p1_reads_only_closed_courses_with_member_details() {
             .expose()
             .starts_with("010")
     );
+}
+
+#[tokio::test]
+async fn br_t8_courses_follow_course_number() {
+    let (_dir, pool) = open_temp().await;
+    let drawn = insert_drawn_course(&pool, 2, 5, true).await;
+    let subject_id = insert_subject(&pool, "서예", "서예", None).await.unwrap();
+    let calligraphy_id = insert_course(&pool, drawn.term_id, subject_id, None, None)
+        .await
+        .unwrap();
+    // 서예도 한 명이 신청해 추첨하고 마감했다. 이름순이면 서예가 먼저지만 번호는 요가가 앞선다
+    let member_id = insert_member(&pool, "90001").await.unwrap();
+    insert_application(
+        &pool,
+        member_id,
+        calligraphy_id,
+        "submitted",
+        drawn.staff_id,
+    )
+    .await
+    .unwrap();
+    let now = datetime!(2026-11-22 01:02:03 UTC);
+    lotteries::run(
+        &pool,
+        calligraphy_id,
+        drawn.staff_id,
+        LotterySeed::new(7),
+        now,
+    )
+    .await
+    .unwrap();
+    lotteries::close(&pool, calligraphy_id, drawn.staff_id, now)
+        .await
+        .unwrap();
+    for (course_id, number) in [(drawn.course_id, 1), (calligraphy_id, 2)] {
+        sqlx::query("UPDATE courses SET number = ? WHERE id = ?")
+            .bind(number)
+            .bind(course_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+
+    let roster = term_roster(&pool, drawn.term_id).await.unwrap();
+
+    let names: Vec<&str> = roster.iter().map(|course| course.name.as_str()).collect();
+    assert_eq!(names, ["요가", "서예"]);
 }
 
 #[tokio::test]

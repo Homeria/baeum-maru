@@ -152,7 +152,8 @@ pub async fn update(
     Ok(get(pool, id).await?)
 }
 
-/// `term_id` 학기의 강좌를 모두 읽는다. 과목 이름 순서이고, 같은 과목은 등록한 순서다.
+/// `term_id` 학기의 강좌를 모두 읽는다. 강좌 번호 순서이고(BR-T8), 번호가 없는 강좌는 그 뒤에
+/// 과목 이름 순서, 같은 과목은 등록한 순서다.
 ///
 /// 수준(초급, 중급…)은 글자 순서로 늘어놓으면 어색해서 등록 순서를 따른다.
 pub async fn list(pool: &SqlitePool, term_id: i64) -> Result<Vec<CourseRecord>, sqlx::Error> {
@@ -380,7 +381,7 @@ macro_rules! courses_sql {
              LEFT JOIN instructors i ON i.id = c.instructor_id
              WHERE ",
             $filter,
-            " ORDER BY s.name, c.id"
+            " ORDER BY c.number IS NULL, c.number, s.name, c.id"
         )
     };
 }

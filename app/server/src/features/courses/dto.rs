@@ -185,7 +185,7 @@ impl From<ScheduleRoom> for ScheduleRoomResponse {
     }
 }
 
-/// `GET /api/terms/{termId}/courses` 응답. 과목 이름, 등록 순서.
+/// `GET /api/terms/{termId}/courses` 응답. 강좌 번호 순서이고, 번호가 없는 강좌는 그 뒤에 과목 이름, 등록 순서.
 #[derive(Debug, Serialize, TS, ToSchema)]
 #[ts(export)]
 pub struct CourseListResponse {
