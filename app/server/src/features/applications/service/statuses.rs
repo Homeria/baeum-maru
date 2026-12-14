@@ -23,7 +23,7 @@ pub struct CourseStatus {
     pub closed: Option<ClosedCourse>,
 }
 
-/// `term_id` 학기의 모든 강좌의 현황. 강좌 id 순서.
+/// `term_id` 학기의 신청 받는 강좌의 현황. 자유 수강 강좌(BR-T9)는 신청이 없어 뺀다. 강좌 id 순서.
 ///
 /// 세 가지를 같은 때의 모습으로 읽도록 트랜잭션 하나에서 읽는다.
 pub async fn course_statuses(

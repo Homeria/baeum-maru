@@ -107,6 +107,27 @@ pub async fn insert_course(
     .map(|result| result.last_insert_rowid())
 }
 
+/// 신청을 받지 않는 자유 수강 강좌(BR-T9). 정원이 없다.
+pub async fn insert_open_course(
+    pool: &SqlitePool,
+    term_id: i64,
+    subject_id: i64,
+    level: Option<&str>,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO courses (term_id, subject_id, level, takes_applications, capacity, created_at, updated_at)
+         VALUES (?, ?, ?, 0, NULL, ?, ?)",
+    )
+    .bind(term_id)
+    .bind(subject_id)
+    .bind(level)
+    .bind(NOW)
+    .bind(NOW)
+    .execute(pool)
+    .await
+    .map(|result| result.last_insert_rowid())
+}
+
 /// 요일은 1=월 … 7=일, 시각은 자정부터 센 분.
 pub async fn insert_schedule(
     pool: &SqlitePool,

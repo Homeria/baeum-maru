@@ -66,6 +66,8 @@ pub enum ApiError {
     CourseInUse,
     /// BR-T9: 신청이나 삭제 기록이 있는 강좌는 자유 수강 강좌로 바꿀 수 없다.
     CourseInUseForOpen,
+    /// BR-T9: 자유 수강 강좌는 신청을 받지 않는다.
+    CourseTakesNoApplications,
     /// BR-L3: 추첨한 강좌는 선발 마감 전까지 새 신청을 받지 않는다.
     CourseDrawn,
     /// BR-X1: 학기 종료일이 지나 추가 신청을 받지 않는다.
@@ -198,6 +200,7 @@ pub enum ErrorCode {
     DuplicateCourseNumber,
     CourseNotFound,
     CourseInUse,
+    CourseTakesNoApplications,
     CourseDrawn,
     TermEnded,
     SelectionClosed,
@@ -431,6 +434,13 @@ impl IntoResponse for ApiError {
                 StatusCode::CONFLICT,
                 ErrorCode::CourseInUse,
                 "신청 기록이 있는 강좌는 자유 수강 강좌로 바꿀 수 없습니다. 지운 신청의 기록도 포함합니다",
+                Some("BR-T9"),
+                Vec::new(),
+            ),
+            ApiError::CourseTakesNoApplications => (
+                StatusCode::CONFLICT,
+                ErrorCode::CourseTakesNoApplications,
+                "자유 수강 강좌는 신청을 받지 않습니다. 고른 강좌에서 빼 주세요",
                 Some("BR-T9"),
                 Vec::new(),
             ),

@@ -72,7 +72,8 @@ where
         )
 }
 
-/// 이 학기의 모든 강좌의 신청 인원, 선발 단계, 마감한 강좌의 결과 인원. 학기가 없으면 404.
+/// 이 학기의 신청 받는 강좌의 신청 인원, 선발 단계, 마감한 강좌의 결과 인원. 자유 수강 강좌는 없다.
+/// 학기가 없으면 404.
 #[utoipa::path(
     get,
     path = "/api/terms/{term_id}/course-statuses",
@@ -456,6 +457,7 @@ impl From<SubmitError> for ApiError {
         match error {
             SubmitError::MemberNotFound => ApiError::MemberNotFound,
             SubmitError::CourseNotFound(_) => ApiError::CourseNotFound,
+            SubmitError::CourseTakesNoApplications(_) => ApiError::CourseTakesNoApplications,
             SubmitError::CourseDrawn(_) => ApiError::CourseDrawn,
             SubmitError::TermEnded(_) => ApiError::TermEnded,
             // 화면은 목록에서 고른 사유만, 추가 신청이 아닌 강좌에만 보낸다. 그 사이 사유가
