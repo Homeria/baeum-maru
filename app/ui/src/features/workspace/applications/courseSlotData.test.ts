@@ -12,6 +12,7 @@ const COURSES: CourseResponse[] = [
   {
     id: 1,
     termId: 1,
+    number: null,
     subjectId: 10,
     subjectName: "서예",
     level: "초급",
@@ -31,6 +32,7 @@ const COURSES: CourseResponse[] = [
   {
     id: 2,
     termId: 1,
+    number: null,
     subjectId: 11,
     subjectName: "한국화",
     level: "초급",
@@ -50,6 +52,7 @@ const COURSES: CourseResponse[] = [
   {
     id: 3,
     termId: 1,
+    number: null,
     subjectId: 12,
     subjectName: "수채화",
     level: "중급",

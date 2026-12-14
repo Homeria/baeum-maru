@@ -27,13 +27,17 @@ pub enum SaveCourseError {
     /// BR-T3: 같은 학기 안에서 과목·수준·반이 모두 같은 강좌는 하나뿐이다.
     #[error("같은 학기에 같은 강좌가 있습니다")]
     Duplicate,
+    /// BR-T8: 같은 학기 안에서 강좌 번호는 겹치지 않는다.
+    #[error("같은 학기에 같은 강좌 번호가 있습니다")]
+    DuplicateNumber,
     #[error("강좌를 저장하지 못했습니다: {0}")]
     Db(sqlx::Error),
 }
 
 impl From<sqlx::Error> for SaveCourseError {
     fn from(error: sqlx::Error) -> Self {
-        // UNIQUE는 courses_unique_in_term 하나뿐이다 (course_schedules에는 없다)
+        // 번호 겹침(courses_number_in_term)은 저장 전에 먼저 찾으므로, 남는 UNIQUE 오류는
+        // courses_unique_in_term뿐이다 (course_schedules에는 없다)
         if is_unique_violation(&error) {
             SaveCourseError::Duplicate
         } else {

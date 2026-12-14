@@ -77,6 +77,7 @@ describe("courseFormValuesFrom과 toCourseRequest", () => {
     const values = courseFormValuesFrom({
       id: 1,
       termId: 1,
+      number: null,
       subjectId: 2,
       subjectName: "서예",
       level: "초급",
@@ -112,6 +113,7 @@ describe("findRoomScheduleConflicts", () => {
   const otherCourse: CourseResponse = {
     id: 2,
     termId: 1,
+    number: null,
     subjectId: 9,
     subjectName: "한국화",
     level: "중급",

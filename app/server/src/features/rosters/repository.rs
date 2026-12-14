@@ -64,7 +64,7 @@ pub struct RosterCourse {
     pub entries: Vec<RosterEntry>,
 }
 
-/// 학기에서 선발을 마감한 강좌들의 결과(BR-P1). 과목 이름, 강좌 id 순(강좌 목록과 같음).
+/// 학기에서 선발을 마감한 강좌들의 결과(BR-P1). 강좌 목록과 같은 순서다(BR-T8: 강좌 번호, 과목 이름, 강좌 id).
 ///
 /// 한 트랜잭션에서 읽어, 읽는 동안 다른 직원이 포기를 남겨도 명단 안에서 어긋나지 않는다.
 pub async fn term_roster(

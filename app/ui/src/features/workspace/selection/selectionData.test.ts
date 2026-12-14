@@ -252,6 +252,7 @@ describe("adjacentCourses", () => {
   const course = (id: number, subjectName: string) => ({
     id,
     termId: 1,
+    number: null,
     subjectId: id,
     subjectName,
     level: null,

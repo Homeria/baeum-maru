@@ -4,7 +4,11 @@ import type { ScheduleResponse } from "./ScheduleResponse";
 /**
  * 강좌 하나. 목록의 한 줄이자 `GET`·`PATCH /api/courses/{id}` 응답.
  */
-export type CourseResponse = { id: number, termId: number, subjectId: number, subjectName: string, level: string | null, section: string | null, capacity: number, 
+export type CourseResponse = { id: number, termId: number, 
+/**
+ * BR-T8: 강좌 번호. 없으면 `null`.
+ */
+number: number | null, subjectId: number, subjectName: string, level: string | null, section: string | null, capacity: number, 
 /**
  * 정하지 않았으면 `null`.
  */

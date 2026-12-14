@@ -41,6 +41,7 @@ const SAMPLE_COURSES: CourseResponse[] = [
   {
     id: 100,
     termId: 1,
+    number: null,
     subjectId: 1,
     subjectName: "서예",
     level: "초급",
@@ -60,6 +61,7 @@ const SAMPLE_COURSES: CourseResponse[] = [
   {
     id: 101,
     termId: 1,
+    number: null,
     subjectId: 2,
     subjectName: "노래교실",
     level: null,
@@ -293,6 +295,7 @@ test("참관 모드에서 강좌를 추첨·마감해도 마감 탭으로 넘어
   const thirdCourse: CourseResponse = {
     id: 102,
     termId: 1,
+    number: null,
     subjectId: 3,
     subjectName: "탁구",
     level: "중급",

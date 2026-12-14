@@ -5,6 +5,9 @@
 /// 수업 시간 오류의 `row`는 화면의 몇 번째 줄인지(1부터)다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum CourseError {
+    /// 강좌 번호가 고를 수 있는 범위 밖이다.
+    #[error("강좌 번호는 1부터 9999까지입니다")]
+    NumberOutOfRange,
     /// 과목을 고르지 않았다.
     #[error("과목을 골라 주세요")]
     MissingSubject,

@@ -386,6 +386,7 @@ fn course_input(
         })
         .collect();
     NewCourse::parse(CourseInput {
+        number: None,
         subject_id: subject_ids.get(spec.subject).copied(),
         level: spec.level,
         section: spec.section,

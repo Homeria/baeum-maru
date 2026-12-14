@@ -40,6 +40,7 @@ const TERM_OLD: TermResponse = {
 const COURSE_A: CourseResponse = {
   id: 101,
   termId: 2,
+  number: null,
   subjectId: 10,
   subjectName: "서예",
   level: "초급",
@@ -60,6 +61,7 @@ const COURSE_A: CourseResponse = {
 const COURSE_B: CourseResponse = {
   id: 102,
   termId: 2,
+  number: null,
   subjectId: 11,
   subjectName: "요가",
   level: null,
@@ -80,6 +82,7 @@ const COURSE_B: CourseResponse = {
 const COURSE_OLD: CourseResponse = {
   id: 201,
   termId: 1,
+  number: null,
   subjectId: 12,
   subjectName: "노래교실",
   level: null,

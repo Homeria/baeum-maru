@@ -58,6 +58,8 @@ pub enum ApiError {
     TermInUse,
     /// BR-T3: 같은 학기 안에서 과목·수준·반이 모두 같은 강좌는 하나뿐이다.
     DuplicateCourse,
+    /// BR-T8: 같은 학기 안에서 강좌 번호는 겹치지 않는다.
+    DuplicateCourseNumber,
     /// 주소의 id인 강좌가 없다.
     CourseNotFound,
     /// BR-T6: 신청이나 삭제 기록이 있는 강좌는 지울 수 없다.
@@ -191,6 +193,7 @@ pub enum ErrorCode {
     TermNotFound,
     TermInUse,
     DuplicateCourse,
+    DuplicateCourseNumber,
     CourseNotFound,
     CourseInUse,
     CourseDrawn,
@@ -399,6 +402,13 @@ impl IntoResponse for ApiError {
                 ErrorCode::DuplicateCourse,
                 "이 학기에 과목·수준·반이 모두 같은 강좌가 있습니다. 수준이나 반으로 나눠 주세요",
                 Some("BR-T3"),
+                Vec::new(),
+            ),
+            ApiError::DuplicateCourseNumber => (
+                StatusCode::CONFLICT,
+                ErrorCode::DuplicateCourseNumber,
+                "이 학기에 같은 강좌 번호가 있습니다. 다른 번호를 넣어 주세요",
+                Some("BR-T8"),
                 Vec::new(),
             ),
             ApiError::CourseNotFound => (

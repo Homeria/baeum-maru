@@ -76,6 +76,7 @@ const SAMPLE_COURSES: CourseResponse[] = [
   {
     id: 100,
     termId: 1,
+    number: null,
     subjectId: 1,
     subjectName: "서예",
     level: "초급",
@@ -101,6 +102,7 @@ const SAMPLE_COURSES: CourseResponse[] = [
   {
     id: 101,
     termId: 1,
+    number: null,
     subjectId: 2,
     subjectName: "요가",
     level: null,
@@ -345,6 +347,7 @@ test("규칙에 걸린 강좌는 기본으로 숨기고, 보기를 켜면 임시
     {
       id: 102,
       termId: 1,
+      number: null,
       subjectId: 3,
       subjectName: "한글교실",
       level: null,

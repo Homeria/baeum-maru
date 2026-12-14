@@ -63,6 +63,7 @@ async fn creates_and_lists_course() {
         json!({ "items": [{
             "id": id,
             "termId": term_id,
+            "number": null,
             "subjectId": subject_id,
             "subjectName": "요가",
             "level": "초급",
@@ -84,6 +85,7 @@ async fn invalid_fields_are_field_errors() {
     let (_dir, _db, router) = app().await;
     let (term_id, _, _) = setup(&router).await;
     let body = json!({
+        "number": 0,
         "subjectId": null,
         "level": null,
         "section": null,
@@ -96,9 +98,12 @@ async fn invalid_fields_are_field_errors() {
 
     assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
     let body = json_body(response).await;
-    assert_eq!(field_names(&body), ["subjectId", "capacity", "schedules"]);
     assert_eq!(
-        body["fields"][2]["message"],
+        field_names(&body),
+        ["number", "subjectId", "capacity", "schedules"]
+    );
+    assert_eq!(
+        body["fields"][3]["message"],
         "1번째 수업 시간: 종료 시각은 시작 시각보다 늦어야 합니다"
     );
 }
@@ -172,6 +177,118 @@ async fn br_t3_duplicate_course_is_conflict() {
     let body = json_body(response).await;
     assert_eq!(body["code"], "DUPLICATE_COURSE");
     assert_eq!(body["rule"], "BR-T3");
+}
+
+/// `course`에 강좌 번호와 반을 넣는다. 반이 다르면 BR-T3에 걸리지 않는다.
+fn numbered(subject_id: i64, number: Value, section: &str) -> String {
+    json!({
+        "number": number,
+        "subjectId": subject_id,
+        "level": null,
+        "section": section,
+        "capacity": 20,
+        "schedules": [{ "weekday": 1, "start": "10:00", "end": "11:00", "roomId": null }],
+    })
+    .to_string()
+}
+
+#[tokio::test]
+async fn br_t8_same_number_in_term_is_conflict() {
+    let (_dir, _db, router) = app().await;
+    let (term_id, subject_id, _) = setup(&router).await;
+    let first = create(
+        router.clone(),
+        &courses_uri(term_id),
+        &numbered(subject_id, json!(101), "1반"),
+    )
+    .await;
+    let second = create(
+        router.clone(),
+        &courses_uri(term_id),
+        &numbered(subject_id, json!(102), "2반"),
+    )
+    .await;
+
+    let response = post(
+        router.clone(),
+        &courses_uri(term_id),
+        &numbered(subject_id, json!(101), "3반"),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    let body = json_body(response).await;
+    assert_eq!(body["code"], "DUPLICATE_COURSE_NUMBER");
+    assert_eq!(body["rule"], "BR-T8");
+
+    // 고칠 때도 다른 강좌의 번호는 쓸 수 없다
+    let second_uri = format!("/api/courses/{second}");
+    let response = patch(
+        router.clone(),
+        &second_uri,
+        &numbered(subject_id, json!(101), "2반"),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+
+    // 자기 번호를 그대로 두고 고치는 것은 된다
+    let first_uri = format!("/api/courses/{first}");
+    let response = patch(
+        router.clone(),
+        &first_uri,
+        &numbered(subject_id, json!(101), "1반"),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(json_body(response).await["number"], 101);
+
+    // 다른 학기에는 같은 번호를 쓸 수 있다
+    let other_term =
+        json!({ "name": "2027년 2학기", "startsOn": "2027-09-01", "endsOn": "2027-12-31" });
+    let other_term_id = create(router.clone(), "/api/terms", &other_term.to_string()).await;
+    let response = post(
+        router,
+        &courses_uri(other_term_id),
+        &numbered(subject_id, json!(101), "1반"),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::CREATED);
+}
+
+#[tokio::test]
+async fn br_t8_number_can_be_left_out_or_cleared() {
+    let (_dir, _db, router) = app().await;
+    let (term_id, subject_id, _) = setup(&router).await;
+    // 번호 없는 강좌는 여럿이어도 된다
+    for section in ["1반", "2반"] {
+        let response = post(
+            router.clone(),
+            &courses_uri(term_id),
+            &numbered(subject_id, json!(null), section),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::CREATED);
+    }
+    let id = create(
+        router.clone(),
+        &courses_uri(term_id),
+        &numbered(subject_id, json!(101), "3반"),
+    )
+    .await;
+
+    // 고칠 때 번호 칸을 빼면 번호를 비운다
+    let uri = format!("/api/courses/{id}");
+    let response = patch(
+        router,
+        &uri,
+        &course(
+            json!(subject_id),
+            json!([{ "weekday": 1, "start": "10:00", "end": "11:00", "roomId": null }]),
+        ),
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(json_body(response).await["number"], Value::Null);
 }
 
 #[tokio::test]

@@ -6,6 +6,10 @@ import type { ScheduleRequest } from "./ScheduleRequest";
  */
 export type CourseRequest = { 
 /**
+ * BR-T8: 선택. 빼거나 `null`이면 번호가 없다(고칠 때 빼면 비운다).
+ */
+number?: number | null, 
+/**
  * 고르지 않았으면 `null`.
  */
 subjectId: number | null, 
