@@ -141,6 +141,41 @@ async fn br_t7_copies_chosen_courses_with_schedules() {
 }
 
 #[tokio::test]
+async fn br_t7_copies_open_course_without_capacity() {
+    let (_dir, _db, router) = app().await;
+    let s = source(&router).await;
+    let tennis = create_subject(router.clone(), "탁구").await;
+    let open = json!({
+        "subjectId": tennis,
+        "level": null,
+        "section": null,
+        "takesApplications": false,
+        "capacity": null,
+        "schedules": [{ "weekday": 2, "start": "15:00", "end": "17:00", "roomId": null }],
+    })
+    .to_string();
+    let open_id = create(
+        router.clone(),
+        &format!("/api/terms/{}/courses", s.term_id),
+        &open,
+    )
+    .await;
+
+    let response = post(
+        router.clone(),
+        URI,
+        &body("2027년 2학기", Some(s.term_id), &[open_id]),
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let term_id = json_body(response).await["termId"].as_i64().unwrap();
+    let copied = courses_of(router, term_id).await;
+    assert_eq!(copied[0]["takesApplications"], false);
+    assert_eq!(copied[0]["capacity"], Value::Null);
+}
+
+#[tokio::test]
 async fn br_t7_does_not_copy_applications_lottery_or_closing() {
     let (_dir, db, router) = app().await;
     // 신청 3명, 추첨하고 마감한 강좌

@@ -2799,7 +2799,7 @@
             }
           },
           "409": {
-            "description": "추첨한 강좌, 끝난 학기, 신청 규칙 위반 (RULES_BROKEN과 violations, BR-A5)",
+            "description": "자유 수강 강좌, 추첨한 강좌, 끝난 학기, 신청 규칙 위반 (RULES_BROKEN과 violations, BR-A5)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2836,7 +2836,7 @@
         "tags": [
           "applications"
         ],
-        "summary": "이 학기의 모든 강좌의 신청 인원, 선발 단계, 마감한 강좌의 결과 인원. 학기가 없으면 404.",
+        "summary": "이 학기의 신청 받는 강좌의 신청 인원, 선발 단계, 마감한 강좌의 결과 인원. 자유 수강 강좌는 없다.\n학기가 없으면 404.",
         "operationId": "list_course_statuses",
         "parameters": [
           {
@@ -2973,7 +2973,7 @@
             }
           },
           "409": {
-            "description": "회원번호가 겹침, 추첨한 강좌, 끝난 학기, 신청 규칙 위반 (RULES_BROKEN)",
+            "description": "회원번호가 겹침, 자유 수강 강좌, 추첨한 강좌, 끝난 학기, 신청 규칙 위반 (RULES_BROKEN)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3254,6 +3254,16 @@
               }
             }
           },
+          "409": {
+            "description": "자유 수강 강좌 (BR-T9)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "500": {
             "description": "서버 오류",
             "content": {
@@ -3327,7 +3337,7 @@
             }
           },
           "409": {
-            "description": "선발을 마감함, 신청자가 없음, 우선 배정이 정원을 넘음",
+            "description": "자유 수강 강좌, 선발을 마감함, 신청자가 없음, 우선 배정이 정원을 넘음",
             "content": {
               "application/json": {
                 "schema": {
@@ -3403,7 +3413,7 @@
             }
           },
           "409": {
-            "description": "추첨 전이거나 이미 마감함",
+            "description": "자유 수강 강좌, 추첨 전이거나 이미 마감함",
             "content": {
               "application/json": {
                 "schema": {
@@ -3475,7 +3485,7 @@
             }
           },
           "409": {
-            "description": "선발 마감 전",
+            "description": "자유 수강 강좌, 선발 마감 전",
             "content": {
               "application/json": {
                 "schema": {
@@ -6512,13 +6522,20 @@
             ],
             "description": "선택. 비었거나 공백뿐이면 없음."
           },
+          "takesApplications": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "BR-T9: `false`면 자유 수강 강좌. 빼거나 `null`이면 신청 받는 강좌다."
+          },
           "capacity": {
             "type": [
               "integer",
               "null"
             ],
             "format": "int64",
-            "description": "넣지 않았으면 `null`."
+            "description": "신청 받는 강좌의 정원. 넣지 않았으면 `null`. 자유 수강 강좌는 `null`이어야 한다."
           },
           "instructorId": {
             "type": [
@@ -6545,7 +6562,7 @@
           "termId",
           "subjectId",
           "subjectName",
-          "capacity",
+          "takesApplications",
           "schedules"
         ],
         "properties": {
@@ -6585,9 +6602,17 @@
               "null"
             ]
           },
+          "takesApplications": {
+            "type": "boolean",
+            "description": "BR-T9: `false`면 자유 수강 강좌다."
+          },
           "capacity": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32",
+            "description": "신청 받는 강좌의 정원. 자유 수강 강좌는 `null`.",
             "minimum": 0
           },
           "instructorId": {
@@ -7012,6 +7037,7 @@
           "DUPLICATE_COURSE_NUMBER",
           "COURSE_NOT_FOUND",
           "COURSE_IN_USE",
+          "COURSE_TAKES_NO_APPLICATIONS",
           "COURSE_DRAWN",
           "TERM_ENDED",
           "SELECTION_CLOSED",

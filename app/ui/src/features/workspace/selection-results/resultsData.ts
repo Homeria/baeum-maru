@@ -39,6 +39,9 @@ export function closedCoursesFrom(
   const byId = courseStatusesById(statuses);
   const items: ClosedCourseItem[] = [];
   for (const course of courses) {
+    if (!course.takesApplications) {
+      continue;
+    }
     const status = byId.get(course.id);
     if (status?.selectionStage === "closed" && status.selectionSummary) {
       items.push({ course, summary: status.selectionSummary });
@@ -98,7 +101,7 @@ export function courseScheduleSubtitle(
   showBuilding: boolean,
 ): string {
   if (course.schedules.length === 0) {
-    return `정원 ${course.capacity}명`;
+    return course.capacity !== null ? `정원 ${course.capacity}명` : "제한 없음";
   }
   const { times, room } = scheduleSummary(course.schedules, showBuilding);
   if (room !== "" && room !== "요일마다 다름") {

@@ -5,6 +5,9 @@
 pub enum CourseResultError {
     #[error("강좌를 찾지 못했습니다")]
     CourseNotFound,
+    /// BR-T9: 자유 수강 강좌는 선발하지 않아 결과가 없다.
+    #[error("자유 수강 강좌는 선발 결과가 없습니다")]
+    TakesNoApplications,
     /// 포기와 승격은 선발 마감 뒤에만 한다(BR-C3).
     #[error("선발을 마감하지 않은 강좌입니다")]
     NotClosed,

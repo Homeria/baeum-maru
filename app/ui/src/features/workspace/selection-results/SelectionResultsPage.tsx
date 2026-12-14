@@ -264,9 +264,11 @@ export function SelectionResultsPage() {
                             {badge.label}
                           </StatusPill>
                         </div>
-                        <span className={styles.courseButtonMeta}>
-                          {courseResultMeta(course.capacity, summary)}
-                        </span>
+                        {course.capacity !== null && (
+                          <span className={styles.courseButtonMeta}>
+                            {courseResultMeta(course.capacity, summary)}
+                          </span>
+                        )}
                       </button>
                     </li>
                   );

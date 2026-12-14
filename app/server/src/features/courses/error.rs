@@ -30,6 +30,9 @@ pub enum SaveCourseError {
     /// BR-T8: 같은 학기 안에서 강좌 번호는 겹치지 않는다.
     #[error("같은 학기에 같은 강좌 번호가 있습니다")]
     DuplicateNumber,
+    /// BR-T9: 신청이나 삭제 기록이 있는 강좌는 자유 수강 강좌로 바꿀 수 없다.
+    #[error("신청 기록이 있는 강좌는 자유 수강 강좌로 바꿀 수 없습니다")]
+    InUse,
     #[error("강좌를 저장하지 못했습니다: {0}")]
     Db(sqlx::Error),
 }

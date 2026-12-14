@@ -26,7 +26,11 @@ pub struct CourseRequest {
     pub level: Option<String>,
     /// 선택. 비었거나 공백뿐이면 없음.
     pub section: Option<String>,
-    /// 넣지 않았으면 `null`.
+    /// BR-T9: `false`면 자유 수강 강좌. 빼거나 `null`이면 신청 받는 강좌다.
+    #[serde(default)]
+    #[ts(optional, type = "boolean | null")]
+    pub takes_applications: Option<bool>,
+    /// 신청 받는 강좌의 정원. 넣지 않았으면 `null`. 자유 수강 강좌는 `null`이어야 한다.
     #[ts(type = "number | null")]
     pub capacity: Option<i64>,
     /// BR-I3: 선택. 정하지 않았으면 `null`. 고칠 때도 늘 보낸다(빼면 비운다).
@@ -72,6 +76,7 @@ impl CourseRequest {
             subject_id: self.subject_id,
             level: self.level.as_deref(),
             section: self.section.as_deref(),
+            takes_applications: self.takes_applications.unwrap_or(true),
             capacity: self.capacity,
             instructor_id: self.instructor_id,
             schedules,
@@ -104,7 +109,10 @@ pub struct CourseResponse {
     pub subject_name: String,
     pub level: Option<String>,
     pub section: Option<String>,
-    pub capacity: u16,
+    /// BR-T9: `false`면 자유 수강 강좌다.
+    pub takes_applications: bool,
+    /// 신청 받는 강좌의 정원. 자유 수강 강좌는 `null`.
+    pub capacity: Option<u16>,
     /// 정하지 않았으면 `null`.
     #[ts(type = "number | null")]
     pub instructor_id: Option<i64>,
@@ -152,6 +160,7 @@ impl From<CourseRecord> for CourseResponse {
             subject_name: record.subject_name,
             level: record.level,
             section: record.section,
+            takes_applications: record.takes_applications,
             capacity: record.capacity,
             instructor_id,
             instructor_name,
@@ -233,7 +242,9 @@ pub(crate) fn field_name(error: &CourseError) -> &'static str {
         CourseError::MissingSubject => "subjectId",
         CourseError::LevelTooLong => "level",
         CourseError::SectionTooLong => "section",
-        CourseError::MissingCapacity | CourseError::CapacityOutOfRange => "capacity",
+        CourseError::MissingCapacity
+        | CourseError::CapacityOutOfRange
+        | CourseError::CapacityOnOpenCourse => "capacity",
         CourseError::NoSchedule
         | CourseError::InvalidTime { .. }
         | CourseError::EndNotAfterStart { .. }

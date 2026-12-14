@@ -8,6 +8,7 @@ import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
+import { Checkbox } from "../../../components/ui/Checkbox";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
 import { duplicateInstructorNames, instructorLabel } from "../instructors";
@@ -117,7 +118,9 @@ export function CourseForm({
     values.subjectId !== initialValues.subjectId ||
     values.level !== initialValues.level ||
     values.section !== initialValues.section ||
-    values.capacity !== initialValues.capacity ||
+    values.takesApplications !== initialValues.takesApplications ||
+    ((values.takesApplications || initialValues.takesApplications) &&
+      values.capacity !== initialValues.capacity) ||
     values.instructorId !== initialValues.instructorId ||
     !schedulesEqual(values.schedules, initialValues.schedules);
 
@@ -342,53 +345,80 @@ export function CourseForm({
           />
         </div>
 
-        <div className={styles.twoCol}>
-          <div className={styles.capacityField}>
-            <div className={styles.labelRow}>
-              <label htmlFor={capacityId} className={styles.fieldLabel}>
-                정원
-              </label>
-              <span className={styles.requiredMark} aria-hidden="true">
-                *
-              </span>
+        <Checkbox
+          ref={(element) => {
+            inputs.current.takesApplications = element;
+          }}
+          label="신청 받음"
+          description="끄면 정원 없이 누구나 듣는 자유 수강 강좌가 됩니다"
+          disabled={busy}
+          checked={values.takesApplications}
+          onChange={(event) => {
+            const takesApplications = event.target.checked;
+            setValues((current) => ({ ...current, takesApplications }));
+            setErrors((current) => ({
+              ...current,
+              fields: {
+                ...current.fields,
+                takesApplications: undefined,
+                capacity: takesApplications
+                  ? current.fields.capacity
+                  : undefined,
+              },
+              form: null,
+            }));
+          }}
+        />
+
+        <div className={values.takesApplications ? styles.twoCol : undefined}>
+          {values.takesApplications && (
+            <div className={styles.capacityField}>
+              <div className={styles.labelRow}>
+                <label htmlFor={capacityId} className={styles.fieldLabel}>
+                  정원
+                </label>
+                <span className={styles.requiredMark} aria-hidden="true">
+                  *
+                </span>
+              </div>
+              <div className={styles.capacityWrap}>
+                <input
+                  ref={(element) => {
+                    inputs.current.capacity = element;
+                  }}
+                  id={capacityId}
+                  className={styles.capacityInput}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={200}
+                  required
+                  disabled={busy}
+                  placeholder="예: 20"
+                  value={values.capacity}
+                  aria-invalid={errors.fields.capacity ? true : undefined}
+                  aria-describedby={
+                    errors.fields.capacity ? capacityErrorId : undefined
+                  }
+                  onChange={(event) =>
+                    change({ capacity: event.target.value }, "capacity")
+                  }
+                />
+                <span className={styles.unitSuffix} aria-hidden="true">
+                  명
+                </span>
+              </div>
+              {errors.fields.capacity && (
+                <p
+                  id={capacityErrorId}
+                  className={styles.fieldError}
+                  role="alert"
+                >
+                  {errors.fields.capacity}
+                </p>
+              )}
             </div>
-            <div className={styles.capacityWrap}>
-              <input
-                ref={(element) => {
-                  inputs.current.capacity = element;
-                }}
-                id={capacityId}
-                className={styles.capacityInput}
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={200}
-                required
-                disabled={busy}
-                placeholder="예: 20"
-                value={values.capacity}
-                aria-invalid={errors.fields.capacity ? true : undefined}
-                aria-describedby={
-                  errors.fields.capacity ? capacityErrorId : undefined
-                }
-                onChange={(event) =>
-                  change({ capacity: event.target.value }, "capacity")
-                }
-              />
-              <span className={styles.unitSuffix} aria-hidden="true">
-                명
-              </span>
-            </div>
-            {errors.fields.capacity && (
-              <p
-                id={capacityErrorId}
-                className={styles.fieldError}
-                role="alert"
-              >
-                {errors.fields.capacity}
-              </p>
-            )}
-          </div>
+          )}
 
           <div>
             <SelectField

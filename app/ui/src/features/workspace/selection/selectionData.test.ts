@@ -257,6 +257,7 @@ describe("adjacentCourses", () => {
     subjectName,
     level: null,
     section: null,
+    takesApplications: true,
     capacity: 10,
     instructorId: null,
     instructorName: null,

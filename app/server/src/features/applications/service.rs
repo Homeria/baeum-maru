@@ -120,6 +120,16 @@ async fn submit_in(
     if !missing.is_empty() {
         return Err(SubmitError::CourseNotFound(missing));
     }
+    let open_ids = repository::open_course_ids(conn, new.term_id).await?;
+    let open: Vec<i64> = new
+        .course_ids
+        .iter()
+        .copied()
+        .filter(|id| open_ids.contains(id))
+        .collect();
+    if !open.is_empty() {
+        return Err(SubmitError::CourseTakesNoApplications(open));
+    }
     let drawn_ids = repository::drawn_course_ids(conn, new.term_id).await?;
     let closed_ids = repository::closed_course_ids(conn, new.term_id).await?;
     let (closed, drawn): (Vec<i64>, Vec<i64>) = new

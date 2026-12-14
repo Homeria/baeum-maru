@@ -66,6 +66,7 @@ fn new_course(
         subject_id: Some(subject_id),
         level,
         section: None,
+        takes_applications: true,
         capacity: Some(20),
         instructor_id: None,
         schedules,
@@ -89,6 +90,7 @@ fn numbered(subject_id: i64, number: i64, level: &str) -> NewCourse {
         subject_id: Some(subject_id),
         level: Some(level),
         section: None,
+        takes_applications: true,
         capacity: Some(20),
         instructor_id: None,
         schedules: vec![row(Weekday::Monday, None)],
@@ -120,7 +122,8 @@ async fn saves_course_with_schedules_in_weekday_order() {
             subject_name: "요가".to_owned(),
             level: Some("초급".to_owned()),
             section: None,
-            capacity: 20,
+            takes_applications: true,
+            capacity: Some(20),
             instructor: None,
             schedules: vec![
                 ScheduleRecord {

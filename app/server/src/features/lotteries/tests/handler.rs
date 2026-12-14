@@ -7,8 +7,8 @@ use sqlx::SqlitePool;
 
 use crate::infra::backup_file::name::BackupKind;
 use crate::test_support::data::{
-    insert_application, insert_course, insert_member, insert_priority_reason, insert_staff,
-    insert_subject, insert_term,
+    insert_application, insert_course, insert_member, insert_open_course, insert_priority_reason,
+    insert_staff, insert_subject, insert_term,
 };
 use crate::test_support::http::{app, app_as, from_approved_pc, get, json_body, post, put};
 
@@ -185,6 +185,30 @@ async fn no_applicants_and_missing_course() {
     assert_eq!(missing.close(router.clone()).await, StatusCode::NOT_FOUND);
     let response = get(router, &missing.lottery_uri()).await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn br_t9_open_course_has_no_lottery() {
+    let (_dir, db, router) = app().await;
+    let term_id = insert_term(&db, "2027년 1학기", "2027-03-02", "2027-06-30")
+        .await
+        .unwrap();
+    let subject_id = insert_subject(&db, "탁구", "탁구", None).await.unwrap();
+    let s = Setup {
+        course_id: insert_open_course(&db, term_id, subject_id, None)
+            .await
+            .unwrap(),
+    };
+
+    let response = get(router.clone(), &s.lottery_uri()).await;
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    let body = json_body(response).await;
+    assert_eq!(body["code"], "COURSE_TAKES_NO_APPLICATIONS");
+    assert_eq!(body["rule"], "BR-T9");
+    let (status, body) = s.draw(router.clone()).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["code"], "COURSE_TAKES_NO_APPLICATIONS");
+    assert_eq!(s.close(router).await, StatusCode::CONFLICT);
 }
 
 /// 접수한 순서로 `count`건의 신청에 자리 보장 사유를 붙인다. 붙인 신청 id를 돌려준다.

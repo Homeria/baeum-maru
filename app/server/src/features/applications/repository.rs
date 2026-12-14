@@ -120,7 +120,8 @@ pub async fn list_for_member(
         .collect())
 }
 
-/// `term_id` 학기의 모든 강좌의 인원. 신청이 없는 강좌는 0명. 강좌 id 순서.
+/// `term_id` 학기의 신청 받는 강좌의 인원. 신청이 없는 강좌는 0명이고, 자유 수강 강좌(BR-T9)는 뺀다.
+/// 강좌 id 순서.
 pub(super) async fn counts_in_term(
     conn: &mut SqliteConnection,
     term_id: i64,
@@ -135,7 +136,7 @@ pub(super) async fn counts_in_term(
          FROM courses c
          LEFT JOIN applications a ON a.course_id = c.id AND a.status IN ",
         valid_statuses!(),
-        " WHERE c.term_id = ? GROUP BY c.id ORDER BY c.id"
+        " WHERE c.term_id = ? AND c.takes_applications = 1 GROUP BY c.id ORDER BY c.id"
     ))
     .bind(term_id)
     .fetch_all(conn)
@@ -152,9 +153,9 @@ pub(super) async fn additional_outcome_for(
         .map_err(|error| match error {
             CourseResultError::Db(error) => error,
             // 위에서 같은 트랜잭션으로 마감한 강좌임을 확인했다
-            CourseResultError::CourseNotFound | CourseResultError::NotClosed => {
-                decode_error("마감한 강좌의 선발 결과가 없습니다")
-            }
+            CourseResultError::CourseNotFound
+            | CourseResultError::TakesNoApplications
+            | CourseResultError::NotClosed => decode_error("마감한 강좌의 선발 결과가 없습니다"),
         })?;
     Ok(next_additional(&result))
 }
@@ -391,6 +392,17 @@ pub(super) async fn term_courses(
         course.schedules.push(schedule);
     }
     Ok(courses)
+}
+
+/// `term_id` 학기의 자유 수강 강좌들(BR-T9). 신청을 받지 않는다.
+pub(super) async fn open_course_ids(
+    conn: &mut SqliteConnection,
+    term_id: i64,
+) -> Result<Vec<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT id FROM courses WHERE term_id = ? AND takes_applications = 0")
+        .bind(term_id)
+        .fetch_all(conn)
+        .await
 }
 
 /// `term_id` 학기에서 추첨한(취소되지 않은 추첨 기록이 있는) 강좌들. 마감한 강좌도 들어간다.

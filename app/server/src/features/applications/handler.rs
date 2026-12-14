@@ -72,7 +72,8 @@ where
         )
 }
 
-/// 이 학기의 모든 강좌의 신청 인원, 선발 단계, 마감한 강좌의 결과 인원. 학기가 없으면 404.
+/// 이 학기의 신청 받는 강좌의 신청 인원, 선발 단계, 마감한 강좌의 결과 인원. 자유 수강 강좌는 없다.
+/// 학기가 없으면 404.
 #[utoipa::path(
     get,
     path = "/api/terms/{term_id}/course-statuses",
@@ -151,7 +152,7 @@ async fn list_applications(
         (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
         (status = 403, description = "권한 없음 (규칙 예외 사유, 우선 배정 사유를 적을 때는 그 권한도)", body = ErrorResponse),
         (status = 404, description = "학기, 회원, 강좌가 없음", body = ErrorResponse),
-        (status = 409, description = "추첨한 강좌, 끝난 학기, 신청 규칙 위반 (RULES_BROKEN과 violations, BR-A5)", body = ErrorResponse),
+        (status = 409, description = "자유 수강 강좌, 추첨한 강좌, 끝난 학기, 신청 규칙 위반 (RULES_BROKEN과 violations, BR-A5)", body = ErrorResponse),
         (status = 422, description = "입력 칸이 틀림 (fields)", body = ErrorResponse),
         (status = 500, description = "서버 오류", body = ErrorResponse),
     ),
@@ -221,7 +222,7 @@ async fn submit_applications(
         (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
         (status = 403, description = "권한 없음", body = ErrorResponse),
         (status = 404, description = "학기나 강좌가 없음", body = ErrorResponse),
-        (status = 409, description = "회원번호가 겹침, 추첨한 강좌, 끝난 학기, 신청 규칙 위반 (RULES_BROKEN)", body = ErrorResponse),
+        (status = 409, description = "회원번호가 겹침, 자유 수강 강좌, 추첨한 강좌, 끝난 학기, 신청 규칙 위반 (RULES_BROKEN)", body = ErrorResponse),
         (status = 422, description = "회원 칸이나 신청 칸이 틀림 (fields)", body = ErrorResponse),
         (status = 500, description = "서버 오류", body = ErrorResponse),
     ),
@@ -456,6 +457,7 @@ impl From<SubmitError> for ApiError {
         match error {
             SubmitError::MemberNotFound => ApiError::MemberNotFound,
             SubmitError::CourseNotFound(_) => ApiError::CourseNotFound,
+            SubmitError::CourseTakesNoApplications(_) => ApiError::CourseTakesNoApplications,
             SubmitError::CourseDrawn(_) => ApiError::CourseDrawn,
             SubmitError::TermEnded(_) => ApiError::TermEnded,
             // 화면은 목록에서 고른 사유만, 추가 신청이 아닌 강좌에만 보낸다. 그 사이 사유가

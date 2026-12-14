@@ -64,13 +64,17 @@ export function IntakePage() {
     termEnded,
   } = useTermApplicationData(selectedTermId);
 
+  const courseItems = (courses.data?.items ?? []).filter(
+    (course) => course.takesApplications,
+  );
+
   const duplicateCheck = useDuplicateMemberCheck(values, canIntake);
 
   const submit = useIntakeSubmit({
     termId,
     priorities,
     canAssign,
-    courses: courses.data?.items ?? [],
+    courses: courseItems,
     onResetForm: () => {
       setErrors(NO_FORM_ERRORS);
       setValues(EMPTY_MEMBER_FORM);
@@ -259,7 +263,7 @@ export function IntakePage() {
           ) : courses.data && courseCounts ? (
             <CourseSlotList
               key={current.id}
-              courses={courses.data.items}
+              courses={courseItems}
               counts={courseCounts}
               stages={stages}
               additional={additional}
@@ -329,7 +333,7 @@ export function IntakePage() {
       {submit.violations && courses.data && (
         <RuleViolationDialog
           violations={submit.violations}
-          courses={courses.data.items}
+          courses={courseItems}
           memberLabel={
             values.name.trim() || values.memberNo.trim()
               ? `${values.name.trim() || "새 회원"}${values.memberNo.trim() ? ` (${values.memberNo.trim()})` : ""}`

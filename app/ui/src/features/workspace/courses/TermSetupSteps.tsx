@@ -28,7 +28,9 @@ function courseDescription(
     summary.times,
     summary.room,
     instructor.length > 0 ? instructor : "강사 -",
-    `정원 ${course.capacity}명`,
+    course.takesApplications && course.capacity !== null
+      ? `정원 ${course.capacity}명`
+      : "제한 없음",
   ]
     .filter((part) => part.length > 0)
     .join(" · ");

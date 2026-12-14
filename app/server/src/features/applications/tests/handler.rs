@@ -7,8 +7,8 @@ use sqlx::SqlitePool;
 
 use crate::test_support::data::{
     DrawnCourse, insert_application, insert_course, insert_drawn_course, insert_lottery_run,
-    insert_member, insert_priority_reason, insert_schedule, insert_staff, insert_subject,
-    insert_term,
+    insert_member, insert_open_course, insert_priority_reason, insert_schedule, insert_staff,
+    insert_subject, insert_term,
 };
 use crate::test_support::http::{app, app_as, delete_with_body, get, json_body, post, put};
 
@@ -171,6 +171,30 @@ async fn br_l3_drawn_course_is_conflict() {
     let body = json_body(response).await;
     assert_eq!(body["code"], "COURSE_DRAWN");
     assert_eq!(body["rule"], "BR-L3");
+}
+
+#[tokio::test]
+async fn br_t9_open_course_takes_no_application() {
+    let (_dir, db, router) = app().await;
+    let s = setup(&db).await;
+    let tennis = insert_subject(&db, "탁구", "탁구", None).await.unwrap();
+    let open = insert_open_course(&db, s.term_id, tennis, None)
+        .await
+        .unwrap();
+
+    // 함께 고른 다른 강좌도 저장하지 않는다
+    let response = post(
+        router.clone(),
+        &s.uri(),
+        &s.body(&[s.yoga_basic, open], None),
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    let body = json_body(response).await;
+    assert_eq!(body["code"], "COURSE_TAKES_NO_APPLICATIONS");
+    assert_eq!(body["rule"], "BR-T9");
+    assert_eq!(s.list(router).await["items"], json!([]));
 }
 
 #[tokio::test]

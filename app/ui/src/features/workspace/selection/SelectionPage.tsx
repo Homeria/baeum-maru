@@ -95,7 +95,9 @@ export function SelectionPage({
   }
 
   const failure = courses.error ?? statuses.error;
-  const courseItems = courses.data?.items ?? [];
+  const courseItems = (courses.data?.items ?? []).filter(
+    (course) => course.takesApplications,
+  );
   const statusMap = courseStatusesById(statuses.data?.items ?? []);
 
   const remainingCourses = courseItems.filter((course) => {
@@ -305,7 +307,9 @@ export function SelectionPage({
                             </StatusPill>
                           </div>
                           <span className={styles.courseItemMeta}>
-                            {count} / {course.capacity}명 · 우선 {guaranteed}
+                            {course.capacity !== null
+                              ? `${count} / ${course.capacity}명 · 우선 ${guaranteed}`
+                              : `우선 ${guaranteed}`}
                           </span>
                         </button>
                       </li>

@@ -172,7 +172,8 @@ pub fn next_additional(result: &CourseResult) -> AdditionalOutcome {
 ///
 /// # Errors
 ///
-/// 강좌가 없으면 [`CourseResultError::CourseNotFound`], 마감 전이면 [`CourseResultError::NotClosed`].
+/// 강좌가 없으면 [`CourseResultError::CourseNotFound`], 자유 수강 강좌(BR-T9)면
+/// [`CourseResultError::TakesNoApplications`], 마감 전이면 [`CourseResultError::NotClosed`].
 pub async fn course_result(
     pool: &SqlitePool,
     course_id: i64,
@@ -186,7 +187,7 @@ pub(crate) async fn course_result_in(
     conn: &mut SqliteConnection,
     course_id: i64,
 ) -> Result<CourseResult, CourseResultError> {
-    let course: Option<(i64, bool, bool)> = sqlx::query_as(
+    let course: Option<(Option<i64>, bool, bool)> = sqlx::query_as(
         "SELECT c.capacity, t.confirmation_required,
                 EXISTS (SELECT 1 FROM selection_closures s WHERE s.course_id = c.id)
          FROM courses c JOIN terms t ON t.id = c.term_id
@@ -197,6 +198,9 @@ pub(crate) async fn course_result_in(
     .await?;
     let Some((capacity, confirmation_required, closed)) = course else {
         return Err(CourseResultError::CourseNotFound);
+    };
+    let Some(capacity) = capacity else {
+        return Err(CourseResultError::TakesNoApplications);
     };
     // 마감은 추첨 기록이 있어야 할 수 있다(lotteries::close)
     let run = match (closed, active_run(&mut *conn, course_id).await?) {

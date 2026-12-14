@@ -23,6 +23,9 @@ pub enum CourseError {
     /// 정원이 고를 수 있는 범위 밖이다.
     #[error("정원은 1명부터 200명까지입니다")]
     CapacityOutOfRange,
+    /// BR-T9: 자유 수강 강좌에 정원을 넣었다.
+    #[error("자유 수강 강좌는 정원을 비워 둡니다")]
+    CapacityOnOpenCourse,
     /// BR-T4: 수업 시간이 한 줄도 없다.
     #[error("수업 시간을 한 줄 이상 넣어 주세요")]
     NoSchedule,

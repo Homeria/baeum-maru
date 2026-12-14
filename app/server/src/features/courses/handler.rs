@@ -344,6 +344,7 @@ impl From<SaveCourseError> for ApiError {
             }
             SaveCourseError::Duplicate => ApiError::DuplicateCourse,
             SaveCourseError::DuplicateNumber => ApiError::DuplicateCourseNumber,
+            SaveCourseError::InUse => ApiError::CourseInUseForOpen,
             SaveCourseError::Db(error) => ApiError::internal(error),
         }
     }

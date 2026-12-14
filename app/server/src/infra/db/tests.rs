@@ -1168,3 +1168,105 @@ async fn keeps_only_one_organization() {
 
     assert!(insert(2).await.is_err());
 }
+
+/// 자유 수강 강좌(BR-T9) 바로 앞의 구조 변경.
+const BEFORE_OPEN_COURSE: i64 = 20261214090000;
+
+#[tokio::test]
+async fn br_t9_migration_keeps_courses_and_their_links() {
+    let dir = tempfile::tempdir().unwrap();
+    let options = SqliteConnectOptions::new()
+        .filename(file(dir.path()))
+        .create_if_missing(true)
+        .foreign_keys(true);
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(options)
+        .await
+        .unwrap();
+    MIGRATOR.run_to(BEFORE_OPEN_COURSE, &pool).await.unwrap();
+    // 옛 구조에 강좌 둘과 수업 시간, 한 강좌에 신청
+    let term_id = insert_term(&pool, "2027-1", "2027-03-02", "2027-06-30")
+        .await
+        .unwrap();
+    let subject_id = insert_subject(&pool, "요가", "요가", None).await.unwrap();
+    let applied = insert_course(&pool, term_id, subject_id, Some("초급"), None)
+        .await
+        .unwrap();
+    let empty = insert_course(&pool, term_id, subject_id, Some("중급"), None)
+        .await
+        .unwrap();
+    insert_schedule(&pool, applied, 1, 600, 660, None)
+        .await
+        .unwrap();
+    insert_schedule(&pool, empty, 2, 600, 660, None)
+        .await
+        .unwrap();
+    let member_id = insert_member(&pool, "00001").await.unwrap();
+    let staff_id = insert_staff(&pool, "직원1", "staff", None).await.unwrap();
+    insert_application(&pool, member_id, applied, "submitted", staff_id)
+        .await
+        .unwrap();
+
+    MIGRATOR.run(&pool).await.unwrap();
+
+    // 강좌는 그대로 신청 받는 강좌이고 정원도 남는다
+    let courses: Vec<(i64, i64, Option<i64>)> =
+        sqlx::query_as("SELECT id, takes_applications, capacity FROM courses ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(courses, [(applied, 1, Some(20)), (empty, 1, Some(20))]);
+    // 외래 키 검사가 다시 켜졌고, 옮긴 뒤에도 어긋난 연결이 없다
+    let foreign_keys = "SELECT CAST(foreign_keys AS TEXT) FROM pragma_foreign_keys";
+    assert_eq!(text(&pool, foreign_keys).await, "1");
+    let broken: Vec<(String,)> = sqlx::query_as("SELECT \"table\" FROM pragma_foreign_key_check")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert!(broken.is_empty(), "{broken:?}");
+    // 신청이 있는 강좌는 여전히 지울 수 없고(BR-T6), 지운 강좌의 수업 시간은 함께 지워진다
+    let in_use = sqlx::query("DELETE FROM courses WHERE id = ?")
+        .bind(applied)
+        .execute(&pool)
+        .await
+        .unwrap_err();
+    assert!(is_foreign_key_violation(&in_use), "{in_use}");
+    sqlx::query("DELETE FROM courses WHERE id = ?")
+        .bind(empty)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let schedules: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM course_schedules")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(schedules, 1);
+}
+
+#[tokio::test]
+async fn br_t9_open_course_has_no_capacity() {
+    let (_dir, pool) = open_temp().await;
+    let term_id = insert_term(&pool, "2027-1", "2027-03-02", "2027-06-30")
+        .await
+        .unwrap();
+    let subject_id = insert_subject(&pool, "탁구", "탁구", None).await.unwrap();
+    let insert = |takes_applications: i64, capacity: Option<i64>, level: &'static str| {
+        sqlx::query(
+            "INSERT INTO courses (term_id, subject_id, level, takes_applications, capacity, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(term_id)
+        .bind(subject_id)
+        .bind(level)
+        .bind(takes_applications)
+        .bind(capacity)
+        .bind(NOW)
+        .bind(NOW)
+        .execute(&pool)
+    };
+
+    insert(0, None, "개방").await.unwrap();
+    assert!(insert(0, Some(20), "개방2").await.is_err());
+    assert!(insert(1, None, "초급").await.is_err());
+}

@@ -46,6 +46,7 @@ const SAMPLE_COURSES: CourseResponse[] = [
     subjectName: "서예",
     level: "초급",
     section: "1반",
+    takesApplications: true,
     capacity: 2,
     instructorId: null,
     instructorName: null,
@@ -66,6 +67,7 @@ const SAMPLE_COURSES: CourseResponse[] = [
     subjectName: "노래교실",
     level: null,
     section: "A반",
+    takesApplications: true,
     capacity: 15,
     instructorId: null,
     instructorName: null,
@@ -300,6 +302,7 @@ test("참관 모드에서 강좌를 추첨·마감해도 마감 탭으로 넘어
     subjectName: "탁구",
     level: "중급",
     section: null,
+    takesApplications: true,
     capacity: 10,
     instructorId: null,
     instructorName: null,
@@ -422,4 +425,23 @@ test("참관 모드 상단 강좌 선택 상자로 다른 강좌로 이동하고
       name: "다음 강좌: 서예 초급 1반 >",
     }),
   ).toBeEnabled();
+});
+
+test("자유 수강 강좌는 추첨 탭 목록에서 뺀다 (BR-T9)", async () => {
+  const openCourse: CourseResponse = {
+    ...SAMPLE_COURSES[1],
+    id: 102,
+    subjectName: "탁구",
+    level: null,
+    section: null,
+    takesApplications: false,
+    capacity: null,
+  };
+  vi.mocked(listCourses).mockResolvedValue({
+    items: [...SAMPLE_COURSES, openCourse],
+  });
+
+  renderPage(true);
+  expect(await screen.findByText("서예 초급 1반")).toBeInTheDocument();
+  expect(screen.queryByText("탁구")).not.toBeInTheDocument();
 });

@@ -68,6 +68,7 @@ describe("courseFormValuesFrom과 toCourseRequest", () => {
       subjectId: null,
       level: "",
       section: "",
+      takesApplications: true,
       capacity: null,
       instructorId: null,
       schedules: [{ weekday: 1, start: "", end: "", roomId: null }],
@@ -83,6 +84,7 @@ describe("courseFormValuesFrom과 toCourseRequest", () => {
       subjectName: "서예",
       level: "초급",
       section: "A반",
+      takesApplications: true,
       capacity: 15,
       instructorId: 7,
       instructorName: "박서예",
@@ -93,6 +95,7 @@ describe("courseFormValuesFrom과 toCourseRequest", () => {
     });
 
     expect(values.number).toBe("101");
+    expect(values.takesApplications).toBe(true);
     expect(values.schedules).toEqual([
       { key: 1, weekdays: [1, 3], start: "10:00", end: "11:30", roomId: "3" },
     ]);
@@ -102,6 +105,7 @@ describe("courseFormValuesFrom과 toCourseRequest", () => {
       subjectId: 2,
       level: "초급",
       section: "A반",
+      takesApplications: true,
       capacity: 15,
       instructorId: 7,
       schedules: [
@@ -111,6 +115,30 @@ describe("courseFormValuesFrom과 toCourseRequest", () => {
     });
 
     expect(toCourseRequest({ ...values, number: "" }).number).toBeNull();
+  });
+
+  test("자유 수강 강좌는 신청 받음이 거짓이고 정원을 null로 보낸다 (BR-T9)", () => {
+    const openValues = courseFormValuesFrom({
+      id: 2,
+      termId: 1,
+      number: 203,
+      subjectId: 5,
+      subjectName: "탁구",
+      level: null,
+      section: null,
+      takesApplications: false,
+      capacity: null,
+      instructorId: null,
+      instructorName: null,
+      schedules: [schedule(2, "15:00", "17:00", ROOM_201)],
+    });
+
+    expect(openValues.takesApplications).toBe(false);
+    expect(openValues.capacity).toBe("");
+    expect(toCourseRequest({ ...openValues, capacity: "20" })).toMatchObject({
+      takesApplications: false,
+      capacity: null,
+    });
   });
 });
 
@@ -123,6 +151,7 @@ describe("findRoomScheduleConflicts", () => {
     subjectName: "한국화",
     level: "중급",
     section: null,
+    takesApplications: true,
     capacity: 15,
     instructorId: null,
     instructorName: null,

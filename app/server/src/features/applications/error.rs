@@ -12,6 +12,9 @@ pub enum SubmitError {
     /// 고른 강좌가 그 학기에 없다. 그 사이 지워졌거나 다른 학기의 강좌다.
     #[error("이 학기에 없는 강좌를 골랐습니다")]
     CourseNotFound(Vec<i64>),
+    /// BR-T9: 자유 수강 강좌는 신청을 받지 않는다. 고른 강좌 가운데 그런 강좌들.
+    #[error("자유 수강 강좌는 신청을 받지 않습니다")]
+    CourseTakesNoApplications(Vec<i64>),
     /// BR-L3: 추첨한 강좌는 선발 마감 전까지 새 신청을 받지 않는다. 고른 강좌 가운데 그런 강좌들.
     #[error("추첨한 강좌는 선발 마감 전까지 새 신청을 받지 않습니다")]
     CourseDrawn(Vec<i64>),

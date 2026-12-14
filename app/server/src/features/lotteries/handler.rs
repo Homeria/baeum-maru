@@ -14,7 +14,7 @@ use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
 use super::dto::CourseLotteryResponse;
-use super::error::{CloseSelectionError, RunLotteryError};
+use super::error::{CloseSelectionError, CourseLotteryError, RunLotteryError};
 use super::repository;
 use super::service;
 use crate::features::auth::middleware::{Client, CurrentStaff};
@@ -56,6 +56,7 @@ where
         (status = 200, body = CourseLotteryResponse),
         (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
         (status = 404, description = "강좌가 없음", body = ErrorResponse),
+        (status = 409, description = "자유 수강 강좌 (BR-T9)", body = ErrorResponse),
         (status = 500, description = "서버 오류", body = ErrorResponse),
     ),
 )]
@@ -82,7 +83,7 @@ async fn get_lottery(
         (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
         (status = 403, description = "권한 없음, 호스트 PC가 아님 (BR-L6)", body = ErrorResponse),
         (status = 404, description = "강좌가 없음", body = ErrorResponse),
-        (status = 409, description = "선발을 마감함, 신청자가 없음, 우선 배정이 정원을 넘음", body = ErrorResponse),
+        (status = 409, description = "자유 수강 강좌, 선발을 마감함, 신청자가 없음, 우선 배정이 정원을 넘음", body = ErrorResponse),
         (status = 500, description = "서버 오류", body = ErrorResponse),
     ),
 )]
@@ -108,6 +109,7 @@ async fn run_lottery(
         .await
         .map_err(|error| match error {
             RunLotteryError::CourseNotFound => ApiError::CourseNotFound,
+            RunLotteryError::TakesNoApplications => ApiError::CourseTakesNoApplications,
             RunLotteryError::Closed => ApiError::SelectionClosed,
             RunLotteryError::NoApplicants => ApiError::NoApplicants,
             RunLotteryError::OverCapacity { .. } => ApiError::PriorityOverCapacity,
@@ -128,7 +130,7 @@ async fn run_lottery(
         (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
         (status = 403, description = "권한 없음, 호스트 PC가 아님 (BR-L6)", body = ErrorResponse),
         (status = 404, description = "강좌가 없음", body = ErrorResponse),
-        (status = 409, description = "추첨 전이거나 이미 마감함", body = ErrorResponse),
+        (status = 409, description = "자유 수강 강좌, 추첨 전이거나 이미 마감함", body = ErrorResponse),
         (status = 500, description = "서버 오류", body = ErrorResponse),
     ),
 )]
@@ -152,6 +154,7 @@ async fn close_selection(
         .await
         .map_err(|error| match error {
             CloseSelectionError::CourseNotFound => ApiError::CourseNotFound,
+            CloseSelectionError::TakesNoApplications => ApiError::CourseTakesNoApplications,
             CloseSelectionError::NotDrawn => ApiError::NotDrawn,
             CloseSelectionError::AlreadyClosed => ApiError::SelectionClosed,
             CloseSelectionError::Db(error) => ApiError::internal(error),
@@ -168,8 +171,11 @@ async fn lottery_response(
 ) -> Result<CourseLotteryResponse, ApiError> {
     let lottery = repository::course_lottery(db, course_id)
         .await
-        .map_err(ApiError::internal)?
-        .ok_or(ApiError::CourseNotFound)?;
+        .map_err(|error| match error {
+            CourseLotteryError::CourseNotFound => ApiError::CourseNotFound,
+            CourseLotteryError::TakesNoApplications => ApiError::CourseTakesNoApplications,
+            CourseLotteryError::Db(error) => ApiError::internal(error),
+        })?;
     Ok(CourseLotteryResponse {
         capacity: lottery.capacity.value(),
         stage: lottery.stage.into(),

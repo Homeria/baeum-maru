@@ -8,6 +8,7 @@ use baeum_domain::{Capacity, LotterySeed, LotteryVersion, Personal};
 use sqlx::{SqliteConnection, SqlitePool};
 use time::OffsetDateTime;
 
+use super::error::CourseLotteryError;
 use crate::infra::db::{decode_error, timestamp_text};
 
 /// 강좌 한 줄에서 선발 단계를 읽는 SELECT 칸. 강좌 테이블은 `c`.
@@ -68,7 +69,7 @@ pub struct CourseLottery {
     pub selected_count: usize,
 }
 
-/// `term_id` 학기 강좌마다 선발 단계. 강좌 id 순.
+/// `term_id` 학기의 신청 받는 강좌마다 선발 단계. 자유 수강 강좌(BR-T9)는 뺀다. 강좌 id 순.
 pub(crate) async fn stages_in_term(
     conn: &mut SqliteConnection,
     term_id: i64,
@@ -76,7 +77,7 @@ pub(crate) async fn stages_in_term(
     let rows: Vec<StageRow> = sqlx::query_as(concat!(
         "SELECT c.id AS course_id, ",
         stage_columns!(),
-        " FROM courses c WHERE c.term_id = ? ORDER BY c.id"
+        " FROM courses c WHERE c.term_id = ? AND c.takes_applications = 1 ORDER BY c.id"
     ))
     .bind(term_id)
     .fetch_all(conn)
@@ -90,16 +91,18 @@ pub(crate) async fn stages_in_term(
         .collect())
 }
 
-/// 강좌 하나의 추첨 화면. 강좌가 없으면 `None`.
+/// 강좌 하나의 추첨 화면.
 pub async fn course_lottery(
     pool: &SqlitePool,
     course_id: i64,
-) -> Result<Option<CourseLottery>, sqlx::Error> {
+) -> Result<CourseLottery, CourseLotteryError> {
     let mut conn = pool.acquire().await?;
-    let Some(course) = course_row(&mut conn, course_id).await? else {
-        return Ok(None);
+    let course = course_row(&mut conn, course_id)
+        .await?
+        .ok_or(CourseLotteryError::CourseNotFound)?;
+    let Some(capacity) = course.capacity()? else {
+        return Err(CourseLotteryError::TakesNoApplications);
     };
-    let capacity = course.capacity()?;
     let stage = course.stage();
 
     let (entrants, selected_count) = match active_run(&mut conn, course_id).await? {
@@ -144,12 +147,12 @@ pub async fn course_lottery(
         }
     };
 
-    Ok(Some(CourseLottery {
+    Ok(CourseLottery {
         capacity,
         stage,
         entrants: entrants.into_iter().map(Entrant::from).collect(),
         selected_count,
-    }))
+    })
 }
 
 /// 강좌의 접수됨 신청과 자리 보장 사유가 붙었는지. 접수한 순서.
@@ -283,14 +286,19 @@ fn stage_of(drawn: bool, closed: bool) -> SelectionStage {
 
 #[derive(sqlx::FromRow)]
 pub(super) struct CourseRow {
-    capacity: i64,
+    /// 자유 수강 강좌(BR-T9)는 `None`.
+    capacity: Option<i64>,
     drawn: bool,
     closed: bool,
 }
 
 impl CourseRow {
-    pub(super) fn capacity(&self) -> Result<Capacity, sqlx::Error> {
-        Capacity::new(self.capacity).map_err(|_| decode_error("정원이 범위 밖입니다"))
+    /// 정원. 자유 수강 강좌(BR-T9)는 `None`이다.
+    pub(super) fn capacity(&self) -> Result<Option<Capacity>, sqlx::Error> {
+        self.capacity
+            .map(Capacity::new)
+            .transpose()
+            .map_err(|_| decode_error("정원이 범위 밖입니다"))
     }
 
     pub(super) fn stage(&self) -> SelectionStage {

@@ -6,8 +6,8 @@ use serde_json::{Value, json};
 use sqlx::SqlitePool;
 
 use crate::test_support::data::{
-    insert_application, insert_course, insert_drawn_course, insert_member, insert_priority_reason,
-    insert_staff, insert_subject, insert_term,
+    insert_application, insert_course, insert_drawn_course, insert_member, insert_open_course,
+    insert_priority_reason, insert_staff, insert_subject, insert_term,
 };
 use crate::test_support::http::{app, app_as, get, json_body, post};
 
@@ -154,4 +154,29 @@ async fn unknown_term_is_not_found() {
 
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     assert_eq!(json_body(response).await["code"], "TERM_NOT_FOUND");
+}
+
+#[tokio::test]
+async fn br_t9_open_course_has_no_status() {
+    let (_dir, db, router) = app_as("read_only").await;
+    let term_id = insert_term(&db, "2027년 1학기", "2027-03-02", "2027-06-30")
+        .await
+        .unwrap();
+    let tennis = insert_subject(&db, "탁구", "탁구", None).await.unwrap();
+    let taking = insert_course(&db, term_id, tennis, Some("초급"), None)
+        .await
+        .unwrap();
+    insert_open_course(&db, term_id, tennis, None)
+        .await
+        .unwrap();
+
+    let body = statuses(router, term_id).await;
+
+    let ids: Vec<&Value> = body["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| &item["courseId"])
+        .collect();
+    assert_eq!(ids, [&json!(taking)]);
 }

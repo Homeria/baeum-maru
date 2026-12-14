@@ -12,6 +12,7 @@ const SAMPLE_COURSES: CourseResponse[] = [
     subjectName: "서예",
     level: "초급",
     section: "A반",
+    takesApplications: true,
     capacity: 15,
     instructorId: 100,
     instructorName: "박서예",
@@ -38,6 +39,7 @@ const SAMPLE_COURSES: CourseResponse[] = [
     subjectName: "라인댄스",
     level: null,
     section: null,
+    takesApplications: true,
     capacity: 20,
     instructorId: null,
     instructorName: null,
@@ -138,5 +140,24 @@ describe("buildTimetableGrid", () => {
     expect(grid.cells.get("17:00")?.get(7)?.[0]?.roomAndInstructor).toBe(
       "강의실 없음 · 박서예",
     );
+  });
+
+  test("자유 수강 강좌는 정원 자리에 제한 없음으로 표시하고 중립 카드 상태를 쓴다", () => {
+    const openCourse: CourseResponse = {
+      ...SAMPLE_COURSES[1],
+      id: 4,
+      subjectName: "탁구",
+      takesApplications: false,
+      capacity: null,
+    };
+
+    const grid = buildTimetableGrid([openCourse], new Map(), false);
+    const card = grid.cells.get("13:00")?.get(2)?.[0];
+    expect(card).toMatchObject({
+      title: "탁구",
+      ratioLabel: "제한 없음",
+      hasStatus: false,
+      overCapacity: false,
+    });
   });
 });

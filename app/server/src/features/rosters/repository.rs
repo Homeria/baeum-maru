@@ -111,7 +111,9 @@ pub async fn term_roster(
             .map_err(|error| match error {
                 CourseResultError::Db(error) => error,
                 // 위에서 마감한 강좌만 골랐다
-                CourseResultError::CourseNotFound | CourseResultError::NotClosed => {
+                CourseResultError::CourseNotFound
+                | CourseResultError::TakesNoApplications
+                | CourseResultError::NotClosed => {
                     decode_error("마감한 강좌의 결과를 읽지 못했습니다")
                 }
             })?;

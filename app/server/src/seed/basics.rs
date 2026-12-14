@@ -76,7 +76,8 @@ pub struct CourseSpec {
     pub subject: &'static str,
     level: Option<&'static str>,
     section: Option<&'static str>,
-    capacity: u16,
+    /// 정원. `None`이면 신청을 받지 않는 자유 수강 강좌다(BR-T9).
+    capacity: Option<u16>,
     /// [`INSTRUCTORS`]에서의 자리. 강사를 정하지 않은 강좌도 둔다(BR-I3).
     instructor: Option<usize>,
     schedules: &'static [(Weekday, &'static str, &'static str, &'static str)],
@@ -85,13 +86,14 @@ pub struct CourseSpec {
 }
 
 /// 정원은 5명부터 30명까지. 주 2회 강좌, 같은 과목의 여러 수준·반이 섞여 있다.
-pub const COURSES: [CourseSpec; 12] = [
+/// 마지막 강좌는 신청 없이 듣는 자유 수강 강좌다(BR-T9).
+pub const COURSES: [CourseSpec; 13] = [
     CourseSpec {
         number: Some(101),
         subject: "요가",
         level: Some("초급"),
         section: Some("1반"),
-        capacity: 20,
+        capacity: Some(20),
         instructor: Some(0),
         schedules: &[
             (Monday, "09:00", "10:30", "다목적실"),
@@ -104,7 +106,7 @@ pub const COURSES: [CourseSpec; 12] = [
         subject: "요가",
         level: Some("초급"),
         section: Some("2반"),
-        capacity: 20,
+        capacity: Some(20),
         instructor: Some(0),
         schedules: &[
             (Tuesday, "09:00", "10:30", "다목적실"),
@@ -117,7 +119,7 @@ pub const COURSES: [CourseSpec; 12] = [
         subject: "요가",
         level: Some("중급"),
         section: None,
-        capacity: 15,
+        capacity: Some(15),
         instructor: Some(1),
         schedules: &[(Friday, "09:00", "10:30", "다목적실")],
         demand: 15,
@@ -127,7 +129,7 @@ pub const COURSES: [CourseSpec; 12] = [
         subject: "라인댄스",
         level: None,
         section: None,
-        capacity: 30,
+        capacity: Some(30),
         instructor: Some(2),
         schedules: &[(Tuesday, "13:00", "14:30", "체력단련실")],
         demand: 45,
@@ -137,7 +139,7 @@ pub const COURSES: [CourseSpec; 12] = [
         subject: "탁구",
         level: Some("초급"),
         section: None,
-        capacity: 12,
+        capacity: Some(12),
         instructor: None,
         schedules: &[
             (Wednesday, "14:00", "16:00", "체력단련실"),
@@ -150,7 +152,7 @@ pub const COURSES: [CourseSpec; 12] = [
         subject: "노래교실",
         level: None,
         section: None,
-        capacity: 30,
+        capacity: Some(30),
         instructor: Some(3),
         schedules: &[(Thursday, "10:00", "12:00", "강당")],
         demand: 30,
@@ -160,7 +162,7 @@ pub const COURSES: [CourseSpec; 12] = [
         subject: "하모니카",
         level: Some("초급"),
         section: None,
-        capacity: 10,
+        capacity: Some(10),
         instructor: None,
         schedules: &[(Monday, "13:00", "14:30", "음악실")],
         demand: 0,
@@ -170,7 +172,7 @@ pub const COURSES: [CourseSpec; 12] = [
         subject: "서예",
         level: None,
         section: None,
-        capacity: 15,
+        capacity: Some(15),
         instructor: Some(4),
         schedules: &[(Tuesday, "10:00", "12:00", "201호")],
         demand: 18,
@@ -180,7 +182,7 @@ pub const COURSES: [CourseSpec; 12] = [
         subject: "수채화",
         level: Some("초급"),
         section: None,
-        capacity: 12,
+        capacity: Some(12),
         instructor: Some(4),
         schedules: &[(Wednesday, "10:00", "12:00", "202호")],
         demand: 5,
@@ -190,7 +192,7 @@ pub const COURSES: [CourseSpec; 12] = [
         subject: "스마트폰 활용",
         level: Some("기초"),
         section: None,
-        capacity: 20,
+        capacity: Some(20),
         instructor: Some(1),
         schedules: &[(Monday, "10:00", "11:30", "101호")],
         demand: 33,
@@ -200,7 +202,7 @@ pub const COURSES: [CourseSpec; 12] = [
         subject: "스마트폰 활용",
         level: Some("심화"),
         section: None,
-        capacity: 5,
+        capacity: Some(5),
         instructor: Some(1),
         schedules: &[(Thursday, "13:00", "14:30", "101호")],
         demand: 9,
@@ -210,10 +212,23 @@ pub const COURSES: [CourseSpec; 12] = [
         subject: "영어 회화",
         level: None,
         section: None,
-        capacity: 10,
+        capacity: Some(10),
         instructor: None,
         schedules: &[(Friday, "13:00", "14:30", "102호")],
         demand: 10,
+    },
+    CourseSpec {
+        number: Some(203),
+        subject: "탁구",
+        level: None,
+        section: None,
+        capacity: None,
+        instructor: None,
+        schedules: &[
+            (Tuesday, "15:00", "17:00", "체력단련실"),
+            (Thursday, "15:00", "17:00", "체력단련실"),
+        ],
+        demand: 0,
     },
 ];
 
@@ -404,7 +419,8 @@ fn course_input(
         subject_id: subject_ids.get(spec.subject).copied(),
         level: spec.level,
         section: spec.section,
-        capacity: Some(i64::from(spec.capacity)),
+        takes_applications: spec.capacity.is_some(),
+        capacity: spec.capacity.map(i64::from),
         instructor_id: spec
             .instructor
             .and_then(|index| instructor_ids.get(index).copied()),

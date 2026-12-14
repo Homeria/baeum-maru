@@ -27,10 +27,12 @@ pub async fn run(
     let course = repository::course_row(&mut tx, course_id)
         .await?
         .ok_or(RunLotteryError::CourseNotFound)?;
+    let Some(capacity) = course.capacity()? else {
+        return Err(RunLotteryError::TakesNoApplications);
+    };
     if course.stage() == SelectionStage::Closed {
         return Err(RunLotteryError::Closed);
     }
-    let capacity = course.capacity()?;
     let now = timestamp_text(now);
 
     cancel_active_run(&mut tx, course_id, staff_id, &now).await?;
@@ -88,6 +90,9 @@ pub async fn close(
     let course = repository::course_row(&mut tx, course_id)
         .await?
         .ok_or(CloseSelectionError::CourseNotFound)?;
+    if course.capacity()?.is_none() {
+        return Err(CloseSelectionError::TakesNoApplications);
+    }
     match course.stage() {
         SelectionStage::NotDrawn => return Err(CloseSelectionError::NotDrawn),
         SelectionStage::Closed => return Err(CloseSelectionError::AlreadyClosed),

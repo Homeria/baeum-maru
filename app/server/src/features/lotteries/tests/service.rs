@@ -79,10 +79,7 @@ impl Fixture {
     }
 
     async fn lottery(&self) -> CourseLottery {
-        course_lottery(&self.pool, self.course_id)
-            .await
-            .unwrap()
-            .unwrap()
+        course_lottery(&self.pool, self.course_id).await.unwrap()
     }
 
     async fn statuses(&self) -> Vec<(i64, String)> {
@@ -389,7 +386,10 @@ async fn missing_course_is_not_found() {
     let f = fixture(2, 1).await;
     let missing = f.course_id + 100;
 
-    assert!(course_lottery(&f.pool, missing).await.unwrap().is_none());
+    assert!(matches!(
+        course_lottery(&f.pool, missing).await,
+        Err(CourseLotteryError::CourseNotFound)
+    ));
     assert!(matches!(
         run(&f.pool, missing, f.staff_id, LotterySeed::new(SEED), now()).await,
         Err(RunLotteryError::CourseNotFound)

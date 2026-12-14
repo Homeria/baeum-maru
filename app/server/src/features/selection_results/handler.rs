@@ -69,7 +69,7 @@ where
         (status = 200, body = CourseResultResponse),
         (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
         (status = 404, description = "강좌가 없음", body = ErrorResponse),
-        (status = 409, description = "선발 마감 전", body = ErrorResponse),
+        (status = 409, description = "자유 수강 강좌, 선발 마감 전", body = ErrorResponse),
         (status = 500, description = "서버 오류", body = ErrorResponse),
     ),
 )]
@@ -83,6 +83,7 @@ async fn get_course_result(
         .await
         .map_err(|error| match error {
             CourseResultError::CourseNotFound => ApiError::CourseNotFound,
+            CourseResultError::TakesNoApplications => ApiError::CourseTakesNoApplications,
             CourseResultError::NotClosed => ApiError::SelectionNotClosed,
             CourseResultError::Db(error) => ApiError::internal(error),
         })?;

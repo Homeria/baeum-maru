@@ -35,7 +35,7 @@ async fn fills_staff_term_rooms_subjects_instructors_and_courses() {
     assert_eq!(count(&pool, "SELECT COUNT(*) FROM terms").await, 1);
     assert_eq!(count(&pool, "SELECT COUNT(*) FROM rooms").await, 9);
     assert_eq!(count(&pool, "SELECT COUNT(*) FROM subjects").await, 9);
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM courses").await, 12);
+    assert_eq!(count(&pool, "SELECT COUNT(*) FROM courses").await, 13);
     assert_eq!(count(&pool, "SELECT COUNT(*) FROM instructors").await, 5);
     assert_eq!(
         count(
@@ -43,11 +43,19 @@ async fn fills_staff_term_rooms_subjects_instructors_and_courses() {
             "SELECT COUNT(*) FROM courses WHERE instructor_id IS NULL"
         )
         .await,
-        3
+        4
+    );
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT COUNT(*) FROM courses WHERE takes_applications = 0"
+        )
+        .await,
+        1
     );
     assert_eq!(
         count(&pool, "SELECT COUNT(*) FROM course_schedules").await,
-        15
+        17
     );
     assert!(!report.recovery_code.is_empty());
     assert_eq!(count(&pool, "SELECT COUNT(*) FROM organization").await, 1);
@@ -79,6 +87,7 @@ async fn fills_applications_below_at_and_over_capacity() {
     let rows: Vec<(i64, i64)> = sqlx::query_as(
         "SELECT c.capacity, COUNT(a.id) FROM courses c
          LEFT JOIN applications a ON a.course_id = c.id
+         WHERE c.takes_applications = 1
          GROUP BY c.id ORDER BY c.id",
     )
     .fetch_all(&pool)
