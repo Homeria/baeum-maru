@@ -28,8 +28,9 @@ pub use application::{
     ApplicationRule, CourseForRules, Reason, ReasonError, RuleViolation, check_application,
 };
 pub use course::{
-    Capacity, ClassTime, CourseError, CourseInput, CourseNumber, Enrollment, LevelName, NewCourse,
-    Schedule, ScheduleInput, SectionName, weekday_from_number,
+    BatchConflict, BatchConflictKind, Capacity, ClassTime, CourseError, CourseInput, CourseNumber,
+    Enrollment, LevelName, NewCourse, Schedule, ScheduleInput, SectionName, find_batch_conflicts,
+    weekday_from_number,
 };
 pub use device::{
     APPROVAL_WINDOW, ApprovalCode, ApprovalCommitment, ApprovalExchangeError, ApprovalNonce,

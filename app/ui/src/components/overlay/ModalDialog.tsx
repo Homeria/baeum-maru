@@ -38,8 +38,10 @@ export interface ModalDialogProps {
   busy?: boolean;
   /** 바깥 어두운 영역을 눌러 닫을 수 있는지 여부. 기본값은 `false`. */
   lightDismiss?: boolean;
-  /** 가로 폭. 확인 창은 `"sm"`, 일반 입력 창은 `"md"`, 목록이 넓은 창은 `"lg"`. */
-  size?: "sm" | "md" | "lg";
+  /** 가로 폭. 확인 창은 `"sm"`, 일반 입력 창은 `"md"`, 목록이 넓은 창은 `"lg"`, 여러 줄 입력 창은 `"xl"`. */
+  size?: "sm" | "md" | "lg" | "xl";
+  /** 본문 배치. 기본값 `"scroll"`은 본문 전체를 스크롤하고, `"fixed"`는 안쪽에서 고정 영역과 스크롤 영역을 직접 나눈다. */
+  bodyLayout?: "scroll" | "fixed";
   /** 열릴 때 처음 초점을 둘 요소 참조(예: 안전한 "그만두기" 버튼). */
   initialFocusRef?: RefObject<HTMLElement | null>;
   /** 바닥 왼쪽에 배치할 위험·보조 동작 영역(예: 삭제 버튼). */
@@ -67,6 +69,7 @@ export function ModalDialog({
   busy = false,
   lightDismiss = false,
   size = "md",
+  bodyLayout = "scroll",
   initialFocusRef,
   footerLeft,
   cancelLabel,
@@ -159,7 +162,13 @@ export function ModalDialog({
           <CloseIcon />
         </button>
       </div>
-      <div className={styles.body}>{children}</div>
+      <div
+        className={[styles.body, bodyLayout === "fixed" ? styles.bodyFixed : ""]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        {children}
+      </div>
       {(footerLeft || hasFooterRight) && (
         <div
           className={[styles.footer, footerLeft ? styles.footerSplit : ""]

@@ -178,8 +178,8 @@ export function toCourseRequest(values: CourseFormValues): CourseRequest {
       .sort((a, b) => a - b)
       .map((weekday) => ({
         weekday,
-        start: row.start,
-        end: row.end,
+        start: normalizeTimeInput(row.start),
+        end: normalizeTimeInput(row.end),
         roomId: row.roomId === "" ? null : Number(row.roomId),
       })),
   );
@@ -275,6 +275,139 @@ export function timeRangeLabel(range: TimeRange): string {
   return `${range.start}~${range.end}`;
 }
 
+/** 기본 빠른 수업 길이 선택지(분): 50분, 1시간, 1시간 30분, 1시간 50분, 2시간. */
+export const DEFAULT_COURSE_DURATIONS = [50, 60, 90, 110, 120] as const;
+
+/** 시작 시각 선택 목록(08:00~21:00, 30분 간격). */
+export const START_TIME_OPTIONS: readonly string[] = Array.from(
+  { length: 27 },
+  (_, index) => {
+    const total = 8 * 60 + index * 30;
+    const hour = String(Math.floor(total / 60)).padStart(2, "0");
+    const minute = String(total % 60).padStart(2, "0");
+    return `${hour}:${minute}`;
+  },
+);
+
+/**
+ * 24시간 시각 입력을 `HH:MM`으로 정리한다.
+ *
+ * `9`→`09:00`, `900`→`09:00`, `1430`→`14:30`, `9:30`→`09:30`처럼 간편 입력을 받아 주고,
+ * 시각으로 해석할 수 없는 글자는 그대로 돌려보내 사용자가 고칠 수 있게 한다.
+ */
+export function normalizeTimeInput(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed === "") {
+    return "";
+  }
+
+  let hour: number | null = null;
+  let minute: number | null = null;
+
+  const sepMatch = /^(\d{1,2})\s*[:.\s]\s*(\d{1,2})$/.exec(trimmed);
+  if (sepMatch) {
+    hour = Number(sepMatch[1]);
+    minute = Number(sepMatch[2]);
+  } else if (/^\d{1,4}$/.test(trimmed)) {
+    if (trimmed.length <= 2) {
+      hour = Number(trimmed);
+      minute = 0;
+    } else if (trimmed.length === 3) {
+      hour = Number(trimmed.slice(0, 1));
+      minute = Number(trimmed.slice(1));
+    } else {
+      hour = Number(trimmed.slice(0, 2));
+      minute = Number(trimmed.slice(2));
+    }
+  }
+
+  if (
+    hour === null ||
+    minute === null ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59
+  ) {
+    return trimmed;
+  }
+
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
+/** 시작 시각에 수업 길이(분)를 더한 종료 시각(`HH:MM`). 24:00 이상이거나 시작 시각이 잘못됐으면 `null`. */
+export function addMinutesToTime(
+  start: string,
+  minutes: number,
+): string | null {
+  const startMin = toMinutes(normalizeTimeInput(start));
+  if (startMin === null || minutes <= 0) {
+    return null;
+  }
+  const endMin = startMin + minutes;
+  if (endMin >= 24 * 60) {
+    return null;
+  }
+  const hour = String(Math.floor(endMin / 60)).padStart(2, "0");
+  const minute = String(endMin % 60).padStart(2, "0");
+  return `${hour}:${minute}`;
+}
+
+/** 수업 길이(분)를 한국어 문구로 바꾼다. 예: `90` → `1시간 30분`. */
+export function formatDurationMinutes(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  if (hours === 0) {
+    return `${mins}분`;
+  }
+  if (mins === 0) {
+    return `${hours}시간`;
+  }
+  return `${hours}시간 ${mins}분`;
+}
+
+/**
+ * 학기 강좌에서 자주 쓰는 수업 길이(분)를 뽑고, 부족한 자리는 기본값으로 채운다.
+ *
+ * 강좌마다 실제로 쓴 길이를 많이 쓴 순서대로 고른 뒤, 화면에서 찾기 쉽게 짧은 순서로 정렬해 돌려준다.
+ */
+export function suggestedCourseDurations(
+  courses: readonly Pick<CourseResponse, "schedules">[],
+  maxCount = DEFAULT_COURSE_DURATIONS.length,
+): number[] {
+  const counts = new Map<number, number>();
+  for (const course of courses) {
+    const seenInCourse = new Set<number>();
+    for (const schedule of course.schedules) {
+      const startMin = toMinutes(schedule.start);
+      const endMin = toMinutes(schedule.end);
+      if (startMin === null || endMin === null || endMin <= startMin) {
+        continue;
+      }
+      seenInCourse.add(endMin - startMin);
+    }
+    for (const duration of seenInCourse) {
+      counts.set(duration, (counts.get(duration) ?? 0) + 1);
+    }
+  }
+
+  const picked = [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+    .slice(0, maxCount)
+    .map(([duration]) => duration);
+
+  for (const fallback of DEFAULT_COURSE_DURATIONS) {
+    if (picked.length >= maxCount) {
+      break;
+    }
+    if (!picked.includes(fallback)) {
+      picked.push(fallback);
+    }
+  }
+
+  return picked.sort((a, b) => a - b);
+}
+
 /**
  * 학기 강좌들이 이미 쓰는 시간대. 겹치지 않게, 시작 시각 순서(같으면 종료 시각 순서).
  *
@@ -351,8 +484,8 @@ export function findRoomScheduleConflicts(
     if (row.roomId === "" || row.weekdays.length === 0) {
       continue;
     }
-    const startMin = toMinutes(row.start);
-    const endMin = toMinutes(row.end);
+    const startMin = toMinutes(normalizeTimeInput(row.start));
+    const endMin = toMinutes(normalizeTimeInput(row.end));
     if (startMin === null || endMin === null || startMin >= endMin) {
       continue;
     }

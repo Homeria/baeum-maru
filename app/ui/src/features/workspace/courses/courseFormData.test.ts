@@ -5,12 +5,16 @@ import type { RoomResponse } from "../../../api/generated/RoomResponse";
 import type { ScheduleResponse } from "../../../api/generated/ScheduleResponse";
 import {
   EMPTY_COURSE_FORM,
+  addMinutesToTime,
   addScheduleRow,
   courseFormErrorsFrom,
   courseFormValuesFrom,
   courseName,
   findRoomScheduleConflicts,
+  formatDurationMinutes,
+  normalizeTimeInput,
   scheduleSummary,
+  suggestedCourseDurations,
   toCourseRequest,
   toggleScheduleWeekday,
   usedTimeRanges,
@@ -329,5 +333,38 @@ describe("usedTimeRanges", () => {
       { start: "10:00", end: "11:00" },
       { start: "14:00", end: "15:00" },
     ]);
+  });
+});
+
+describe("24시간 시각 보정과 빠른 수업 길이 추천", () => {
+  test("숫자만 쳐도 HH:MM으로 정리하고 잘못된 시각은 그대로 둔다", () => {
+    expect(normalizeTimeInput("9")).toBe("09:00");
+    expect(normalizeTimeInput("14")).toBe("14:00");
+    expect(normalizeTimeInput("900")).toBe("09:00");
+    expect(normalizeTimeInput("1430")).toBe("14:30");
+    expect(normalizeTimeInput("9:5")).toBe("09:05");
+    expect(normalizeTimeInput("10.50")).toBe("10:50");
+    expect(normalizeTimeInput("2500")).toBe("2500");
+    expect(normalizeTimeInput("")).toBe("");
+  });
+
+  test("시작 시각에 분을 더해 종료 시각을 계산하고 24:00 이상은 null을 돌려준다", () => {
+    expect(addMinutesToTime("1000", 50)).toBe("10:50");
+    expect(addMinutesToTime("10:00", 90)).toBe("11:30");
+    expect(addMinutesToTime("23:00", 60)).toBeNull();
+    expect(formatDurationMinutes(50)).toBe("50분");
+    expect(formatDurationMinutes(60)).toBe("1시간");
+    expect(formatDurationMinutes(110)).toBe("1시간 50분");
+  });
+
+  test("학기 강좌에서 쓴 길이를 우선 반영하고 부족한 자리는 기본 5개로 채워 오름차순 정렬한다", () => {
+    expect(suggestedCourseDurations([])).toEqual([50, 60, 90, 110, 120]);
+
+    const courses = [
+      { schedules: [schedule(1, "10:00", "13:00")] }, // 180분
+      { schedules: [schedule(2, "13:00", "16:00")] }, // 180분
+      { schedules: [schedule(3, "09:00", "09:45")] }, // 45분
+    ];
+    expect(suggestedCourseDurations(courses)).toEqual([45, 50, 60, 90, 180]);
   });
 });

@@ -15,6 +15,7 @@ import { listSubjects } from "../subjects";
 import { listTerms } from "../terms";
 import {
   createCourse,
+  createCoursesBatch,
   deleteCourse,
   listCourses,
   listCourseStatuses,
@@ -26,6 +27,7 @@ vi.mock("./api", () => ({
   listCourses: vi.fn(),
   listCourseStatuses: vi.fn(),
   createCourse: vi.fn(),
+  createCoursesBatch: vi.fn(),
   updateCourse: vi.fn(),
   deleteCourse: vi.fn(),
   createTermSetup: vi.fn(),
@@ -133,6 +135,7 @@ beforeEach(() => {
   vi.mocked(listRooms).mockResolvedValue({ items: SAMPLE_ROOMS });
   vi.mocked(listInstructors).mockResolvedValue({ items: [] });
   vi.mocked(createCourse).mockResolvedValue({ id: 101 });
+  vi.mocked(createCoursesBatch).mockResolvedValue({ ids: [101] });
   vi.mocked(updateCourse).mockResolvedValue(SAMPLE_COURSE);
   vi.mocked(deleteCourse).mockResolvedValue(undefined);
 });
@@ -188,19 +191,24 @@ test("강좌 추가 대화상자에서 요일 묶음·강의실 시간 확인·�
   await user.click(screen.getByRole("button", { name: "계속 편집" }));
 
   await user.click(within(dialog).getByRole("button", { name: "강좌 추가" }));
-  expect(createCourse).toHaveBeenCalledWith(1, {
-    number: null,
-    subjectId: 10,
-    level: "",
-    section: "",
-    takesApplications: true,
-    capacity: 15,
-    instructorId: null,
-    schedules: [
-      { weekday: 1, start: "10:00", end: "11:00", roomId: 21 },
-      { weekday: 3, start: "10:00", end: "11:00", roomId: 21 },
+  expect(createCoursesBatch).toHaveBeenCalledWith(1, {
+    items: [
+      {
+        number: null,
+        subjectId: 10,
+        level: "",
+        section: "",
+        takesApplications: true,
+        capacity: 15,
+        instructorId: null,
+        schedules: [
+          { weekday: 1, start: "10:00", end: "11:00", roomId: 21 },
+          { weekday: 3, start: "10:00", end: "11:00", roomId: 21 },
+        ],
+      },
     ],
   });
+  expect(createCourse).not.toHaveBeenCalled();
   expect(await screen.findByRole("status")).toHaveTextContent(
     "추가했습니다: 서예",
   );
@@ -431,12 +439,16 @@ test("자유 수강 강좌는 신청 받음을 끄면 정원 칸을 숨기고 �
     within(openEditDialog).getByRole("button", { name: "취소" }),
   );
 
-  // 새 강좌 추가에서 신청 받음을 끄면 정원 칸이 사라지고 takesApplications: false, capacity: null로 보낸다
+  // 새 강좌 추가에서 신청 받음을 끄면 정원만 "제한 없음"으로 잠기고 수준·강사는 계속 입력할 수 있다
   await user.click(screen.getByRole("button", { name: "+ 강좌 추가" }));
   const createDialog = screen.getByRole("dialog", { name: "새 강좌 추가" });
   await user.selectOptions(within(createDialog).getByLabelText("과목"), "10");
   await user.click(within(createDialog).getByLabelText("신청 받음"));
-  expect(within(createDialog).queryByLabelText("정원")).not.toBeInTheDocument();
+  const lockedCapacity = within(createDialog).getByLabelText("정원");
+  expect(lockedCapacity).toBeDisabled();
+  expect(lockedCapacity).toHaveValue("제한 없음");
+  expect(within(createDialog).getByLabelText("수준")).toBeEnabled();
+  expect(within(createDialog).getByLabelText("강사")).toBeEnabled();
   await user.type(
     within(createDialog).getByLabelText("1번째 시작 시각"),
     "15:00",
@@ -448,13 +460,14 @@ test("자유 수강 강좌는 신청 받음을 끄면 정원 칸을 숨기고 �
   await user.click(
     within(createDialog).getByRole("button", { name: "강좌 추가" }),
   );
-  expect(createCourse).toHaveBeenCalledWith(
-    1,
-    expect.objectContaining({
-      takesApplications: false,
-      capacity: null,
-    }),
-  );
+  expect(createCoursesBatch).toHaveBeenCalledWith(1, {
+    items: [
+      expect.objectContaining({
+        takesApplications: false,
+        capacity: null,
+      }),
+    ],
+  });
 
   // 신청 기록이 있는 강좌를 자유 수강으로 바꾸려 하면 409 COURSE_IN_USE 안내를 보여 준다
   await user.click(screen.getByRole("button", { name: "목록 보기" }));
@@ -541,10 +554,13 @@ test("강좌 번호를 목록 맨 앞에 서버 순서대로 보여 주고 고�
 
 test("강좌 번호 범위 밖과 중복 오류를 번호 칸 아래에 보여 주고 커서를 옮긴다", async () => {
   const user = userEvent.setup();
-  vi.mocked(createCourse)
+  vi.mocked(createCoursesBatch)
     .mockRejectedValueOnce(
       new HostError(422, "입력을 확인해 주세요", "INVALID_INPUT", null, [
-        { field: "number", message: "강좌 번호는 1부터 9999까지입니다" },
+        {
+          field: "items[0].number",
+          message: "강좌 번호는 1부터 9999까지입니다",
+        },
       ]),
     )
     .mockRejectedValueOnce(
@@ -553,6 +569,13 @@ test("강좌 번호 범위 밖과 중복 오류를 번호 칸 아래에 보여 �
         "이 학기에 같은 강좌 번호가 있습니다. 다른 번호를 넣어 주세요",
         "DUPLICATE_COURSE_NUMBER",
         "BR-T8",
+        [
+          {
+            field: "items[0].number",
+            message:
+              "이 학기에 같은 강좌 번호가 있습니다. 다른 번호를 넣어 주세요",
+          },
+        ],
       ),
     );
 
@@ -584,8 +607,188 @@ test("강좌 번호 범위 밖과 중복 오류를 번호 칸 아래에 보여 �
     ),
   ).toBeInTheDocument();
   expect(numberInput).toHaveFocus();
-  expect(createCourse).toHaveBeenLastCalledWith(
-    1,
-    expect.objectContaining({ number: 101 }),
+  expect(createCoursesBatch).toHaveBeenLastCalledWith(1, {
+    items: [expect.objectContaining({ number: 101 })],
+  });
+});
+
+test("같은 과목의 여러 강좌를 이어받아 추가하고 줄 간 강의실 겹침 경고를 보여 주되 저장은 막지 않는다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listInstructors).mockResolvedValue({
+    items: [{ id: 30, name: "박서예", phone: "01000009001", memo: null }],
+  });
+  vi.mocked(createCoursesBatch).mockResolvedValue({ ids: [201, 202] });
+
+  renderPage("admin");
+  expect(await screen.findByText("서예 초급 1반")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "+ 강좌 추가" }));
+  const dialog = screen.getByRole("dialog", { name: "새 강좌 추가" });
+
+  await user.selectOptions(within(dialog).getByLabelText("과목"), "10");
+  const firstCard = within(dialog).getByRole("region", { name: "1번째 강좌" });
+  await user.type(within(firstCard).getByLabelText("강좌 번호"), "101");
+  await user.type(within(firstCard).getByLabelText("수준"), "초급");
+  await user.type(within(firstCard).getByLabelText("반"), "A반");
+  await user.type(within(firstCard).getByLabelText("정원"), "20");
+  await user.selectOptions(within(firstCard).getByLabelText("강사"), "30");
+  await user.type(within(firstCard).getByLabelText("1번째 시작 시각"), "13:00");
+  await user.type(within(firstCard).getByLabelText("1번째 종료 시각"), "14:00");
+  await user.selectOptions(
+    within(firstCard).getByLabelText("1번째 강의실"),
+    "21",
   );
+
+  await user.click(
+    within(dialog).getByRole("button", {
+      name: "+ 같은 과목 강좌 추가 (직전 설정 복사 · 번호 +1)",
+    }),
+  );
+
+  const secondCard = within(dialog).getByRole("region", {
+    name: "2번째 강좌",
+  });
+  expect(within(secondCard).getByLabelText("강좌 번호")).toHaveValue(102);
+  expect(within(secondCard).getByLabelText("수준")).toHaveValue("초급");
+  expect(within(secondCard).getByLabelText("반")).toHaveValue("");
+  expect(within(secondCard).getByLabelText("정원")).toHaveValue(20);
+  expect(within(secondCard).getByLabelText("강사")).toHaveValue("30");
+
+  // 1번째 줄과 같은 강의실·시간이면 경고만 띄우고 저장은 막지 않는다
+  expect(
+    within(secondCard).getByText(
+      /강의실 시간 확인: 체육관에 겹치는 강좌가 있습니다 \(1번째 강좌\(서예 초급 A반\)/,
+    ),
+  ).toBeInTheDocument();
+
+  await user.type(within(secondCard).getByLabelText("반"), "B반");
+  await user.click(within(secondCard).getByLabelText("신청 받음"));
+  expect(within(secondCard).getByLabelText("정원")).toBeDisabled();
+  expect(within(secondCard).getByLabelText("정원")).toHaveValue("제한 없음");
+  expect(within(secondCard).getByLabelText("수준")).toBeEnabled();
+  expect(within(secondCard).getByLabelText("강사")).toBeEnabled();
+
+  await user.click(
+    within(dialog).getByRole("button", { name: "강좌 2개 한꺼번에 추가" }),
+  );
+
+  expect(createCoursesBatch).toHaveBeenCalledWith(1, {
+    items: [
+      {
+        number: 101,
+        subjectId: 10,
+        level: "초급",
+        section: "A반",
+        takesApplications: true,
+        capacity: 20,
+        instructorId: 30,
+        schedules: [{ weekday: 1, start: "13:00", end: "14:00", roomId: 21 }],
+      },
+      {
+        number: 102,
+        subjectId: 10,
+        level: "초급",
+        section: "B반",
+        takesApplications: false,
+        capacity: null,
+        instructorId: 30,
+        schedules: [{ weekday: 1, start: "13:00", end: "14:00", roomId: 21 }],
+      },
+    ],
+  });
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "서예 강좌 2개를 추가했습니다",
+  );
+});
+
+test("배치 저장 409 겹침 오류를 해당 줄 칸에 붙이고 요약 바와 커서 이동이 동작한다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(createCoursesBatch).mockRejectedValueOnce(
+    new HostError(409, "같은 강좌가 있습니다", "DUPLICATE_COURSE", "BR-T3", [
+      {
+        field: "items[1].section",
+        message: "1번째 강좌와 과목·수준·반이 같습니다",
+      },
+    ]),
+  );
+
+  renderPage("admin");
+  expect(await screen.findByText("서예 초급 1반")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "+ 강좌 추가" }));
+  const dialog = screen.getByRole("dialog", { name: "새 강좌 추가" });
+
+  await user.selectOptions(within(dialog).getByLabelText("과목"), "10");
+  const firstCard = within(dialog).getByRole("region", { name: "1번째 강좌" });
+  await user.type(within(firstCard).getByLabelText("반"), "A반");
+  await user.type(within(firstCard).getByLabelText("정원"), "20");
+  await user.type(within(firstCard).getByLabelText("1번째 시작 시각"), "13:00");
+  await user.type(within(firstCard).getByLabelText("1번째 종료 시각"), "14:00");
+
+  await user.click(
+    within(dialog).getByRole("button", {
+      name: "+ 같은 과목 강좌 추가 (직전 설정 복사 · 번호 +1)",
+    }),
+  );
+  const secondCard = within(dialog).getByRole("region", {
+    name: "2번째 강좌",
+  });
+  const secondSection = within(secondCard).getByLabelText("반");
+  await user.type(secondSection, "A반");
+
+  await user.click(
+    within(dialog).getByRole("button", { name: "강좌 2개 한꺼번에 추가" }),
+  );
+
+  expect(
+    await within(secondCard).findByText("1번째 강좌와 과목·수준·반이 같습니다"),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).getByText("2번째 강좌에 확인이 필요한 항목이 있습니다."),
+  ).toBeInTheDocument();
+  expect(secondSection).toHaveFocus();
+});
+
+test("수업 시간에서 숫자 4자리 간편 입력과 끝 시각 빠른 채우기 버튼이 동작한다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(createCoursesBatch).mockResolvedValue({ ids: [205] });
+
+  renderPage("admin");
+  expect(await screen.findByText("서예 초급 1반")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "+ 강좌 추가" }));
+  const dialog = screen.getByRole("dialog", { name: "새 강좌 추가" });
+
+  await user.selectOptions(within(dialog).getByLabelText("과목"), "10");
+  await user.type(within(dialog).getByLabelText("정원"), "15");
+
+  const startInput = within(dialog).getByLabelText("1번째 시작 시각");
+  const endInput = within(dialog).getByLabelText("1번째 종료 시각");
+
+  // 시작 시각이 비어 있을 때는 빠른 채우기 버튼이 비활성이다
+  expect(within(dialog).getByRole("button", { name: "+50분" })).toBeDisabled();
+  expect(
+    within(dialog).getByRole("button", { name: "+1시간 50분" }),
+  ).toBeDisabled();
+
+  // 숫자만 입력하고 포커스를 옮기면 HH:MM으로 보정되고 버튼에 계산된 끝 시각이 뜬다
+  await user.type(startInput, "1330");
+  await user.tab();
+  expect(startInput).toHaveValue("13:30");
+
+  const quickButton = within(dialog).getByRole("button", {
+    name: "+1시간 30분 (15:00)",
+  });
+  expect(quickButton).toBeEnabled();
+  await user.click(quickButton);
+  expect(endInput).toHaveValue("15:00");
+
+  await user.click(within(dialog).getByRole("button", { name: "강좌 추가" }));
+  expect(createCoursesBatch).toHaveBeenCalledWith(1, {
+    items: [
+      expect.objectContaining({
+        schedules: [{ weekday: 1, start: "13:30", end: "15:00", roomId: null }],
+      }),
+    ],
+  });
 });

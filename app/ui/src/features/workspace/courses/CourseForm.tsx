@@ -48,6 +48,8 @@ export interface CourseFormProps {
   showBuilding: boolean;
   /** 이 학기 강좌들이 이미 쓰는 시간대. 줄마다 골라 시각을 채운다. 비었으면 고르는 칸을 숨긴다. */
   usedTimes: readonly TimeRange[];
+  /** 끝 시각 빠른 채우기 버튼에 띄울 수업 길이(분). */
+  durationPresets?: readonly number[];
   /** 고칠 강좌. 없으면 새 강좌 추가. */
   editing?: CourseResponse;
   /** 저장이나 추가를 마친 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
@@ -92,6 +94,7 @@ export function CourseForm({
   otherCourses,
   showBuilding,
   usedTimes,
+  durationPresets,
   editing,
   onSaved,
   onDeleted,
@@ -466,6 +469,7 @@ export function CourseForm({
           rooms={rooms}
           showBuilding={showBuilding}
           usedTimes={usedTimes}
+          durationPresets={durationPresets}
           conflictCheck={conflictCheck}
           error={errors.fields.schedules}
           disabled={busy}

@@ -1,4 +1,5 @@
-//! 강좌: 목록·등록은 `/api/terms/{termId}/courses`, 보기·고치기·지우기는 `/api/courses/{id}`,
+//! 강좌: 목록·등록은 `/api/terms/{termId}/courses`, 여러 개 등록은 `/api/terms/{termId}/courses/batch`,
+//! 보기·고치기·지우기는 `/api/courses/{id}`,
 //! 새 학기 준비(학기와 가져온 강좌를 함께)는 `/api/term-setups`.
 
 use std::collections::HashSet;
@@ -11,22 +12,27 @@ use axum::extract::{Path, State};
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
-use baeum_domain::{Action, NewCourse};
+use baeum_domain::{Action, BatchConflictKind, NewCourse};
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 
 use super::dto::{
-    CourseListResponse, CourseRequest, CourseResponse, CreateCourseResponse, TermSetupRequest,
-    TermSetupResponse,
+    CourseBatchRequest, CourseBatchResponse, CourseListResponse, CourseRequest, CourseResponse,
+    CreateCourseResponse, MAX_BATCH, TermSetupRequest, TermSetupResponse,
 };
-use super::dto::{course_choice_field_name, field_name, reference_field_name};
-use super::error::{CourseChoiceError, SaveCourseError, TermSetupError};
+use super::dto::{
+    conflict_field_name, conflict_message, course_choice_field_name, field_name, item_field,
+    reference_field_name,
+};
+use super::error::{
+    CourseChoiceError, RowConflict, SaveCourseError, SaveCoursesError, TermSetupError,
+};
 use super::repository::{self, CourseCopy};
 use crate::features::auth::middleware::CurrentStaff;
 use crate::features::terms::dto::field_name as term_field_name;
 use crate::features::terms::repository as terms;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
-use crate::http::error::{ApiError, ErrorResponse};
+use crate::http::error::{ApiError, ErrorResponse, FieldError, field_error};
 
 /// 강좌 요청 주소. 로그인한 요청만 받는 묶음에 들어간다 (ADR 0023).
 pub(crate) fn routes<S>(notices: &ChangeNotices) -> Router<S>
@@ -42,6 +48,10 @@ where
                 notices,
                 ChangeKind::Course,
             ),
+        )
+        .route(
+            "/api/terms/{term_id}/courses/batch",
+            notifies(post(create_courses), notices, ChangeKind::Course),
         )
         .route(
             "/api/courses/{id}",
@@ -153,6 +163,46 @@ async fn create_course(
         [(header::LOCATION, location)],
         Json(CreateCourseResponse { id }),
     ))
+}
+
+/// 학기에 강좌 여러 개를 모두 저장하거나 하나도 저장하지 않는다. 성공하면 201과 새 id들(요청 순서).
+///
+/// 확인 규칙은 강좌 하나 등록과 같고, 요청 안의 강좌끼리도 BR-T3, BR-T8을 지킨다. 오류 칸 이름은
+/// `items[줄].칸`(줄은 0부터)이다.
+#[utoipa::path(
+    post,
+    path = "/api/terms/{term_id}/courses/batch",
+    tag = "courses",
+    params(("term_id" = i64, Path, description = "학기 id")),
+    request_body = CourseBatchRequest,
+    responses(
+        (status = 201, description = "모두 저장함", body = CourseBatchResponse),
+        (status = 400, description = "본문이나 주소의 모양이 틀림, 요일 번호가 틀림", body = ErrorResponse),
+        (status = 403, description = "권한 없음", body = ErrorResponse),
+        (status = 404, description = "학기가 없음", body = ErrorResponse),
+        (status = 409, description = "과목·수준·반이나 강좌 번호가 겹침 (BR-T3, BR-T8, 겹친 줄은 fields)", body = ErrorResponse),
+        (status = 422, description = "강좌 수가 1~50개가 아님, 입력 칸이 틀림, 없는 과목·강의실·강사 (fields)", body = ErrorResponse),
+        (status = 500, description = "서버 오류", body = ErrorResponse),
+    ),
+)]
+async fn create_courses(
+    State(db): State<SqlitePool>,
+    staff: CurrentStaff,
+    term_id: Result<Path<i64>, PathRejection>,
+    body: Result<Json<CourseBatchRequest>, JsonRejection>,
+) -> Result<impl IntoResponse, ApiError> {
+    staff.require(Action::EditCourses)?;
+    let Path(term_id) = term_id?;
+    let Json(request) = body?;
+    let courses = parse_batch(&request.items)?;
+    let ids = repository::insert_many(&db, term_id, &courses, OffsetDateTime::now_utc()).await?;
+    tracing::info!(
+        staff_id = staff.id,
+        term_id,
+        count = ids.len(),
+        "강좌 여러 개 저장"
+    );
+    Ok((StatusCode::CREATED, Json(CourseBatchResponse { ids })))
 }
 
 /// `id`인 강좌의 칸과 수업 시간을 모두 본문 값으로 바꾼다. 확인 규칙은 등록과 같다.
@@ -333,6 +383,76 @@ fn check_course_choice(
 fn parse(request: &CourseRequest) -> Result<NewCourse, ApiError> {
     let input = request.as_input().ok_or(ApiError::MalformedRequest)?;
     NewCourse::parse(input).map_err(|errors| ApiError::invalid_input(errors, field_name))
+}
+
+/// 강좌 여러 개를 줄마다 확인한다. 요일 번호가 틀리면 400, 칸이 틀리면 모든 줄의 오류를 모아 422.
+fn parse_batch(items: &[CourseRequest]) -> Result<Vec<NewCourse>, ApiError> {
+    if items.is_empty() || items.len() > MAX_BATCH {
+        return Err(field_error(
+            "items",
+            format!("강좌는 한 번에 1개부터 {MAX_BATCH}개까지 추가합니다"),
+        ));
+    }
+    let mut courses = Vec::with_capacity(items.len());
+    let mut fields = Vec::new();
+    for (row, item) in items.iter().enumerate() {
+        let input = item.as_input().ok_or(ApiError::MalformedRequest)?;
+        match NewCourse::parse(input) {
+            Ok(course) => courses.push(course),
+            Err(errors) => fields.extend(errors.iter().map(|error| FieldError {
+                field: item_field(row, field_name(error)),
+                message: error.to_string(),
+            })),
+        }
+    }
+    if fields.is_empty() {
+        Ok(courses)
+    } else {
+        Err(ApiError::InvalidInput(fields))
+    }
+}
+
+impl From<SaveCoursesError> for ApiError {
+    fn from(error: SaveCoursesError) -> Self {
+        match error {
+            SaveCoursesError::TermNotFound => ApiError::TermNotFound,
+            SaveCoursesError::MissingReferences(missing) => ApiError::InvalidInput(
+                missing
+                    .iter()
+                    .map(|(row, reference)| FieldError {
+                        field: item_field(*row, reference_field_name(reference)),
+                        message: reference.to_string(),
+                    })
+                    .collect(),
+            ),
+            SaveCoursesError::Conflicts(conflicts) => conflict_error(&conflicts),
+            SaveCoursesError::Db(error) => ApiError::internal(error),
+        }
+    }
+}
+
+/// 겹친 줄들을 409로 알린다. BR-T3 겹침이 하나라도 있으면 그것만, 없으면 BR-T8 겹침을 알린다.
+fn conflict_error(conflicts: &[RowConflict]) -> ApiError {
+    let kind = if conflicts
+        .iter()
+        .any(|conflict| conflict.kind() == BatchConflictKind::SameCourse)
+    {
+        BatchConflictKind::SameCourse
+    } else {
+        BatchConflictKind::SameNumber
+    };
+    let fields = conflicts
+        .iter()
+        .filter(|conflict| conflict.kind() == kind)
+        .map(|&conflict| FieldError {
+            field: conflict_field_name(conflict),
+            message: conflict_message(conflict),
+        })
+        .collect();
+    match kind {
+        BatchConflictKind::SameCourse => ApiError::DuplicateCourseRows(fields),
+        BatchConflictKind::SameNumber => ApiError::DuplicateCourseNumberRows(fields),
+    }
 }
 
 impl From<SaveCourseError> for ApiError {

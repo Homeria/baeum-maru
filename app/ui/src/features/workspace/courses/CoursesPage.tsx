@@ -10,8 +10,9 @@ import { listRooms, hasSeveralBuildings } from "../rooms";
 import { listSubjects } from "../subjects";
 import { listTerms, TermBar, TermForm, currentTerm } from "../terms";
 import { listCourses, listCourseStatuses } from "./api";
+import { CourseBatchForm } from "./CourseBatchForm";
 import { CourseForm } from "./CourseForm";
-import { usedTimeRanges } from "./courseFormData";
+import { suggestedCourseDurations, usedTimeRanges } from "./courseFormData";
 import { CourseList } from "./CourseList";
 import { courseStatusesById, totalApplications } from "./courseStatusData";
 import { CourseTimetable } from "./CourseTimetable";
@@ -219,27 +220,41 @@ export function CoursesPage({
       {canEdit && drawer !== null && (
         <>
           {subjects.data && rooms.data && instructors.data && courses.data ? (
-            <CourseForm
-              key={`${current.id}-${drawer.mode === "edit" ? drawer.id : "new"}`}
-              termId={current.id}
-              termName={current.name}
-              subjects={subjects.data.items}
-              rooms={rooms.data.items}
-              instructors={instructors.data.items}
-              otherCourses={courses.data.items.filter(
-                (course) => course.id !== selectedCourseId,
-              )}
-              showBuilding={showBuilding}
-              usedTimes={usedTimeRanges(courses.data.items)}
-              editing={
-                drawer.mode === "edit"
-                  ? (selectedCourse ?? undefined)
-                  : undefined
-              }
-              onSaved={finishCourse}
-              onDeleted={finishCourse}
-              onClose={closeDrawer}
-            />
+            drawer.mode === "create" ? (
+              <CourseBatchForm
+                key={`${current.id}-new`}
+                termId={current.id}
+                termName={current.name}
+                subjects={subjects.data.items}
+                rooms={rooms.data.items}
+                instructors={instructors.data.items}
+                otherCourses={courses.data.items}
+                showBuilding={showBuilding}
+                usedTimes={usedTimeRanges(courses.data.items)}
+                durationPresets={suggestedCourseDurations(courses.data.items)}
+                onSaved={finishCourse}
+                onClose={closeDrawer}
+              />
+            ) : (
+              <CourseForm
+                key={`${current.id}-${drawer.id}`}
+                termId={current.id}
+                termName={current.name}
+                subjects={subjects.data.items}
+                rooms={rooms.data.items}
+                instructors={instructors.data.items}
+                otherCourses={courses.data.items.filter(
+                  (course) => course.id !== selectedCourseId,
+                )}
+                showBuilding={showBuilding}
+                usedTimes={usedTimeRanges(courses.data.items)}
+                durationPresets={suggestedCourseDurations(courses.data.items)}
+                editing={selectedCourse ?? undefined}
+                onSaved={finishCourse}
+                onDeleted={finishCourse}
+                onClose={closeDrawer}
+              />
+            )
           ) : (
             <ModalDialog
               open

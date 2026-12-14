@@ -5,10 +5,10 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use utoipa::ToSchema;
 
-use super::error::{CourseChoiceError, MissingReference};
+use super::error::{CourseChoiceError, MissingReference, RowConflict};
 use super::repository::{CourseRecord, ScheduleRecord, ScheduleRoom};
 use crate::features::terms::dto::TermRequest;
-use baeum_domain::CourseError;
+use baeum_domain::{BatchConflictKind, CourseError};
 
 /// `POST /api/terms/{termId}/courses`, `PATCH /api/courses/{id}` 본문. 확인 전이다.
 #[derive(Debug, Deserialize, TS, ToSchema)]
@@ -82,6 +82,31 @@ impl CourseRequest {
             schedules,
         })
     }
+}
+
+/// 한 번에 저장할 수 있는 가장 많은 강좌 수.
+pub(super) const MAX_BATCH: usize = 50;
+
+/// `POST /api/terms/{termId}/courses/batch` 본문. 강좌 여러 개를 모두 저장하거나 하나도 저장하지 않는다.
+#[derive(Debug, Deserialize, TS, ToSchema)]
+#[ts(export)]
+pub struct CourseBatchRequest {
+    /// 1~50개. 화면 순서대로이고, 오류 칸 이름의 줄 번호(`items[0]`부터)가 이 순서를 따른다.
+    pub items: Vec<CourseRequest>,
+}
+
+/// `POST /api/terms/{termId}/courses/batch` 응답.
+#[derive(Debug, Serialize, TS, ToSchema)]
+#[ts(export)]
+pub struct CourseBatchResponse {
+    /// 새 강좌의 DB id. 요청의 `items` 순서다.
+    #[ts(type = "number[]")]
+    pub ids: Vec<i64>,
+}
+
+/// 강좌 여러 개 저장에서 `row`번째 줄(0부터)의 칸 이름. 예: `items[1].capacity`
+pub(crate) fn item_field(row: usize, field: &str) -> String {
+    format!("items[{row}].{field}")
 }
 
 /// `POST /api/terms/{termId}/courses` 응답.
@@ -249,6 +274,39 @@ pub(crate) fn field_name(error: &CourseError) -> &'static str {
         | CourseError::InvalidTime { .. }
         | CourseError::EndNotAfterStart { .. }
         | CourseError::SchedulesOverlap { .. } => "schedules",
+    }
+}
+
+/// 강좌 여러 개 저장에서 겹친 줄의 칸 이름. BR-T3 겹침은 강좌를 나누는 마지막 칸인 반에 붙인다.
+pub(crate) fn conflict_field_name(conflict: RowConflict) -> String {
+    let field = match conflict.kind() {
+        BatchConflictKind::SameCourse => "section",
+        BatchConflictKind::SameNumber => "number",
+    };
+    item_field(conflict.row(), field)
+}
+
+/// 강좌 여러 개 저장에서 겹친 줄에 보여 줄 문장. 앞 줄은 화면처럼 1부터 센다.
+pub(crate) fn conflict_message(conflict: RowConflict) -> String {
+    match conflict {
+        RowConflict::Earlier {
+            earlier,
+            kind: BatchConflictKind::SameCourse,
+            ..
+        } => format!("{}번째 강좌와 과목·수준·반이 같습니다", earlier + 1),
+        RowConflict::Earlier {
+            earlier,
+            kind: BatchConflictKind::SameNumber,
+            ..
+        } => format!("{}번째 강좌와 같은 강좌 번호입니다", earlier + 1),
+        RowConflict::Existing {
+            kind: BatchConflictKind::SameCourse,
+            ..
+        } => "이 학기에 과목·수준·반이 같은 강좌가 이미 있습니다".to_owned(),
+        RowConflict::Existing {
+            kind: BatchConflictKind::SameNumber,
+            ..
+        } => "이 학기에 같은 강좌 번호가 이미 있습니다".to_owned(),
     }
 }
 

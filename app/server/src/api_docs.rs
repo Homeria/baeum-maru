@@ -63,6 +63,7 @@ use crate::http::version;
         courses::handler::list_courses,
         courses::handler::get_course,
         courses::handler::create_course,
+        courses::handler::create_courses,
         courses::handler::update_course,
         courses::handler::delete_course,
         courses::handler::setup_term,

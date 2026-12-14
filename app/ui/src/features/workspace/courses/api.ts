@@ -1,4 +1,6 @@
 import { getJson, patchJson, postJson, sendDelete } from "../../../api/client";
+import type { CourseBatchRequest } from "../../../api/generated/CourseBatchRequest";
+import type { CourseBatchResponse } from "../../../api/generated/CourseBatchResponse";
 import type { CourseListResponse } from "../../../api/generated/CourseListResponse";
 import type { CourseRequest } from "../../../api/generated/CourseRequest";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
@@ -28,6 +30,17 @@ export function createCourse(
 ): Promise<CreateCourseResponse> {
   return postJson<CreateCourseResponse>(
     `/api/terms/${termId}/courses`,
+    request,
+  );
+}
+
+/** 학기에 강좌 여러 개를 한 트랜잭션으로 저장하고 새 id 목록을 받는다. */
+export function createCoursesBatch(
+  termId: number,
+  request: CourseBatchRequest,
+): Promise<CourseBatchResponse> {
+  return postJson<CourseBatchResponse>(
+    `/api/terms/${termId}/courses/batch`,
     request,
   );
 }
