@@ -12,7 +12,8 @@ export type ErrorResponse = { code: ErrorCode, message: string,
  */
 rule: string | null, 
 /**
- * [`ErrorCode::InvalidInput`]일 때 틀린 칸들. 그 밖에는 비어 있다.
+ * [`ErrorCode::InvalidInput`]일 때 틀린 칸들. 강좌 여러 개 저장의 겹침(`DUPLICATE_COURSE`,
+ * `DUPLICATE_COURSE_NUMBER`)에서는 겹친 줄의 칸들. 그 밖에는 비어 있다.
  */
 fields: Array<FieldError>, 
 /**

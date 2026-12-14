@@ -2557,6 +2557,110 @@
         }
       }
     },
+    "/api/terms/{term_id}/courses/batch": {
+      "post": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "학기에 강좌 여러 개를 모두 저장하거나 하나도 저장하지 않는다. 성공하면 201과 새 id들(요청 순서).",
+        "description": "확인 규칙은 강좌 하나 등록과 같고, 요청 안의 강좌끼리도 BR-T3, BR-T8을 지킨다. 오류 칸 이름은\n`items[줄].칸`(줄은 0부터)이다.",
+        "operationId": "create_courses",
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "description": "학기 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourseBatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "모두 저장함",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseBatchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림, 요일 번호가 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "학기가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "과목·수준·반이나 강좌 번호가 겹침 (BR-T3, BR-T8, 겹친 줄은 fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "강좌 수가 1~50개가 아님, 입력 칸이 틀림, 없는 과목·강의실·강사 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/term-setups": {
       "post": {
         "tags": [
@@ -6411,6 +6515,39 @@
           }
         }
       },
+      "CourseBatchRequest": {
+        "type": "object",
+        "description": "`POST /api/terms/{termId}/courses/batch` 본문. 강좌 여러 개를 모두 저장하거나 하나도 저장하지 않는다.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourseRequest"
+            },
+            "description": "1~50개. 화면 순서대로이고, 오류 칸 이름의 줄 번호(`items[0]`부터)가 이 순서를 따른다."
+          }
+        }
+      },
+      "CourseBatchResponse": {
+        "type": "object",
+        "description": "`POST /api/terms/{termId}/courses/batch` 응답.",
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "새 강좌의 DB id. 요청의 `items` 순서다."
+          }
+        }
+      },
       "CourseListResponse": {
         "type": "object",
         "description": "`GET /api/terms/{termId}/courses` 응답. 강좌 번호 순서이고, 번호가 없는 강좌는 그 뒤에 과목 이름, 등록 순서.",
@@ -7103,7 +7240,7 @@
             "items": {
               "$ref": "#/components/schemas/FieldError"
             },
-            "description": "[`ErrorCode::InvalidInput`]일 때 틀린 칸들. 그 밖에는 비어 있다."
+            "description": "[`ErrorCode::InvalidInput`]일 때 틀린 칸들. 강좌 여러 개 저장의 겹침(`DUPLICATE_COURSE`,\n`DUPLICATE_COURSE_NUMBER`)에서는 겹친 줄의 칸들. 그 밖에는 비어 있다."
           },
           "violations": {
             "type": "array",

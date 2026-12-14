@@ -5,13 +5,16 @@
 use std::collections::HashMap;
 
 use baeum_domain::{
-    Capacity, ClassTime, CourseNumber, LevelName, NewCourse, NewTerm, Schedule, SectionName,
-    weekday_from_number,
+    BatchConflictKind, Capacity, ClassTime, CourseNumber, LevelName, NewCourse, NewTerm, Schedule,
+    SectionName, find_batch_conflicts, weekday_from_number,
 };
 use sqlx::{SqliteConnection, SqlitePool};
 use time::{OffsetDateTime, Weekday};
 
-use super::error::{CourseChoiceError, MissingReference, SaveCourseError, TermSetupError};
+use super::error::{
+    CourseChoiceError, MissingReference, RowConflict, SaveCourseError, SaveCoursesError,
+    TermSetupError,
+};
 use crate::features::terms::repository::{self as terms, TermSettings};
 use crate::infra::db::{DeleteError, timestamp_text};
 
@@ -83,7 +86,127 @@ pub async fn insert(
     check_references(&mut tx, course).await?;
     check_number(&mut tx, term_id, course.number(), None).await?;
 
+    let id = insert_in(&mut tx, term_id, course, &timestamp_text(now)).await?;
+    tx.commit().await?;
+    Ok(id)
+}
+
+/// 확인을 통과한 강좌 여러 개를 `term_id` 학기에 모두 저장하거나 하나도 저장하지 않는다.
+/// 새 `id`를 `courses` 순서대로 돌려준다.
+///
+/// 줄마다 없는 과목·강사·강의실을 먼저 모두 찾고, 그다음 겹침을 모두 찾는다. 겹침은 요청 안의
+/// 앞 줄과 겹친 것(BR-T3, BR-T8)을 먼저 보고, 없으면 이미 저장된 강좌와 겹치는지 본다.
+/// [`insert`]처럼 `BEGIN IMMEDIATE`로 한다.
+pub async fn insert_many(
+    pool: &SqlitePool,
+    term_id: i64,
+    courses: &[NewCourse],
+    now: OffsetDateTime,
+) -> Result<Vec<i64>, SaveCoursesError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    if !exists(
+        &mut tx,
+        "SELECT EXISTS (SELECT 1 FROM terms WHERE id = ?)",
+        term_id,
+    )
+    .await?
+    {
+        return Err(SaveCoursesError::TermNotFound);
+    }
+    let mut missing = Vec::new();
+    for (row, course) in courses.iter().enumerate() {
+        for reference in missing_references(&mut tx, course).await? {
+            missing.push((row, reference));
+        }
+    }
+    if !missing.is_empty() {
+        return Err(SaveCoursesError::MissingReferences(missing));
+    }
+    let conflicts = conflicts(&mut tx, term_id, courses).await?;
+    if !conflicts.is_empty() {
+        return Err(SaveCoursesError::Conflicts(conflicts));
+    }
+
     let now = timestamp_text(now);
+    let mut ids = Vec::with_capacity(courses.len());
+    for course in courses {
+        ids.push(insert_in(&mut tx, term_id, course, &now).await?);
+    }
+    tx.commit().await?;
+    Ok(ids)
+}
+
+/// 줄마다 겹침. 같은 줄의 같은 종류는 요청 안의 앞 줄과 겹친 것 하나만 적는다.
+async fn conflicts(
+    conn: &mut SqliteConnection,
+    term_id: i64,
+    courses: &[NewCourse],
+) -> Result<Vec<RowConflict>, sqlx::Error> {
+    let in_batch = find_batch_conflicts(courses);
+    let mut conflicts = Vec::new();
+    for (row, course) in courses.iter().enumerate() {
+        for kind in [BatchConflictKind::SameCourse, BatchConflictKind::SameNumber] {
+            let earlier = in_batch
+                .iter()
+                .find(|conflict| conflict.row == row && conflict.kind == kind)
+                .map(|conflict| conflict.earlier);
+            let conflict = match earlier {
+                Some(earlier) => Some(RowConflict::Earlier { row, earlier, kind }),
+                None if taken(conn, term_id, course, kind).await? => {
+                    Some(RowConflict::Existing { row, kind })
+                }
+                None => None,
+            };
+            conflicts.extend(conflict);
+        }
+    }
+    Ok(conflicts)
+}
+
+/// 이미 저장된 `term_id` 학기 강좌와 `kind`로 겹치는지. 번호가 없으면 번호로는 겹치지 않는다.
+async fn taken(
+    conn: &mut SqliteConnection,
+    term_id: i64,
+    course: &NewCourse,
+    kind: BatchConflictKind,
+) -> Result<bool, sqlx::Error> {
+    match kind {
+        // courses_unique_in_term 색인과 같게 비운 수준·반을 빈 글자로 바꿔 비교한다
+        BatchConflictKind::SameCourse => {
+            sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM courses
+                 WHERE term_id = ? AND subject_id = ?
+                   AND IFNULL(level, '') = IFNULL(?, '') AND IFNULL(section, '') = IFNULL(?, ''))",
+            )
+            .bind(term_id)
+            .bind(course.subject_id())
+            .bind(course.level().map(LevelName::as_str))
+            .bind(course.section().map(SectionName::as_str))
+            .fetch_one(conn)
+            .await
+        }
+        BatchConflictKind::SameNumber => {
+            let Some(number) = course.number() else {
+                return Ok(false);
+            };
+            sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM courses WHERE term_id = ? AND number = ?)",
+            )
+            .bind(term_id)
+            .bind(number.value())
+            .fetch_one(conn)
+            .await
+        }
+    }
+}
+
+/// 확인을 마친 강좌 하나와 그 수업 시간을 넣고 새 `id`를 돌려준다. 트랜잭션은 부른 쪽이 연다.
+async fn insert_in(
+    conn: &mut SqliteConnection,
+    term_id: i64,
+    course: &NewCourse,
+    now: &str,
+) -> Result<i64, sqlx::Error> {
     let id = sqlx::query(
         "INSERT INTO courses
              (term_id, number, subject_id, level, section, takes_applications, capacity,
@@ -98,14 +221,12 @@ pub async fn insert(
     .bind(course.enrollment().takes_applications())
     .bind(course.enrollment().capacity().map(Capacity::value))
     .bind(course.instructor_id())
-    .bind(&now)
-    .bind(&now)
-    .execute(&mut *tx)
+    .bind(now)
+    .bind(now)
+    .execute(&mut *conn)
     .await?
     .last_insert_rowid();
-    insert_schedules(&mut tx, id, course.schedules()).await?;
-
-    tx.commit().await?;
+    insert_schedules(conn, id, course.schedules()).await?;
     Ok(id)
 }
 
@@ -287,12 +408,25 @@ async fn exists(
 }
 
 /// 고른 과목, 강사, 강의실이 모두 있는지. 없는 것을 모두 모아 알린다.
-///
-/// 외래 키 오류로는 어느 것이 없는지 알 수 없어서 먼저 찾아본다.
 async fn check_references(
     conn: &mut SqliteConnection,
     course: &NewCourse,
 ) -> Result<(), SaveCourseError> {
+    let missing = missing_references(conn, course).await?;
+    if missing.is_empty() {
+        Ok(())
+    } else {
+        Err(SaveCourseError::MissingReferences(missing))
+    }
+}
+
+/// 고른 과목, 강사, 강의실 가운데 DB에 없는 것. 모두 있으면 비어 있다.
+///
+/// 외래 키 오류로는 어느 것이 없는지 알 수 없어서 먼저 찾아본다.
+async fn missing_references(
+    conn: &mut SqliteConnection,
+    course: &NewCourse,
+) -> Result<Vec<MissingReference>, sqlx::Error> {
     let mut missing = Vec::new();
     let subject_sql = "SELECT EXISTS (SELECT 1 FROM subjects WHERE id = ?)";
     if !exists(conn, subject_sql, course.subject_id()).await? {
@@ -312,11 +446,7 @@ async fn check_references(
             missing.push(MissingReference::Room { row: index + 1 });
         }
     }
-    if missing.is_empty() {
-        Ok(())
-    } else {
-        Err(SaveCourseError::MissingReferences(missing))
-    }
+    Ok(missing)
 }
 
 /// BR-T8: `term_id` 학기에 `number`를 쓰는 다른 강좌가 있으면 [`SaveCourseError::DuplicateNumber`].

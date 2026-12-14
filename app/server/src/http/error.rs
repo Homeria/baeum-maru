@@ -60,6 +60,10 @@ pub enum ApiError {
     DuplicateCourse,
     /// BR-T8: 같은 학기 안에서 강좌 번호는 겹치지 않는다.
     DuplicateCourseNumber,
+    /// [`ApiError::DuplicateCourse`]를 강좌 여러 개 저장에서 냈다. 겹친 줄들을 칸으로 알린다.
+    DuplicateCourseRows(Vec<FieldError>),
+    /// [`ApiError::DuplicateCourseNumber`]를 강좌 여러 개 저장에서 냈다. 겹친 줄들을 칸으로 알린다.
+    DuplicateCourseNumberRows(Vec<FieldError>),
     /// 주소의 id인 강좌가 없다.
     CourseNotFound,
     /// BR-T6: 신청이나 삭제 기록이 있는 강좌는 지울 수 없다.
@@ -256,7 +260,8 @@ pub struct ErrorResponse {
     pub message: String,
     /// 업무 규칙 위반일 때만. 예: `BR-M2`
     pub rule: Option<String>,
-    /// [`ErrorCode::InvalidInput`]일 때 틀린 칸들. 그 밖에는 비어 있다.
+    /// [`ErrorCode::InvalidInput`]일 때 틀린 칸들. 강좌 여러 개 저장의 겹침(`DUPLICATE_COURSE`,
+    /// `DUPLICATE_COURSE_NUMBER`)에서는 겹친 줄의 칸들. 그 밖에는 비어 있다.
     pub fields: Vec<FieldError>,
     /// [`ErrorCode::RulesBroken`]일 때 어긴 신청 규칙들. 그 밖에는 비어 있다.
     pub violations: Vec<RuleViolationResponse>,
@@ -415,6 +420,20 @@ impl IntoResponse for ApiError {
                 "이 학기에 같은 강좌 번호가 있습니다. 다른 번호를 넣어 주세요",
                 Some("BR-T8"),
                 Vec::new(),
+            ),
+            ApiError::DuplicateCourseRows(fields) => (
+                StatusCode::CONFLICT,
+                ErrorCode::DuplicateCourse,
+                "과목·수준·반이 모두 같은 강좌가 있습니다. 표시한 강좌를 수준이나 반으로 나눠 주세요",
+                Some("BR-T3"),
+                fields,
+            ),
+            ApiError::DuplicateCourseNumberRows(fields) => (
+                StatusCode::CONFLICT,
+                ErrorCode::DuplicateCourseNumber,
+                "같은 강좌 번호가 있습니다. 표시한 강좌에 다른 번호를 넣어 주세요",
+                Some("BR-T8"),
+                fields,
             ),
             ApiError::CourseNotFound => (
                 StatusCode::NOT_FOUND,

@@ -1,3 +1,4 @@
+mod batch;
 mod handler;
 mod instructor;
 mod repository;
