@@ -75,6 +75,7 @@ const SAMPLE_ROOMS: RoomResponse[] = [
 const SAMPLE_COURSE: CourseResponse = {
   id: 100,
   termId: 1,
+  number: null,
   subjectId: 10,
   subjectName: "서예",
   level: "초급",
@@ -198,6 +199,7 @@ test("목록 필터와 주간 시간표 전환 및 카드 클릭 고치기가 �
   const secondCourse: CourseResponse = {
     id: 101,
     termId: 1,
+    number: null,
     subjectId: 11,
     subjectName: "요가",
     level: null,

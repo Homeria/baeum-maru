@@ -4,10 +4,12 @@ mod capacity;
 mod error;
 mod level_section;
 mod new_course;
+mod number;
 mod schedule;
 
 pub use capacity::Capacity;
 pub use error::CourseError;
 pub use level_section::{LevelName, SectionName};
 pub use new_course::{CourseInput, NewCourse};
+pub use number::CourseNumber;
 pub use schedule::{ClassTime, Schedule, ScheduleInput, weekday_from_number};

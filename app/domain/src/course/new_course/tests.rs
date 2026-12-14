@@ -13,6 +13,7 @@ fn row(weekday: Weekday, start: &'static str, end: &'static str) -> ScheduleInpu
 
 fn input() -> CourseInput<'static> {
     CourseInput {
+        number: Some(101),
         subject_id: Some(1),
         level: Some("초급"),
         section: Some("1반"),
@@ -29,6 +30,7 @@ fn input() -> CourseInput<'static> {
 fn parse_keeps_every_field() {
     let course = NewCourse::parse(input()).unwrap();
 
+    assert_eq!(course.number().map(CourseNumber::value), Some(101));
     assert_eq!(course.subject_id(), 1);
     assert_eq!(course.level().map(LevelName::as_str), Some("초급"));
     assert_eq!(course.section().map(SectionName::as_str), Some("1반"));
@@ -114,6 +116,7 @@ fn br_t4_rows_in_one_course_must_not_overlap() {
 #[test]
 fn collects_every_error_in_screen_order() {
     let errors = NewCourse::parse(CourseInput {
+        number: Some(0),
         subject_id: None,
         level: Some(&"가".repeat(21)),
         section: None,
@@ -126,10 +129,22 @@ fn collects_every_error_in_screen_order() {
     assert_eq!(
         errors,
         [
+            CourseError::NumberOutOfRange,
             CourseError::MissingSubject,
             CourseError::LevelTooLong,
             CourseError::MissingCapacity,
             CourseError::NoSchedule
         ]
     );
+}
+
+#[test]
+fn br_t8_number_is_optional() {
+    let course = NewCourse::parse(CourseInput {
+        number: None,
+        ..input()
+    })
+    .unwrap();
+
+    assert_eq!(course.number(), None);
 }

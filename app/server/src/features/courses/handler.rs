@@ -343,6 +343,7 @@ impl From<SaveCourseError> for ApiError {
                 ApiError::invalid_input(missing, reference_field_name)
             }
             SaveCourseError::Duplicate => ApiError::DuplicateCourse,
+            SaveCourseError::DuplicateNumber => ApiError::DuplicateCourseNumber,
             SaveCourseError::Db(error) => ApiError::internal(error),
         }
     }

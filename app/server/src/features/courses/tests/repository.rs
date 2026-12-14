@@ -62,6 +62,7 @@ fn new_course(
     schedules: Vec<ScheduleInput<'_>>,
 ) -> NewCourse {
     NewCourse::parse(CourseInput {
+        number: None,
         subject_id: Some(subject_id),
         level,
         section: None,
@@ -100,6 +101,7 @@ async fn saves_course_with_schedules_in_weekday_order() {
         Some(CourseRecord {
             id,
             term_id: f.term_id,
+            number: None,
             subject_id: f.yoga_id,
             subject_name: "요가".to_owned(),
             level: Some("초급".to_owned()),
@@ -218,6 +220,39 @@ async fn br_t3_same_course_in_term_is_duplicate() {
     insert(&f.pool, f.other_term_id, &course, now())
         .await
         .unwrap();
+}
+
+fn numbered(subject_id: i64, number: i64, level: &str) -> NewCourse {
+    NewCourse::parse(CourseInput {
+        number: Some(number),
+        subject_id: Some(subject_id),
+        level: Some(level),
+        section: None,
+        capacity: Some(20),
+        instructor_id: None,
+        schedules: vec![row(Weekday::Monday, None)],
+    })
+    .unwrap()
+}
+
+#[tokio::test]
+async fn br_t8_same_number_in_term_is_told_apart_from_br_t3() {
+    let f = fixture().await;
+    insert(&f.pool, f.term_id, &numbered(f.yoga_id, 101, "초급"), now())
+        .await
+        .unwrap();
+
+    let error = insert(
+        &f.pool,
+        f.term_id,
+        &numbered(f.kuksundo_id, 101, "초급"),
+        now(),
+    )
+    .await
+    .unwrap_err();
+
+    assert!(matches!(error, SaveCourseError::DuplicateNumber), "{error}");
+    assert_eq!(list(&f.pool, f.term_id).await.unwrap().len(), 1);
 }
 
 #[tokio::test]

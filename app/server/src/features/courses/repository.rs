@@ -5,7 +5,8 @@
 use std::collections::HashMap;
 
 use baeum_domain::{
-    ClassTime, LevelName, NewCourse, NewTerm, Schedule, SectionName, weekday_from_number,
+    ClassTime, CourseNumber, LevelName, NewCourse, NewTerm, Schedule, SectionName,
+    weekday_from_number,
 };
 use sqlx::{SqliteConnection, SqlitePool};
 use time::{OffsetDateTime, Weekday};
@@ -19,6 +20,8 @@ use crate::infra::db::{DeleteError, timestamp_text};
 pub struct CourseRecord {
     pub id: i64,
     pub term_id: i64,
+    /// BR-T8: 강좌 번호. 없으면 `None`.
+    pub number: Option<u16>,
     pub subject_id: i64,
     pub subject_name: String,
     pub level: Option<String>,
@@ -75,14 +78,17 @@ pub async fn insert(
         return Err(SaveCourseError::TermNotFound);
     }
     check_references(&mut tx, course).await?;
+    check_number(&mut tx, term_id, course.number(), None).await?;
 
     let now = timestamp_text(now);
     let id = sqlx::query(
         "INSERT INTO courses
-             (term_id, subject_id, level, section, capacity, instructor_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+             (term_id, number, subject_id, level, section, capacity, instructor_id,
+              created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(term_id)
+    .bind(course.number().map(CourseNumber::value))
     .bind(course.subject_id())
     .bind(course.level().map(LevelName::as_str))
     .bind(course.section().map(SectionName::as_str))
@@ -111,22 +117,22 @@ pub async fn update(
     now: OffsetDateTime,
 ) -> Result<Option<CourseRecord>, SaveCourseError> {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    if !exists(
-        &mut tx,
-        "SELECT EXISTS (SELECT 1 FROM courses WHERE id = ?)",
-        id,
-    )
-    .await?
-    {
+    let term_id: Option<i64> = sqlx::query_scalar("SELECT term_id FROM courses WHERE id = ?")
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
+    let Some(term_id) = term_id else {
         return Ok(None);
-    }
+    };
     check_references(&mut tx, course).await?;
+    check_number(&mut tx, term_id, course.number(), Some(id)).await?;
 
     sqlx::query(
-        "UPDATE courses SET subject_id = ?, level = ?, section = ?, capacity = ?,
+        "UPDATE courses SET number = ?, subject_id = ?, level = ?, section = ?, capacity = ?,
                 instructor_id = ?, updated_at = ?
          WHERE id = ?",
     )
+    .bind(course.number().map(CourseNumber::value))
     .bind(course.subject_id())
     .bind(course.level().map(LevelName::as_str))
     .bind(course.section().map(SectionName::as_str))
@@ -301,6 +307,35 @@ async fn check_references(
     }
 }
 
+/// BR-T8: `term_id` 학기에 `number`를 쓰는 다른 강좌가 있으면 [`SaveCourseError::DuplicateNumber`].
+/// 번호가 없으면 넘어간다. `except`는 고치는 강좌 자신이다.
+///
+/// DB 색인도 막지만, UNIQUE 오류로는 BR-T3과 구분할 수 없어서 먼저 찾아본다.
+/// 저장과 같은 `BEGIN IMMEDIATE` 트랜잭션 안이라 그 사이 다른 직원이 끼어들지 못한다.
+async fn check_number(
+    conn: &mut SqliteConnection,
+    term_id: i64,
+    number: Option<CourseNumber>,
+    except: Option<i64>,
+) -> Result<(), SaveCourseError> {
+    let Some(number) = number else {
+        return Ok(());
+    };
+    let taken: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM courses WHERE term_id = ? AND number = ? AND id IS NOT ?)",
+    )
+    .bind(term_id)
+    .bind(number.value())
+    .bind(except)
+    .fetch_one(conn)
+    .await?;
+    if taken {
+        Err(SaveCourseError::DuplicateNumber)
+    } else {
+        Ok(())
+    }
+}
+
 async fn insert_schedules(
     conn: &mut SqliteConnection,
     course_id: i64,
@@ -337,7 +372,7 @@ enum Filter {
 macro_rules! courses_sql {
     ($filter:literal) => {
         concat!(
-            "SELECT c.id, c.term_id, c.subject_id, s.name AS subject_name,
+            "SELECT c.id, c.term_id, c.number, c.subject_id, s.name AS subject_name,
                     c.level, c.section, c.capacity, c.instructor_id,
                     i.name AS instructor_name
              FROM courses c
@@ -384,6 +419,7 @@ impl Filter {
 struct CourseRow {
     id: i64,
     term_id: i64,
+    number: Option<u16>,
     subject_id: i64,
     subject_name: String,
     level: Option<String>,
@@ -461,6 +497,7 @@ async fn read(
             },
             id: row.id,
             term_id: row.term_id,
+            number: row.number,
             subject_id: row.subject_id,
             subject_name: row.subject_name,
             level: row.level,

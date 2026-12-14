@@ -12,6 +12,7 @@ function makeCourse(
   return {
     id,
     termId: 1,
+    number: null,
     subjectId,
     subjectName,
     level: options.level ?? null,

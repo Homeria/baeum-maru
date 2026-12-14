@@ -15,6 +15,10 @@ use baeum_domain::CourseError;
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct CourseRequest {
+    /// BR-T8: 선택. 빼거나 `null`이면 번호가 없다(고칠 때 빼면 비운다).
+    #[serde(default)]
+    #[ts(optional, type = "number | null")]
+    pub number: Option<i64>,
     /// 고르지 않았으면 `null`.
     #[ts(type = "number | null")]
     pub subject_id: Option<i64>,
@@ -64,6 +68,7 @@ impl CourseRequest {
             })
             .collect::<Option<Vec<_>>>()?;
         Some(CourseInput {
+            number: self.number,
             subject_id: self.subject_id,
             level: self.level.as_deref(),
             section: self.section.as_deref(),
@@ -92,6 +97,8 @@ pub struct CourseResponse {
     pub id: i64,
     #[ts(type = "number")]
     pub term_id: i64,
+    /// BR-T8: 강좌 번호. 없으면 `null`.
+    pub number: Option<u16>,
     #[ts(type = "number")]
     pub subject_id: i64,
     pub subject_name: String,
@@ -140,6 +147,7 @@ impl From<CourseRecord> for CourseResponse {
         CourseResponse {
             id: record.id,
             term_id: record.term_id,
+            number: record.number,
             subject_id: record.subject_id,
             subject_name: record.subject_name,
             level: record.level,
@@ -221,6 +229,7 @@ pub(crate) fn course_choice_field_name(_: &CourseChoiceError) -> &'static str {
 /// 오류가 난 칸의 요청 JSON 이름. 수업 시간 줄의 오류는 모두 `schedules`이고 문장에 줄 번호가 있다.
 pub(crate) fn field_name(error: &CourseError) -> &'static str {
     match error {
+        CourseError::NumberOutOfRange => "number",
         CourseError::MissingSubject => "subjectId",
         CourseError::LevelTooLong => "level",
         CourseError::SectionTooLong => "section",

@@ -62,6 +62,7 @@ const SAMPLE_TERM: TermResponse = {
 const SAMPLE_COURSE: CourseResponse = {
   id: 100,
   termId: 1,
+  number: null,
   subjectId: 1,
   subjectName: "서예",
   level: "초급",

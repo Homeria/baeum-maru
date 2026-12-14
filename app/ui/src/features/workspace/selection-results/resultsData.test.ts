@@ -87,6 +87,7 @@ describe("마감 강좌 필터와 상태 요약", () => {
     {
       id: 10,
       termId: 1,
+      number: null,
       subjectId: 1,
       subjectName: "서예",
       level: "초급",
@@ -99,6 +100,7 @@ describe("마감 강좌 필터와 상태 요약", () => {
     {
       id: 20,
       termId: 1,
+      number: null,
       subjectId: 2,
       subjectName: "요가",
       level: "중급",
@@ -111,6 +113,7 @@ describe("마감 강좌 필터와 상태 요약", () => {
     {
       id: 30,
       termId: 1,
+      number: null,
       subjectId: 3,
       subjectName: "탁구",
       level: null,

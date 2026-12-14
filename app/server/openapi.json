@@ -6482,6 +6482,14 @@
           "schedules"
         ],
         "properties": {
+          "number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "BR-T8: 선택. 빼거나 `null`이면 번호가 없다(고칠 때 빼면 비운다)."
+          },
           "subjectId": {
             "type": [
               "integer",
@@ -6548,6 +6556,15 @@
           "termId": {
             "type": "integer",
             "format": "int64"
+          },
+          "number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "BR-T8: 강좌 번호. 없으면 `null`.",
+            "minimum": 0
           },
           "subjectId": {
             "type": "integer",
@@ -6992,6 +7009,7 @@
           "TERM_NOT_FOUND",
           "TERM_IN_USE",
           "DUPLICATE_COURSE",
+          "DUPLICATE_COURSE_NUMBER",
           "COURSE_NOT_FOUND",
           "COURSE_IN_USE",
           "COURSE_DRAWN",

@@ -6,6 +6,7 @@ const COURSES: readonly CourseResponse[] = [
   {
     id: 1,
     termId: 10,
+    number: null,
     subjectId: 1,
     subjectName: "서예",
     level: "초급",
@@ -31,6 +32,7 @@ const COURSES: readonly CourseResponse[] = [
   {
     id: 2,
     termId: 10,
+    number: null,
     subjectId: 1,
     subjectName: "서예",
     level: "중급",
