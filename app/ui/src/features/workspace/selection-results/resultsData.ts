@@ -240,7 +240,7 @@ export function resultActionToast(
   }
 }
 
-/** 명단 저장 완료 닫는 카드 토스트 문구. */
+/** 명단 저장 완료 알약 토스트 문구. */
 export function rosterSavedToast(path: string): ToastMessage {
   return { title: "명단 저장", detail: path };
 }

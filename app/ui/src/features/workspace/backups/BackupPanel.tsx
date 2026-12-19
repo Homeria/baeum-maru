@@ -15,6 +15,7 @@ import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { StatusPill } from "../../../components/ui/StatusPill";
 import { formatHostDateTime } from "../../../lib/dates";
+import { failureModal } from "../../../lib/toastMessage";
 import { HandoverDialog } from "../../gate/handover";
 import {
   createBackup,
@@ -36,9 +37,6 @@ import styles from "./BackupPanel.module.css";
 import { RestoreDialog } from "./RestoreDialog";
 
 const QUERY_KEY = ["backups"] as const;
-const BACKUP_CREATE_ERROR_KEY = "backup:create";
-const BACKUP_SECOND_ERROR_KEY = "backup:second-location";
-const BACKUP_PREVIEW_ERROR_KEY = "backup:preview";
 
 /**
  * 백업 탭(ADR 0011). 관리자에게만 보인다.
@@ -62,18 +60,12 @@ export function BackupPanel() {
 
   const backupNow = useMutation({
     mutationFn: createBackup,
-    onMutate: () => {
-      toast.dismissByKey(BACKUP_CREATE_ERROR_KEY);
-    },
     onSuccess: async (created) => {
       toast.ok(backupCreatedToast(created.takenAt));
       await refresh();
     },
     onError: (failure) => {
-      toast.error(
-        { title: "백업 실패", detail: failure.message },
-        { dedupeKey: BACKUP_CREATE_ERROR_KEY },
-      );
+      toast.modal(failureModal("백업 실패", failure.message));
     },
   });
 
@@ -86,9 +78,6 @@ export function BackupPanel() {
       // 폴더 고르기 창을 닫았으면 바꾸지 않는다
       return path === null ? null : setSecondLocation(path);
     },
-    onMutate: () => {
-      toast.dismissByKey(BACKUP_SECOND_ERROR_KEY);
-    },
     onSuccess: async (changed) => {
       if (changed === null) {
         return;
@@ -97,10 +86,7 @@ export function BackupPanel() {
       await refresh();
     },
     onError: (failure) => {
-      toast.error(
-        { title: "두 번째 위치 변경 실패", detail: failure.message },
-        { dedupeKey: BACKUP_SECOND_ERROR_KEY },
-      );
+      toast.modal(failureModal("두 번째 위치 변경 실패", failure.message));
     },
   });
 
@@ -117,19 +103,19 @@ export function BackupPanel() {
       const picked: RestoreSource = { path };
       return { source: picked, preview: await previewRestore(picked) };
     },
-    onMutate: () => {
-      toast.dismissByKey(BACKUP_PREVIEW_ERROR_KEY);
-    },
     onSuccess: (found) => {
       if (found !== null) {
         setRestoring(found);
       }
     },
-    onError: (failure) => {
-      toast.error(
-        { title: "백업 확인 실패", detail: failure.message },
-        { dedupeKey: BACKUP_PREVIEW_ERROR_KEY },
-      );
+    onError: (failure, source) => {
+      const subject =
+        source === "pick"
+          ? undefined
+          : "fileName" in source
+            ? source.fileName
+            : source.path;
+      toast.modal(failureModal("백업 확인 실패", failure.message, { subject }));
     },
   });
 

@@ -449,7 +449,7 @@ test("자유 수강 강좌는 추첨 탭 목록에서 뺀다 (BR-T9)", async () 
   expect(screen.queryByText("탁구")).not.toBeInTheDocument();
 });
 
-test("추첨 실패는 오류 토스트로 띄우고 다른 강좌로 옮기면 앞 실패 토스트를 지운다", async () => {
+test("추첨 실패는 강좌 이름과 함께 실패 모달로 띄운다", async () => {
   const user = userEvent.setup();
   vi.mocked(runLottery).mockRejectedValueOnce(
     new Error("선발을 마감한 강좌입니다"),
@@ -460,149 +460,20 @@ test("추첨 실패는 오류 토스트로 띄우고 다른 강좌로 옮기면 
   await user.click(await screen.findByRole("button", { name: "추첨 시작" }));
   await user.click(screen.getByRole("button", { name: "멈춤" }));
 
-  const alertRegion = screen.getByRole("alert");
-  expect(
-    await within(alertRegion).findByText("선발을 마감한 강좌입니다"),
-  ).toBeInTheDocument();
-
-  // 다른 강좌로 옮기면 이전 강좌의 추첨 실패 토스트를 지운다
-  await user.click(screen.getByRole("tab", { name: "선발 마감 (1)" }));
-  expect(alertRegion).toBeEmptyDOMElement();
-});
-
-test("추첨 실패 뒤 학기 변경·메뉴 재진입 시 앞 강좌 실패를 지우고, 같은 강좌로 참관 화면을 여닫을 때는 유지한다", async () => {
-  const user = userEvent.setup();
-  const secondTerm = { ...SAMPLE_TERM, id: 2, name: "2027년 1학기" };
-  const thirdCourse: CourseResponse = {
-    ...SAMPLE_COURSES[0],
-    id: 200,
-    termId: 2,
-    subjectName: "수채화",
-    level: null,
-    section: null,
-  };
-  const secondOpenCourse: CourseResponse = {
-    ...SAMPLE_COURSES[0],
-    id: 103,
-    subjectName: "노래교실",
-    level: null,
-    section: "A반",
-  };
-  vi.mocked(listTerms).mockResolvedValue({ items: [SAMPLE_TERM, secondTerm] });
-  vi.mocked(listCourses).mockImplementation(async (termId) =>
-    termId === 2
-      ? { items: [thirdCourse] }
-      : { items: [SAMPLE_COURSES[0], secondOpenCourse] },
-  );
-  vi.mocked(listCourseStatuses).mockImplementation(async (termId) =>
-    termId === 2
-      ? {
-          items: [
-            {
-              courseId: 200,
-              applicationCount: 3,
-              guaranteedCount: 0,
-              selectionStage: "not_drawn",
-              selectionSummary: null,
-            },
-          ],
-        }
-      : {
-          items: [
-            {
-              courseId: 100,
-              applicationCount: 3,
-              guaranteedCount: 1,
-              selectionStage: "not_drawn",
-              selectionSummary: null,
-            },
-            {
-              courseId: 103,
-              applicationCount: 3,
-              guaranteedCount: 0,
-              selectionStage: "not_drawn",
-              selectionSummary: null,
-            },
-          ],
-        },
-  );
-  vi.mocked(runLottery).mockRejectedValue(
-    new Error("선발을 마감한 강좌입니다"),
-  );
-
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+  const errorModal = await screen.findByRole("alertdialog", {
+    name: "추첨 실패",
   });
-  function SwitchableWrapper({
-    showSelection,
-    audience,
-  }: {
-    showSelection: boolean;
-    audience: boolean;
-  }) {
-    return (
-      <QueryClientProvider client={client}>
-        <ToastProvider>
-          {showSelection ? (
-            <SelectionPage isHost audienceMode={audience} />
-          ) : (
-            <p>다른 메뉴</p>
-          )}
-        </ToastProvider>
-      </QueryClientProvider>
-    );
-  }
-
-  const { rerender } = render(
-    <SwitchableWrapper showSelection audience={false} />,
-  );
-
-  // 같은 강좌(100)로 참관 화면을 여닫을 때는 실패 토스트가 유지된다
-  await user.click(await screen.findByRole("button", { name: "추첨 시작" }));
-  await user.click(screen.getByRole("button", { name: "멈춤" }));
-  const alertRegion = screen.getByRole("alert");
+  expect(within(errorModal).getByText("서예 초급 1반")).toBeInTheDocument();
   expect(
-    await within(alertRegion).findByText("선발을 마감한 강좌입니다"),
+    within(errorModal).getByText("선발을 마감한 강좌입니다"),
   ).toBeInTheDocument();
-
-  rerender(<SwitchableWrapper showSelection audience />);
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
   expect(
-    await screen.findByRole("region", { name: "공개 참관 추첨" }),
-  ).toBeInTheDocument();
-  expect(alertRegion).toHaveTextContent("선발을 마감한 강좌입니다");
-
-  rerender(<SwitchableWrapper showSelection audience={false} />);
-  expect(alertRegion).toHaveTextContent("선발을 마감한 강좌입니다");
-
-  // 가. 학기를 바꾸면 이전 학기 강좌(100)의 실패 토스트를 지운다
-  await user.selectOptions(screen.getByLabelText("학기"), "2");
-  expect(
-    await screen.findByRole("region", { name: "수채화 추첨" }),
-  ).toBeInTheDocument();
-  expect(alertRegion).toBeEmptyDOMElement();
-
-  // 나. 두 번째 강좌(103)에서 실패한 뒤 다른 메뉴에 갔다 와 첫 강좌(100)가 열리면 지운다
-  await user.selectOptions(screen.getByLabelText("학기"), "1");
-  await user.click(
-    await screen.findByRole("button", { name: /^노래교실 A반/ }),
-  );
-  await user.click(screen.getByRole("button", { name: "추첨 시작" }));
-  await user.click(screen.getByRole("button", { name: "멈춤" }));
-  expect(
-    await within(alertRegion).findByText("선발을 마감한 강좌입니다"),
-  ).toBeInTheDocument();
-
-  rerender(<SwitchableWrapper showSelection={false} audience={false} />);
-  expect(screen.getByText("다른 메뉴")).toBeInTheDocument();
-
-  rerender(<SwitchableWrapper showSelection audience={false} />);
-  expect(
-    await screen.findByRole("region", { name: "서예 초급 1반 추첨" }),
-  ).toBeInTheDocument();
-  expect(alertRegion).toBeEmptyDOMElement();
+    screen.queryByRole("alertdialog", { name: "추첨 실패" }),
+  ).not.toBeInTheDocument();
 });
 
-test("정원 이하 강좌에서 전원 당첨 요청 중 다른 강좌로 옮기면 늦게 온 앞 강좌 실패를 띄우지 않는다", async () => {
+test("정원 이하 강좌에서 전원 당첨 요청 중 다른 강좌로 옮기면 늦게 온 앞 강좌 실패 모달을 띄우지 않는다", async () => {
   const user = userEvent.setup();
   const deferred: { reject?: (reason?: unknown) => void } = {};
   const secondOpenCourse: CourseResponse = {
@@ -659,86 +530,52 @@ test("정원 이하 강좌에서 전원 당첨 요청 중 다른 강좌로 옮�
 
   deferred.reject?.(new Error("앞 강좌 실패"));
   await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 });
 
-test("추첨과 선발 마감 실패는 재시도하거나 다른 강좌로 옮길 때 지워진다", async () => {
+test("추첨과 선발 마감 실패는 강좌 이름과 함께 실패 모달로 띄우고 재시도해 성공하면 닫힌 상태를 유지한다", async () => {
   const user = userEvent.setup();
   vi.mocked(runLottery)
     .mockRejectedValueOnce(new Error("추첨할 수 없습니다"))
     .mockResolvedValueOnce(AFTER_DRAW);
   vi.mocked(closeSelection)
     .mockRejectedValueOnce(new Error("마감할 수 없습니다"))
-    .mockRejectedValueOnce(new Error("마감에 다시 실패했습니다"));
+    .mockResolvedValueOnce(undefined);
 
   renderPage(true);
-  const alertRegion = screen.getByRole("alert");
 
-  // 추첨 실패 -> 같은 강좌에서 다시 추첨해 성공하면 앞 실패가 지워진다
   await user.click(await screen.findByRole("button", { name: "추첨 시작" }));
   await user.click(screen.getByRole("button", { name: "멈춤" }));
-  expect(await within(alertRegion).findByText("추첨 실패")).toBeInTheDocument();
-  expect(alertRegion).toHaveTextContent("추첨 실패 추첨할 수 없습니다");
+  let errorModal = await screen.findByRole("alertdialog", {
+    name: "추첨 실패",
+  });
+  expect(within(errorModal).getByText("서예 초급 1반")).toBeInTheDocument();
+  expect(
+    within(errorModal).getByText("추첨할 수 없습니다"),
+  ).toBeInTheDocument();
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
 
   await user.click(screen.getByRole("button", { name: "추첨 시작" }));
-  expect(alertRegion).toBeEmptyDOMElement();
   await user.click(screen.getByRole("button", { name: "멈춤" }));
   expect(
     await screen.findByRole("button", { name: "선발 마감" }),
   ).toBeEnabled();
 
-  // 선발 마감 실패 -> 재시도 시 앞 실패가 새 실패로 교체되고, 다른 강좌로 옮기면 지워진다
   await user.click(screen.getByRole("button", { name: "선발 마감" }));
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", {
       name: "선발 마감",
     }),
   );
+  errorModal = await screen.findByRole("alertdialog", {
+    name: "선발 마감 실패",
+  });
+  expect(within(errorModal).getByText("서예 초급 1반")).toBeInTheDocument();
   expect(
-    await within(alertRegion).findByText("선발 마감 실패"),
+    within(errorModal).getByText("마감할 수 없습니다"),
   ).toBeInTheDocument();
-  expect(alertRegion).toHaveTextContent("선발 마감 실패 마감할 수 없습니다");
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
 
-  await user.click(screen.getByRole("button", { name: "선발 마감" }));
-  await user.click(
-    within(screen.getByRole("dialog")).getByRole("button", {
-      name: "선발 마감",
-    }),
-  );
-  expect(
-    await within(alertRegion).findByText("마감에 다시 실패했습니다"),
-  ).toBeInTheDocument();
-  expect(alertRegion).not.toHaveTextContent("마감할 수 없습니다");
-
-  await user.click(screen.getByRole("tab", { name: "선발 마감 (1)" }));
-  expect(alertRegion).toBeEmptyDOMElement();
-});
-
-test("선발 마감을 다시 시도해 성공하면 앞 실패 토스트가 지워진다", async () => {
-  const user = userEvent.setup();
-  vi.mocked(runLottery).mockResolvedValueOnce(AFTER_DRAW);
-  vi.mocked(closeSelection)
-    .mockRejectedValueOnce(new Error("마감할 수 없습니다"))
-    .mockResolvedValueOnce(undefined);
-
-  renderPage(true);
-  const alertRegion = screen.getByRole("alert");
-
-  await user.click(await screen.findByRole("button", { name: "추첨 시작" }));
-  await user.click(screen.getByRole("button", { name: "멈춤" }));
-
-  // 첫 번째 선발 마감은 실패해 빨간 토스트가 뜬다
-  await user.click(await screen.findByRole("button", { name: "선발 마감" }));
-  await user.click(
-    within(screen.getByRole("dialog")).getByRole("button", {
-      name: "선발 마감",
-    }),
-  );
-  expect(
-    await within(alertRegion).findByText("마감할 수 없습니다"),
-  ).toBeInTheDocument();
-
-  // 다시 시도해 성공하면 앞 실패 토스트가 지워진다
   await user.click(screen.getByRole("button", { name: "선발 마감" }));
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", {
@@ -746,5 +583,5 @@ test("선발 마감을 다시 시도해 성공하면 앞 실패 토스트가 지
     }),
   );
   await waitFor(() => expect(closeSelection).toHaveBeenCalledTimes(2));
-  expect(alertRegion).toBeEmptyDOMElement();
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 });

@@ -59,13 +59,19 @@ test("HandingOverPage는 넘기기 파일 내용을 보여 주고 미저장 안�
   expect(await screen.findByText(/회원 50명/)).toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "넘기기 파일 저장" }));
-  const statusRegion = screen.getByRole("status");
+  const cancelModal = await screen.findByRole("alertdialog", {
+    name: "넘기기 파일 저장 취소",
+  });
   expect(
-    await within(statusRegion).findByText(/저장하지 않았습니다/),
+    within(cancelModal).getByText("저장하지 않았습니다."),
   ).toBeInTheDocument();
   expect(
-    within(statusRegion).getByRole("button", { name: "닫기" }),
+    within(cancelModal).getByText("다시 저장하거나 넘기지 않고 돌아가 주세요."),
   ).toBeInTheDocument();
+  await user.click(within(cancelModal).getByRole("button", { name: "확인" }));
+  expect(
+    screen.queryByRole("alertdialog", { name: "넘기기 파일 저장 취소" }),
+  ).not.toBeInTheDocument();
 
   await user.click(
     screen.getByRole("button", { name: "넘기지 않고 돌아가기" }),
@@ -73,7 +79,7 @@ test("HandingOverPage는 넘기기 파일 내용을 보여 주고 미저장 안�
   expect(abortHandover).toHaveBeenCalledTimes(1);
 });
 
-test("HandingOverPage의 저장·돌아가기 실패는 2번 오류 토스트를 띄우고 재시도하면 앞 실패를 지운다", async () => {
+test("HandingOverPage의 저장·돌아가기 실패는 실패 모달로 띄우고 확인 뒤 재시도한다", async () => {
   const user = userEvent.setup();
   vi.mocked(handoverFile).mockResolvedValue({
     termNames: ["2026년 4분기"],
@@ -90,31 +96,31 @@ test("HandingOverPage의 저장·돌아가기 실패는 2번 오류 토스트를
   renderWithQuery(<HandingOverPage />);
   expect(await screen.findByText(/회원 50명/)).toBeInTheDocument();
 
-  const alertRegion = screen.getByRole("alert");
-
   await user.click(screen.getByRole("button", { name: "넘기기 파일 저장" }));
+  let errorModal = await screen.findByRole("alertdialog", {
+    name: "넘기기 파일 저장 실패",
+  });
   expect(
-    await within(alertRegion).findByText("넘기기 파일 저장 실패"),
+    within(errorModal).getByText("USB에 쓸 수 없습니다"),
   ).toBeInTheDocument();
-  expect(alertRegion).toHaveTextContent(
-    "넘기기 파일 저장 실패 USB에 쓸 수 없습니다",
-  );
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
   await user.click(screen.getByRole("button", { name: "넘기기 파일 저장" }));
-  expect(alertRegion).toBeEmptyDOMElement();
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 
   await user.click(
     screen.getByRole("button", { name: "넘기지 않고 돌아가기" }),
   );
+  errorModal = await screen.findByRole("alertdialog", {
+    name: "호스트 넘기기 취소 실패",
+  });
   expect(
-    await within(alertRegion).findByText("호스트 넘기기 취소 실패"),
+    within(errorModal).getByText("돌아가지 못했습니다"),
   ).toBeInTheDocument();
-  expect(alertRegion).toHaveTextContent(
-    "호스트 넘기기 취소 실패 돌아가지 못했습니다",
-  );
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
   await user.click(
     screen.getByRole("button", { name: "넘기지 않고 돌아가기" }),
   );
-  expect(alertRegion).toBeEmptyDOMElement();
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 });
 
 test("HandedOverPage는 넘기기 취소 대화상자와 접속 모드 전환 확인 창을 연다", async () => {

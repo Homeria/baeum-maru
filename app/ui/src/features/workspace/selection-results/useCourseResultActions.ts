@@ -8,6 +8,7 @@ import {
   type FormErrors,
 } from "../../../api/formErrors";
 import { useToast } from "../../../components/overlay/useToast";
+import { failureModal } from "../../../lib/toastMessage";
 import {
   confirmApplication,
   correctConfirmation,
@@ -50,9 +51,6 @@ function doneAction(
 ): Exclude<ResultToastAction, "confirm"> {
   return choice.kind === "contact" ? choice.result : choice.kind;
 }
-
-const RESULT_CONFIRM_ERROR_KEY = "selection-results:confirm";
-const RESULT_CONTACT_ERROR_KEY = "selection-results:contact";
 
 /**
  * 마감한 강좌 하나의 선발 결과 조회와 포기·연락·확정·바로잡기 변이 흐름.
@@ -103,22 +101,18 @@ export function useCourseResultActions(courseId: number) {
   const confirm = useMutation({
     mutationFn: (member: ResultMemberResponse) =>
       confirmApplication(member.applicationId),
-    onMutate: () => {
-      toast.dismissByKey(RESULT_CONFIRM_ERROR_KEY);
-    },
     onSuccess: (_, member) => {
       toast.ok(resultActionToast(member.memberName, "confirm"));
     },
-    onError: (failure) => {
-      toast.error(
-        {
-          title: "확정 실패",
-          detail:
-            failure instanceof Error
-              ? failure.message
-              : "확정하지 못했습니다. 다시 해 주세요.",
-        },
-        { dedupeKey: RESULT_CONFIRM_ERROR_KEY },
+    onError: (failure, member) => {
+      toast.modal(
+        failureModal(
+          "확정 실패",
+          failure instanceof Error
+            ? failure.message
+            : "확정하지 못했습니다. 다시 해 주세요.",
+          { subject: member.memberName },
+        ),
       );
     },
     onSettled: invalidateAfterChange,
@@ -127,22 +121,18 @@ export function useCourseResultActions(courseId: number) {
   const directContact = useMutation({
     mutationFn: ({ member, result: contactResult }: DirectContact) =>
       recordContact(member.applicationId, contactResult),
-    onMutate: () => {
-      toast.dismissByKey(RESULT_CONTACT_ERROR_KEY);
-    },
     onSuccess: (_, { member, result: contactResult }) => {
       toast.ok(resultActionToast(member.memberName, contactResult));
     },
-    onError: (failure) => {
-      toast.error(
-        {
-          title: "연락 결과 기록 실패",
-          detail:
-            failure instanceof Error
-              ? failure.message
-              : "연락 결과를 기록하지 못했습니다. 다시 해 주세요.",
-        },
-        { dedupeKey: RESULT_CONTACT_ERROR_KEY },
+    onError: (failure, { member }) => {
+      toast.modal(
+        failureModal(
+          "연락 결과 기록 실패",
+          failure instanceof Error
+            ? failure.message
+            : "연락 결과를 기록하지 못했습니다. 다시 해 주세요.",
+          { subject: member.memberName },
+        ),
       );
     },
     onSettled: invalidateAfterChange,

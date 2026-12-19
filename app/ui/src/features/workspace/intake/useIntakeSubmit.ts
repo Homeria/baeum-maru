@@ -5,6 +5,7 @@ import type { AdditionalOutcomeResponse } from "../../../api/generated/Additiona
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { RuleViolationResponse } from "../../../api/generated/RuleViolationResponse";
 import { useToast } from "../../../components/overlay/useToast";
+import { failureModal, withParen } from "../../../lib/toastMessage";
 import type { ChosenPriorities } from "../applications";
 import {
   createMember,
@@ -21,8 +22,6 @@ import {
   splitIntakeSubmittedNotices,
   toIntakeRequest,
 } from "./intakeData";
-
-const INTAKE_SUBMIT_ERROR_KEY = "intake:submit";
 
 interface UseIntakeSubmitParams {
   termId: number | null;
@@ -86,9 +85,6 @@ export function useIntakeSubmit({
       );
       return { kind: "intake" as const, response };
     },
-    onMutate: () => {
-      toast.dismissByKey(INTAKE_SUBMIT_ERROR_KEY);
-    },
     onSuccess: (result, { member, previews }) => {
       setViolations(null);
       setReasonError(null);
@@ -106,8 +102,8 @@ export function useIntakeSubmit({
         if (notices.auto !== null) {
           toast.ok(notices.auto);
         }
-        for (const manualNotice of notices.manual) {
-          toast.manual(manualNotice, { tone: "info" });
+        if (notices.modal !== null) {
+          toast.modal(notices.modal);
         }
       }
       onFocusField("memberNo");
@@ -118,7 +114,7 @@ export function useIntakeSubmit({
         });
       }
     },
-    onError: (failure) => {
+    onError: (failure, { member }) => {
       if (failure instanceof HostError && failure.code === "RULES_BROKEN") {
         setViolations(failure.violations);
         setReasonError(null);
@@ -139,9 +135,10 @@ export function useIntakeSubmit({
       const next = intakeFormErrorsFrom(failure);
       onErrors({ fields: next.fields, form: null });
       if (next.form !== null) {
-        toast.error(
-          { title: "신규 접수 실패", detail: next.form },
-          { dedupeKey: INTAKE_SUBMIT_ERROR_KEY },
+        toast.modal(
+          failureModal("신규 접수 실패", next.form, {
+            subject: withParen(member.name, member.memberNo),
+          }),
         );
       }
       const field = firstErrorField(next.fields);

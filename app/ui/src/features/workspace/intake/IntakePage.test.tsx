@@ -413,7 +413,7 @@ test("임시 직원에게는 우선 배정 선택기를 숨기고 입력 비우�
   ).toBeInTheDocument();
 });
 
-test("신규 접수 비회원 오류는 2번 오류 토스트로 띄우고 재시도 시 지우며, 자리 참 안내는 2번으로 분리한다", async () => {
+test("신규 접수 비회원 오류는 실패 모달로 띄우고, 자리 참 안내는 알약과 대기 모달로 나눈다", async () => {
   const user = userEvent.setup();
   vi.mocked(submitIntake)
     .mockRejectedValueOnce(
@@ -445,18 +445,19 @@ test("신규 접수 비회원 오류는 2번 오류 토스트로 띄우고 재�
   await user.click(screen.getByRole("button", { name: /요가/ }));
 
   const toastRegion = screen.getByRole("region", { name: "알림" });
-  const alertRegion = within(toastRegion).getByRole("alert");
   const statusRegion = within(toastRegion).getByRole("status");
 
   await user.click(
     screen.getByRole("button", { name: "회원 등록하고 신청하기" }),
   );
+  const errorModal = await screen.findByRole("alertdialog", {
+    name: "신규 접수 실패",
+  });
+  expect(within(errorModal).getByText("최신규(M040)")).toBeInTheDocument();
   expect(
-    await within(alertRegion).findByText("신규 접수 실패"),
+    within(errorModal).getByText("신청할 수 없는 강좌가 있습니다"),
   ).toBeInTheDocument();
-  expect(alertRegion).toHaveTextContent(
-    "신규 접수 실패 신청할 수 없는 강좌가 있습니다",
-  );
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
 
   await user.click(
     screen.getByRole("button", { name: "회원 등록하고 신청하기" }),
@@ -465,25 +466,40 @@ test("신규 접수 비회원 오류는 2번 오류 토스트로 띄우고 재�
     await within(statusRegion).findByText("신규 접수"),
   ).toBeInTheDocument();
   expect(statusRegion).toHaveTextContent("신규 접수 최신규(M040) · 강좌 1개");
-  expect(statusRegion).toHaveTextContent(
-    "대기로 접수 최신규 · 요가 → 대기 1번째 · 자리가 방금 찼습니다",
-  );
+  const waitModal = await screen.findByRole("alertdialog", {
+    name: "대기로 접수",
+  });
+  expect(within(waitModal).getByText("최신규(M040)")).toBeInTheDocument();
+  expect(within(waitModal).getByText("요가")).toBeInTheDocument();
+  expect(within(waitModal).getByText("대기 1번째")).toBeInTheDocument();
   expect(
-    within(statusRegion).getAllByRole("button", { name: "닫기" }),
-  ).toHaveLength(1);
-  expect(alertRegion).toBeEmptyDOMElement();
+    within(waitModal).getByText(
+      "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요.",
+    ),
+  ).toBeInTheDocument();
+  await user.click(within(waitModal).getByRole("button", { name: "확인" }));
+  expect(
+    screen.queryByRole("alertdialog", { name: "대기로 접수" }),
+  ).not.toBeInTheDocument();
 });
 
-test("신규 접수에서 추가 신청이 대기로 들어가면 등록 문구와 대기 순번을 하나의 닫는 카드로 띄운다", async () => {
+test("신규 접수에서 예상 대기와 동시 마감 대기가 섞여도 모달 하나에 모든 대기 강좌를 모은다", async () => {
   const user = userEvent.setup();
   vi.mocked(listCourseStatuses).mockResolvedValue({
     items: [
       {
         courseId: 100,
-        applicationCount: 5,
+        applicationCount: 19,
         guaranteedCount: 0,
-        selectionStage: "not_drawn",
-        selectionSummary: null,
+        selectionStage: "closed",
+        selectionSummary: {
+          selected: 19,
+          unconfirmed: 0,
+          waitlisted: 0,
+          withdrawn: 0,
+          openSeats: 1,
+          nextAdditional: { kind: "selected" },
+        },
       },
       {
         courseId: 101,
@@ -504,7 +520,11 @@ test("신규 접수에서 추가 신청이 대기로 들어가면 등록 문구�
   vi.mocked(submitIntake).mockResolvedValueOnce({
     memberId: 21,
     items: [
-      { id: 1, courseId: 100, additional: null },
+      {
+        id: 1,
+        courseId: 100,
+        additional: { kind: "waitlisted", waitlistNumber: 1 },
+      },
       {
         id: 2,
         courseId: 101,
@@ -528,14 +548,18 @@ test("신규 접수에서 추가 신청이 대기로 들어가면 등록 문구�
     screen.getByRole("button", { name: "회원 등록하고 신청하기" }),
   );
 
-  const toastRegion = screen.getByRole("region", { name: "알림" });
-  const statusRegion = within(toastRegion).getByRole("status");
+  const waitModal = await screen.findByRole("alertdialog", {
+    name: "신규 접수 · 대기 순번",
+  });
+  expect(within(waitModal).getByText("박대기(M041)")).toBeInTheDocument();
+  expect(within(waitModal).getByText("서예 초급 1반")).toBeInTheDocument();
+  expect(within(waitModal).getByText("대기 1번째")).toBeInTheDocument();
   expect(
-    await within(statusRegion).findByText("신규 접수"),
+    within(waitModal).getByText("자리가 방금 찼습니다"),
   ).toBeInTheDocument();
-  expect(statusRegion).toHaveTextContent(
-    "신규 접수 박대기(M041) · 강좌 1개 · 요가 → 대기 3번째",
-  );
-  await user.click(within(statusRegion).getByRole("button", { name: "닫기" }));
-  expect(statusRegion).toBeEmptyDOMElement();
+  expect(within(waitModal).getByText("요가")).toBeInTheDocument();
+  expect(within(waitModal).getByText("대기 3번째")).toBeInTheDocument();
+  await user.click(within(waitModal).getByRole("button", { name: "확인" }));
+  // 모달이 한 번만 떴으므로 확인 뒤 남아 있는 알림 모달이 없다
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 });

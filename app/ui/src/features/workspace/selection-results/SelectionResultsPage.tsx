@@ -146,7 +146,7 @@ export function SelectionResultsPage() {
           confirmationRequired={current.confirmationRequired}
           onSaved={(path) => {
             setExporting(false);
-            toast.manual(rosterSavedToast(path), { tone: "info" });
+            toast.ok(rosterSavedToast(path));
           }}
           onCancel={() => setExporting(false)}
         />

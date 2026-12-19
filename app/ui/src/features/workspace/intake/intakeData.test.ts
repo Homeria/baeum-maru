@@ -143,7 +143,7 @@ test("입력 여부는 회원 칸이나 고른 강좌가 하나라도 있으면 
   expect(hasIntakeInput(EMPTY_MEMBER_FORM, [100])).toBe(true);
 });
 
-test("완료 요약은 새 회원 이름·번호와 일반·추가 신청 결과를 1번·2번 토스트 문구로 나눈다", () => {
+test("완료 요약은 새 회원 이름·번호와 일반·추가 신청 결과를 알약과 모달로 나눈다", () => {
   const previews = new Map<number, AdditionalOutcomeResponse>([
     [101, { kind: "selected" }],
   ]);
@@ -165,12 +165,13 @@ test("완료 요약은 새 회원 이름·번호와 일반·추가 신청 결과
     ),
   ).toEqual({
     auto: { title: "신규 접수", detail: "홍길동(M015) · 강좌 1개" },
-    manual: [
-      {
-        title: "대기로 접수",
-        detail: "홍길동 · 요가 → 대기 2번째 · 자리가 방금 찼습니다",
-      },
-    ],
+    modal: {
+      tone: "info",
+      title: "대기로 접수",
+      subject: "홍길동(M015)",
+      items: [{ course: "요가", value: "대기 2번째" }],
+      note: "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요.",
+    },
   });
 
   expect(
@@ -186,8 +187,25 @@ test("완료 요약은 새 회원 이름·번호와 일반·추가 신청 결과
       title: "신규 접수",
       detail: "김영희(M016) · 요가 → 바로 당첨",
     },
-    manual: [],
+    modal: null,
   });
+
+  // 회원번호가 비어 있으면 이름만 subject로 쓴다
+  expect(
+    splitIntakeSubmittedNotices(
+      "김영희",
+      "",
+      [
+        {
+          id: 4,
+          courseId: 101,
+          additional: { kind: "waitlisted", waitlistNumber: 2 },
+        },
+      ],
+      previews,
+      SAMPLE_COURSES,
+    ).modal?.subject,
+  ).toBe("김영희");
 });
 
 test("기존 회원 중복 판별은 회원번호 일치와 이름·연락처(하이픈 무시) 일치를 모두 찾는다", () => {
@@ -227,7 +245,7 @@ test("기존 회원 중복 판별은 회원번호 일치와 이름·연락처(�
   ).toBeNull();
 });
 
-test("신규 접수에 동시 마감 대기 전환이 섞이면 회원 등록 완료(1번)와 자리 참 안내(2번)로 나눈다", () => {
+test("신규 접수에 동시 마감 대기 전환이 섞이면 일반 요약은 알약으로, 자리 참 안내는 모달로 나눈다", () => {
   const previews = new Map<number, AdditionalOutcomeResponse>([
     [101, { kind: "selected" }],
   ]);
@@ -249,16 +267,17 @@ test("신규 접수에 동시 마감 대기 전환이 섞이면 회원 등록 �
     ),
   ).toEqual({
     auto: { title: "신규 접수", detail: "홍길동(M015) · 강좌 1개" },
-    manual: [
-      {
-        title: "대기로 접수",
-        detail: "홍길동 · 요가 → 대기 1번째 · 자리가 방금 찼습니다",
-      },
-    ],
+    modal: {
+      tone: "info",
+      title: "대기로 접수",
+      subject: "홍길동(M015)",
+      items: [{ course: "요가", value: "대기 1번째" }],
+      note: "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요.",
+    },
   });
 });
 
-test("신규 접수 완료 문구에 대기 순번이 들어가면 등록 문구와 순번을 하나의 닫는 카드로 보낸다", () => {
+test("신규 접수에 예상 대기나 동시 마감 대기가 여러 개여도 모달 하나에 모은다", () => {
   const waitlistedPreview = new Map<number, AdditionalOutcomeResponse>([
     [101, { kind: "waitlisted", waitlistNumber: 3 }],
   ]);
@@ -279,13 +298,14 @@ test("신규 접수 완료 문구에 대기 순번이 들어가면 등록 문구
       SAMPLE_COURSES,
     ),
   ).toEqual({
-    auto: null,
-    manual: [
-      {
-        title: "신규 접수",
-        detail: "홍길동(M015) · 강좌 1개 · 요가 → 대기 3번째",
-      },
-    ],
+    auto: { title: "신규 접수", detail: "홍길동(M015) · 강좌 1개" },
+    modal: {
+      tone: "info",
+      title: "신규 접수 · 대기 순번",
+      subject: "홍길동(M015)",
+      items: [{ course: "요가", value: "대기 3번째" }],
+      note: "회원 등록과 접수를 마쳤습니다. 강좌별 대기 순번을 알려 주세요.",
+    },
   });
 
   expect(
@@ -304,15 +324,16 @@ test("신규 접수 완료 문구에 대기 순번이 들어가면 등록 문구
     ),
   ).toEqual({
     auto: null,
-    manual: [
-      {
-        title: "신규 접수",
-        detail: "김영희(M016) · 요가 → 대기 5번째",
-      },
-    ],
+    modal: {
+      tone: "info",
+      title: "신규 접수 · 대기 순번",
+      subject: "김영희(M016)",
+      items: [{ course: "요가", value: "대기 5번째" }],
+      note: "회원 등록과 접수를 마쳤습니다. 강좌별 대기 순번을 알려 주세요.",
+    },
   });
 
-  // 대기 순번과 동시 마감 자리 참이 함께 있으면 둘 다 닫는 카드로 따로 뜬다
+  // 예상 대기와 동시 마감 대기가 함께 있으면 모달 하나에 모으고 동시 마감 항목에만 설명을 붙인다
   const mixedPreviews = new Map<number, AdditionalOutcomeResponse>([
     [100, { kind: "selected" }],
     [101, { kind: "waitlisted", waitlistNumber: 4 }],
@@ -338,15 +359,19 @@ test("신규 접수 완료 문구에 대기 순번이 들어가면 등록 문구
     ),
   ).toEqual({
     auto: null,
-    manual: [
-      {
-        title: "신규 접수",
-        detail: "이민수(M017) · 요가 → 대기 4번째",
-      },
-      {
-        title: "대기로 접수",
-        detail: "이민수 · 서예 초급 1반 → 대기 1번째 · 자리가 방금 찼습니다",
-      },
-    ],
+    modal: {
+      tone: "info",
+      title: "신규 접수 · 대기 순번",
+      subject: "이민수(M017)",
+      items: [
+        {
+          course: "서예 초급 1반",
+          value: "대기 1번째",
+          note: "자리가 방금 찼습니다",
+        },
+        { course: "요가", value: "대기 4번째" },
+      ],
+      note: "회원 등록과 접수를 마쳤습니다. 강좌별 대기 순번을 알려 주세요.",
+    },
   });
 });

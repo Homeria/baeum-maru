@@ -49,6 +49,7 @@ export function LotteryBoard({
   onShufflingChange,
   onClosed,
 }: LotteryBoardProps) {
+  const title = courseName(course);
   const {
     lottery,
     shown,
@@ -59,9 +60,8 @@ export function LotteryBoard({
     draw,
     close,
     start,
-  } = useLotteryBoard(termId, course.id, onShufflingChange);
+  } = useLotteryBoard(termId, course.id, title, onShufflingChange);
   const cancelAskRef = useRef<HTMLButtonElement>(null);
-  const title = courseName(course);
   const busy = draw.isPending || close.isPending || switching;
 
   if (lottery.isPending) {

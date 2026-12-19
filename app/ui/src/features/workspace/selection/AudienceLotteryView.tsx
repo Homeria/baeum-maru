@@ -55,6 +55,7 @@ export function AudienceLotteryView({
   onExit,
   onClosed,
 }: AudienceLotteryViewProps) {
+  const title = courseName(course);
   const {
     lottery,
     shown,
@@ -66,9 +67,8 @@ export function AudienceLotteryView({
     draw,
     close,
     start,
-  } = useLotteryBoard(termId, course.id);
+  } = useLotteryBoard(termId, course.id, title);
   const cancelAskRef = useRef<HTMLButtonElement>(null);
-  const title = courseName(course);
   const mutating = draw.isPending || close.isPending;
   const actionDisabled = mutating || switching;
   const data = lottery.data;

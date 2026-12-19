@@ -123,30 +123,6 @@ export interface SubmissionNotices {
   modal: NoticeModalItem | null;
 }
 
-/** 신청 완료 토스트 분류 결과(신규 접수 이관 전 임시 유지). */
-export interface SplitSubmissionNotices {
-  /** 4초 뒤 저절로 닫히는 완료 알약 토스트 문구. */
-  auto: ToastMessage | null;
-  /** 직접 닫아야 하는 카드 토스트 문구(신규 접수 이관 전 임시 유지). */
-  manual: ToastMessage[];
-}
-
-/** 동시 마감으로 대기로 접수된 강좌의 닫는 카드 토스트 문구(신규 접수 이관 전 임시 유지). */
-export function suddenFullWaitlistToast(
-  memberName: string,
-  courseTitle: string,
-  outcome: AdditionalOutcomeResponse,
-): ToastMessage {
-  return {
-    title: "대기로 접수",
-    detail: joinToastParts([
-      memberName,
-      `${courseTitle} → ${additionalLabel(outcome)}`,
-      "자리가 방금 찼습니다",
-    ]),
-  };
-}
-
 /**
  * 신청 결과를 완료 알약(`auto`)과 가운데 알림 모달(`modal`)로 나눈다.
  *

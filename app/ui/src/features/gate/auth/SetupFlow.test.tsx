@@ -181,7 +181,7 @@ test("RecoveryCodeNotice는 처음 설정에서는 5단계, PIN 복구에서는 
   printSpy.mockRestore();
 });
 
-test("RecoveryCodeNotice에서 복사가 실패하면 2번 오류 토스트를 띄우고 다시 복사해 성공하면 지운다", async () => {
+test("RecoveryCodeNotice에서 복사가 실패하면 실패 모달을 띄우고 확인 뒤 다시 복사해 성공하면 알약으로 알린다", async () => {
   const user = userEvent.setup();
   const writeText = vi
     .fn()
@@ -198,23 +198,22 @@ test("RecoveryCodeNotice에서 복사가 실패하면 2번 오류 토스트를 �
     </ToastProvider>,
   );
 
-  const alertRegion = screen.getByRole("alert");
   const statusRegion = screen.getByRole("status");
 
   await user.click(screen.getByRole("button", { name: "복구 코드 복사" }));
+  const errorModal = await screen.findByRole("alertdialog", {
+    name: "복구 코드 복사 실패",
+  });
   expect(
-    await within(alertRegion).findByText("복구 코드 복사 실패"),
+    within(errorModal).getByText("직접 적어 두거나 인쇄해 주세요."),
   ).toBeInTheDocument();
-  expect(alertRegion).toHaveTextContent(
-    "복구 코드 복사 실패 직접 적어 두거나 인쇄해 주세요.",
-  );
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
   expect(
-    within(alertRegion).getByRole("button", { name: "닫기" }),
-  ).toBeInTheDocument();
+    screen.queryByRole("alertdialog", { name: "복구 코드 복사 실패" }),
+  ).not.toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "복구 코드 복사" }));
   expect(
     await within(statusRegion).findByText("복구 코드 복사 완료"),
   ).toBeInTheDocument();
-  expect(alertRegion).toBeEmptyDOMElement();
 });

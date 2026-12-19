@@ -12,22 +12,11 @@ import { NoticeModal } from "./NoticeModal";
 import {
   DEFAULT_TOAST_LAYOUT,
   TOAST_AUTO_DISMISS_MS,
-  removeToastById,
-  removeToastByKey,
-  removeToastsByKeyPrefix,
-  upsertCardToast,
   type AutoToastItem,
-  type CardToastInput,
-  type ToastItem,
   type ToastLayout,
 } from "./toastStore";
 import { ToastStack } from "./ToastStack";
-import {
-  ToastContext,
-  type ManualToastOptions,
-  type ToastContextValue,
-  type ToastOptions,
-} from "./useToast";
+import { ToastContext, type ToastContextValue } from "./useToast";
 
 function unpackToastContent(content: ToastMessage): {
   title?: string;
@@ -44,10 +33,10 @@ export interface ToastProviderProps {
 }
 
 /**
- * 앱 전체의 토스트 상태를 관리하고 고정 층({@link ToastStack})을 함께 그린다.
+ * 앱 전체의 완료 알약 토스트와 가운데 알림 모달 상태를 관리한다.
  *
  * 완료 알림(`ok`)은 한 번에 하나만 띄워 4초 뒤 자동으로 비우고,
- * 닫는 알림(`manual`)과 지속 상태(`persistent`)는 같은 키를 제자리 교체하며 직접 닫을 때까지 남긴다.
+ * 읽어야 넘어가는 알림(`modal`)은 확인 버튼·Enter·Esc로 닫을 때까지 남긴다.
  */
 export function ToastProvider({ children }: ToastProviderProps) {
   const [autoToast, setAutoToast] = useState<AutoToastItem | null>(null);
@@ -55,10 +44,8 @@ export function ToastProvider({ children }: ToastProviderProps) {
     item: NoticeModalItem;
     revision: number;
   } | null>(null);
-  const [cards, setCards] = useState<ToastItem[]>([]);
   const [layout, setLayout] = useState<ToastLayout>(DEFAULT_TOAST_LAYOUT);
 
-  const nextIdRef = useRef(1);
   const autoRevisionRef = useRef(0);
   const modalRevisionRef = useRef(0);
   const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -118,52 +105,10 @@ export function ToastProvider({ children }: ToastProviderProps) {
     setModalState({ item, revision: modalRevisionRef.current });
   }, []);
 
-  const showCard = useCallback((input: CardToastInput) => {
-    setCards(
-      (prev) =>
-        upsertCardToast(prev, input, () => `toast-${nextIdRef.current++}`)
-          .items,
-    );
-  }, []);
-
-  const manual = useCallback(
-    (content: ToastMessage, options?: ManualToastOptions) => {
-      const { title, message } = unpackToastContent(content);
-      showCard({
-        ...options,
-        kind: "manual",
-        tone: options?.tone ?? "info",
-        title,
-        message,
-      });
-    },
-    [showCard],
-  );
-
-  const error = useCallback(
-    (content: ToastMessage, options?: ToastOptions) => {
-      const { title, message } = unpackToastContent(content);
-      showCard({ ...options, kind: "manual", tone: "error", title, message });
-    },
-    [showCard],
-  );
-
-  const dismissByKey = useCallback((dedupeKey: string) => {
-    setCards((prev) => removeToastByKey(prev, dedupeKey));
-  }, []);
-
-  const dismissByKeyPrefix = useCallback(
-    (prefix: string, exceptKey?: string) => {
-      setCards((prev) => removeToastsByKeyPrefix(prev, prefix, exceptKey));
-    },
-    [],
-  );
-
   const clearAll = useCallback(() => {
     clearAutoTimer();
     setAutoToast(null);
     setModalState(null);
-    setCards((prev) => (prev.length === 0 ? prev : []));
   }, [clearAutoTimer]);
 
   const setAudienceMode = useCallback((audienceMode: boolean) => {
@@ -178,29 +123,11 @@ export function ToastProvider({ children }: ToastProviderProps) {
     () => ({
       ok,
       modal,
-      manual,
-      error,
-      dismissByKey,
-      dismissByKeyPrefix,
       clearAll,
       setAudienceMode,
     }),
-    [
-      ok,
-      modal,
-      manual,
-      error,
-      dismissByKey,
-      dismissByKeyPrefix,
-      clearAll,
-      setAudienceMode,
-    ],
+    [ok, modal, clearAll, setAudienceMode],
   );
-
-  const handleDismissCard = useCallback((item: ToastItem) => {
-    item.onDismiss?.();
-    setCards((prev) => removeToastById(prev, item.id));
-  }, []);
 
   const handleCloseModal = useCallback(() => {
     setModalState(null);
@@ -209,12 +136,7 @@ export function ToastProvider({ children }: ToastProviderProps) {
   return (
     <ToastContext.Provider value={contextValue}>
       {children}
-      <ToastStack
-        autoToast={autoToast}
-        items={cards}
-        layout={layout}
-        onDismiss={handleDismissCard}
-      />
+      <ToastStack autoToast={autoToast} layout={layout} />
       <NoticeModal
         item={modalState?.item ?? null}
         revision={modalState?.revision ?? 0}
@@ -252,16 +174,6 @@ export function ToastScope({ canShow, children }: ToastScopeProps) {
       modal: (item) => {
         if (canShow()) {
           parent.modal(item);
-        }
-      },
-      manual: (message, options) => {
-        if (canShow()) {
-          parent.manual(message, options);
-        }
-      },
-      error: (message, options) => {
-        if (canShow()) {
-          parent.error(message, options);
         }
       },
     }),

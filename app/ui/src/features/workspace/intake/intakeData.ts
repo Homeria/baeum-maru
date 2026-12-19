@@ -7,14 +7,14 @@ import type { SubmittedResponse } from "../../../api/generated/SubmittedResponse
 import {
   joinToastParts,
   withParen,
+  type NoticeWaitlistItem,
   type ToastMessage,
 } from "../../../lib/toastMessage";
 import {
   additionalLabel,
   priorityRequests,
-  suddenFullWaitlistToast,
   type ChosenPriorities,
-  type SplitSubmissionNotices,
+  type SubmissionNotices,
 } from "../applications";
 import { courseName } from "../courses";
 import {
@@ -102,10 +102,11 @@ export function hasIntakeInput(
 }
 
 /**
- * 신규 접수 결과를 완료 알약(`auto`)과 직접 닫는 카드(`manual`) 토스트 문구로 나눈다.
+ * 신규 접수 결과를 완료 알약(`auto`)과 가운데 알림 모달(`modal`)로 나눈다.
  *
- * 대기가 없는 접수는 알약으로, 완료 문구에 대기 순번이 들어가면 등록 문구와 순번을
- * 하나의 닫는 카드에 함께 담는다. 동시 마감으로 대기로 바뀐 강좌 안내는 별도 카드로 분리한다.
+ * 대기가 없는 접수는 알약으로 알리고, 예상된 대기나 동시 마감 대기 전환이 있으면
+ * 모든 대기 강좌를 모달 하나에 모아 보여 준다. 일반·바로 당첨 강좌가 함께 있으면
+ * 그 요약은 완료 알약으로 함께 알린다.
  */
 export function splitIntakeSubmittedNotices(
   memberName: string,
@@ -113,15 +114,18 @@ export function splitIntakeSubmittedNotices(
   items: readonly SubmittedResponse[],
   previews: ReadonlyMap<number, AdditionalOutcomeResponse>,
   courses: readonly CourseResponse[],
-): SplitSubmissionNotices {
+): SubmissionNotices {
   const nameOf = (id: number) => {
     const course = courses.find((candidate) => candidate.id === id);
     return course ? courseName(course) : "지워진 강좌";
   };
   const regular = items.filter((item) => item.additional === null).length;
   const additionalParts: string[] = [];
-  const suddenFullManual: ToastMessage[] = [];
-  let hasWaitlistInSummary = false;
+  const waitlistEntries: {
+    course: string;
+    value: string;
+    suddenFull: boolean;
+  }[] = [];
 
   for (const item of items) {
     const outcome = item.additional;
@@ -130,34 +134,62 @@ export function splitIntakeSubmittedNotices(
     }
     const name = nameOf(item.courseId);
     const preview = previews.get(item.courseId);
-    if (preview?.kind === "selected" && outcome.kind === "waitlisted") {
-      suddenFullManual.push(suddenFullWaitlistToast(memberName, name, outcome));
+    if (outcome.kind === "waitlisted") {
+      waitlistEntries.push({
+        course: name,
+        value: additionalLabel(outcome),
+        suddenFull: preview?.kind === "selected",
+      });
     } else {
       additionalParts.push(`${name} → ${additionalLabel(outcome)}`);
-      if (outcome.kind === "waitlisted") {
-        hasWaitlistInSummary = true;
-      }
     }
   }
 
-  const summary: ToastMessage = {
-    title: "신규 접수",
-    detail: joinToastParts([
-      withParen(memberName, memberNo),
-      regular > 0 ? `강좌 ${regular}개` : "",
-      ...additionalParts,
-    ]),
-  };
+  const subject = withParen(memberName, memberNo);
+  const hasAuto =
+    regular > 0 || additionalParts.length > 0 || waitlistEntries.length === 0;
+  const autoSummary: ToastMessage | null = hasAuto
+    ? {
+        title: "신규 접수",
+        detail: joinToastParts([
+          subject,
+          regular > 0 ? `강좌 ${regular}개` : "",
+          ...additionalParts,
+        ]),
+      }
+    : null;
 
-  if (hasWaitlistInSummary) {
+  if (waitlistEntries.length === 0) {
     return {
-      auto: null,
-      manual: [summary, ...suddenFullManual],
+      auto: autoSummary,
+      modal: null,
     };
   }
+
+  const allSuddenFull = waitlistEntries.every((entry) => entry.suddenFull);
+  const someSuddenFull = waitlistEntries.some((entry) => entry.suddenFull);
+  const mixed = someSuddenFull && !allSuddenFull;
+  const modalItems: NoticeWaitlistItem[] = waitlistEntries.map((entry) =>
+    mixed && entry.suddenFull
+      ? {
+          course: entry.course,
+          value: entry.value,
+          note: "자리가 방금 찼습니다",
+        }
+      : { course: entry.course, value: entry.value },
+  );
+
   return {
-    auto: summary,
-    manual: suddenFullManual,
+    auto: autoSummary,
+    modal: {
+      tone: "info",
+      title: allSuddenFull ? "대기로 접수" : "신규 접수 · 대기 순번",
+      subject,
+      items: modalItems,
+      note: allSuddenFull
+        ? "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요."
+        : "회원 등록과 접수를 마쳤습니다. 강좌별 대기 순번을 알려 주세요.",
+    },
   };
 }
 

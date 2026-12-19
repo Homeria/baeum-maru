@@ -7,11 +7,9 @@ export {
   isTermEnded,
   priorityRequests,
   splitSubmittedNotices,
-  suddenFullWaitlistToast,
   toggleChoice,
   togglePriority,
   type ChosenPriorities,
-  type SplitSubmissionNotices,
   type SubmissionNotices,
 } from "./applicationsData";
 export {

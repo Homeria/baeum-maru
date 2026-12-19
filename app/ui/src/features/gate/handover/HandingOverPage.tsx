@@ -4,13 +4,10 @@ import { SplitAuthLayout } from "../../../components/shell/SplitAuthLayout";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
+import { failureModal } from "../../../lib/toastMessage";
 import authStyles from "../../../components/shell/gateForm.module.css";
 import { abortHandover, handoverFile, saveHandoverFile } from "./api";
 import { fileLines } from "./handoverData";
-
-const HANDOVER_SAVE_NOTICE_KEY = "gate:handover-save-cancelled";
-const HANDOVER_SAVE_ERROR_KEY = "gate:handover-save";
-const HANDOVER_ABORT_ERROR_KEY = "gate:handover-abort";
 
 /**
  * 호스트를 넘기는 중인 PC의 화면(BR-H1). 서버가 꺼져 있어 다른 PC는 쓸 수 없다.
@@ -28,38 +25,24 @@ export function HandingOverPage() {
   });
   const save = useMutation({
     mutationFn: saveHandoverFile,
-    onMutate: () => {
-      toast.dismissByKey(HANDOVER_SAVE_ERROR_KEY);
-      toast.dismissByKey(HANDOVER_SAVE_NOTICE_KEY);
-    },
     onSuccess: (saved) => {
       if (!saved) {
-        toast.manual(
-          {
-            detail:
-              "저장하지 않았습니다. 다시 저장하거나 넘기지 않고 돌아가 주세요.",
-          },
-          { tone: "info", dedupeKey: HANDOVER_SAVE_NOTICE_KEY },
-        );
+        toast.modal({
+          tone: "info",
+          title: "넘기기 파일 저장 취소",
+          callout: "저장하지 않았습니다.",
+          note: "다시 저장하거나 넘기지 않고 돌아가 주세요.",
+        });
       }
     },
     onError: (failure) => {
-      toast.error(
-        { title: "넘기기 파일 저장 실패", detail: failure.message },
-        { dedupeKey: HANDOVER_SAVE_ERROR_KEY },
-      );
+      toast.modal(failureModal("넘기기 파일 저장 실패", failure.message));
     },
   });
   const abort = useMutation({
     mutationFn: abortHandover,
-    onMutate: () => {
-      toast.dismissByKey(HANDOVER_ABORT_ERROR_KEY);
-    },
     onError: (failure) => {
-      toast.error(
-        { title: "호스트 넘기기 취소 실패", detail: failure.message },
-        { dedupeKey: HANDOVER_ABORT_ERROR_KEY },
-      );
+      toast.modal(failureModal("호스트 넘기기 취소 실패", failure.message));
     },
   });
   const busy = save.isPending || abort.isPending;

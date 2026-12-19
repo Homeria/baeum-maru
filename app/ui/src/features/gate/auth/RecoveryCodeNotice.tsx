@@ -8,6 +8,7 @@ import {
 import { Button } from "../../../components/ui/Button";
 import { Checkbox } from "../../../components/ui/Checkbox";
 import { formatKoreanDate } from "../../../lib/dates";
+import { failureModal } from "../../../lib/toastMessage";
 import authStyles from "../../../components/shell/gateForm.module.css";
 
 const SETUP_RECOVERY_STEPS: readonly SplitAuthStep[] = [
@@ -33,8 +34,6 @@ export interface RecoveryCodeNoticeProps {
   onDone: () => void;
 }
 
-const RECOVERY_COPY_ERROR_KEY = "gate:recovery-copy";
-
 /**
  * 복구 코드를 한 번 보여 주고 인쇄·복사해 두라고 안내한다 (BR-K11, BR-K12).
  *
@@ -51,17 +50,12 @@ export function RecoveryCodeNotice({
   const isSetup = mode === "setup";
 
   const copyCode = async () => {
-    toast.dismissByKey(RECOVERY_COPY_ERROR_KEY);
     try {
       await navigator.clipboard.writeText(code);
       toast.ok({ title: "복구 코드 복사 완료" });
     } catch {
-      toast.error(
-        {
-          title: "복구 코드 복사 실패",
-          detail: "직접 적어 두거나 인쇄해 주세요.",
-        },
-        { dedupeKey: RECOVERY_COPY_ERROR_KEY },
+      toast.modal(
+        failureModal("복구 코드 복사 실패", "직접 적어 두거나 인쇄해 주세요."),
       );
     }
   };
