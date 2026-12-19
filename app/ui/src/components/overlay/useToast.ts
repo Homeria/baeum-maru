@@ -35,6 +35,8 @@ export interface ToastActions {
   dismiss: (id: string) => void;
   /** `dedupeKey`로 일치하는 토스트를 닫는다. */
   dismissByKey: (dedupeKey: string) => void;
+  /** `prefix`로 시작하는 `dedupeKey` 토스트를 닫는다. `exceptKey`와 일치하면 남긴다. */
+  dismissByKeyPrefix: (prefix: string, exceptKey?: string) => void;
   /** 떠 있는 작업 토스트를 모두 비운다(로그아웃·세션 만료 등). */
   clearAll: () => void;
 }
@@ -54,6 +56,7 @@ const NOOP_TOAST: ToastContextValue = {
   error: () => "",
   dismiss: () => undefined,
   dismissByKey: () => undefined,
+  dismissByKeyPrefix: () => undefined,
   clearAll: () => undefined,
   upsertGlobal: () => undefined,
   removeGlobal: () => undefined,

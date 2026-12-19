@@ -5,6 +5,7 @@ import {
   enqueueToast,
   removeToastById,
   removeToastByKey,
+  removeToastsByKeyPrefix,
   upsertGlobalToastItem,
   visibleToasts,
   type ToastItem,
@@ -98,6 +99,38 @@ describe("toastStore", () => {
     expect(byKey.items.map((item) => item.message)).toEqual(["저장했습니다"]);
 
     expect(removeToastById(byKey.items, "t-2")).toEqual([]);
+  });
+
+  test("접두사로 다른 키의 토스트만 지우고 exceptKey는 남긴다", () => {
+    const createId = makeIdFactory();
+    let items = enqueueToast(
+      [],
+      {
+        kind: "manual",
+        tone: "error",
+        message: "강좌 1 오류",
+        dedupeKey: "selection:draw:1",
+      },
+      createId,
+    ).items;
+    items = enqueueToast(
+      items,
+      {
+        kind: "manual",
+        tone: "error",
+        message: "강좌 2 오류",
+        dedupeKey: "selection:draw:2",
+      },
+      createId,
+    ).items;
+
+    const kept = removeToastsByKeyPrefix(
+      items,
+      "selection:draw:",
+      "selection:draw:2",
+    );
+    expect(kept.removedIds).toEqual(["t-1"]);
+    expect(kept.items.map((item) => item.message)).toEqual(["강좌 2 오류"]);
   });
 
   test("전역 알림을 같은 id로 갱신하고 공개 참관 중에는 background 알림만 숨긴다", () => {

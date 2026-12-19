@@ -13,6 +13,7 @@ import {
   enqueueToast,
   removeToastById,
   removeToastByKey,
+  removeToastsByKeyPrefix,
   upsertGlobalToastItem,
   visibleToasts,
   type ToastInput,
@@ -36,6 +37,8 @@ interface TimerEntry {
 /** {@link ToastProvider}의 속성. */
 export interface ToastProviderProps {
   children: ReactNode;
+  /** 테스트에서 id 재사용 시 정리 동작을 검증할 때만 넘기는 id 생성기. */
+  createId?: () => string;
 }
 
 /**
@@ -44,7 +47,7 @@ export interface ToastProviderProps {
  * 마우스 올림(`hover`)과 키보드 포커스(`focus`) 일시정지 이유를 따로 기억해,
  * 한쪽이 풀려도 다른 쪽이 남아 있으면 4초 자동 닫힘을 계속 멈춘다.
  */
-export function ToastProvider({ children }: ToastProviderProps) {
+export function ToastProvider({ children, createId }: ToastProviderProps) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const [globalItems, setGlobalItems] = useState<ToastItem[]>([]);
   const [layout, setLayoutState] = useState<ToastLayout>(DEFAULT_TOAST_LAYOUT);
@@ -177,7 +180,7 @@ export function ToastProvider({ children }: ToastProviderProps) {
       const result = enqueueToast(
         itemsRef.current,
         input,
-        () => `toast-${nextIdRef.current++}`,
+        createId ?? (() => `toast-${nextIdRef.current++}`),
       );
       itemsRef.current = result.items;
       setItems(result.items);
@@ -190,7 +193,7 @@ export function ToastProvider({ children }: ToastProviderProps) {
       }
       return result.target.id;
     },
-    [cleanupTracking, startTimer],
+    [cleanupTracking, createId, startTimer],
   );
 
   const ok = useCallback(
@@ -225,6 +228,25 @@ export function ToastProvider({ children }: ToastProviderProps) {
   const dismissByKey = useCallback(
     (dedupeKey: string) => {
       const result = removeToastByKey(itemsRef.current, dedupeKey);
+      if (result.removedIds.length === 0) {
+        return;
+      }
+      for (const removedId of result.removedIds) {
+        cleanupTracking(removedId);
+      }
+      itemsRef.current = result.items;
+      setItems(result.items);
+    },
+    [cleanupTracking],
+  );
+
+  const dismissByKeyPrefix = useCallback(
+    (prefix: string, exceptKey?: string) => {
+      const result = removeToastsByKeyPrefix(
+        itemsRef.current,
+        prefix,
+        exceptKey,
+      );
       if (result.removedIds.length === 0) {
         return;
       }
@@ -295,6 +317,7 @@ export function ToastProvider({ children }: ToastProviderProps) {
       error,
       dismiss,
       dismissByKey,
+      dismissByKeyPrefix,
       clearAll,
       upsertGlobal,
       removeGlobal,
@@ -308,6 +331,7 @@ export function ToastProvider({ children }: ToastProviderProps) {
       error,
       dismiss,
       dismissByKey,
+      dismissByKeyPrefix,
       clearAll,
       upsertGlobal,
       removeGlobal,

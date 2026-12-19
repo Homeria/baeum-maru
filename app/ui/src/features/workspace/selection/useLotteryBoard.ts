@@ -16,8 +16,16 @@ import {
   shuffled,
 } from "./selectionData";
 
-const LOTTERY_DRAW_ERROR_KEY = "selection:draw";
-const LOTTERY_CLOSE_ERROR_KEY = "selection:close";
+const LOTTERY_DRAW_ERROR_PREFIX = "selection:draw:";
+const LOTTERY_CLOSE_ERROR_PREFIX = "selection:close:";
+
+function drawErrorKey(courseId: number): string {
+  return `${LOTTERY_DRAW_ERROR_PREFIX}${courseId}`;
+}
+
+function closeErrorKey(courseId: number): string {
+  return `${LOTTERY_CLOSE_ERROR_PREFIX}${courseId}`;
+}
 
 interface BoardState {
   courseId: number;
@@ -39,7 +47,7 @@ function emptyBoardState(courseId: number): BoardState {
  * 강좌 하나의 추첨 조회, 섞기 타이머, 추첨·마감 변이와 확인 창 상태.
  *
  * 강좌를 바꿀 때 화면 전체가 깜빡이지 않도록 `keepPreviousData`로 이전 데이터를 잠시 유지하고,
- * 강좌별 로컬 상태(섞기·확인 창·추첨 시각)와 이전 강좌의 추첨·마감 실패 토스트를 비운다.
+ * 보드가 열리거나 강좌가 바뀌면 다른 강좌의 추첨·마감 실패 토스트를 비운다(같은 강좌의 참관 전환은 유지).
  */
 export function useLotteryBoard(
   termId: number,
@@ -48,19 +56,31 @@ export function useLotteryBoard(
 ) {
   const toast = useToast();
   const queryClient = useQueryClient();
-  const dismissByKeyRef = useRef(toast.dismissByKey);
-  const prevCourseIdRef = useRef(courseId);
+  const dismissByKeyPrefixRef = useRef(toast.dismissByKeyPrefix);
+  const currentCourseIdRef = useRef(courseId);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    dismissByKeyRef.current = toast.dismissByKey;
+    dismissByKeyPrefixRef.current = toast.dismissByKeyPrefix;
+    currentCourseIdRef.current = courseId;
   });
 
   useEffect(() => {
-    if (prevCourseIdRef.current !== courseId) {
-      prevCourseIdRef.current = courseId;
-      dismissByKeyRef.current(LOTTERY_DRAW_ERROR_KEY);
-      dismissByKeyRef.current(LOTTERY_CLOSE_ERROR_KEY);
-    }
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    dismissByKeyPrefixRef.current(
+      LOTTERY_DRAW_ERROR_PREFIX,
+      drawErrorKey(courseId),
+    );
+    dismissByKeyPrefixRef.current(
+      LOTTERY_CLOSE_ERROR_PREFIX,
+      closeErrorKey(courseId),
+    );
   }, [courseId]);
 
   const lottery = useQuery({
@@ -117,55 +137,71 @@ export function useLotteryBoard(
   };
 
   const draw = useMutation({
-    mutationFn: () => runLottery(courseId),
-    onMutate: () => {
-      toast.dismissByKey(LOTTERY_DRAW_ERROR_KEY);
+    mutationFn: (targetCourseId: number) => runLottery(targetCourseId),
+    onMutate: (targetCourseId) => {
+      toast.dismissByKey(drawErrorKey(targetCourseId));
     },
-    onSuccess: (result) => {
-      queryClient.setQueryData(["lottery", courseId], result);
-      updateState(() => ({
-        shown: null,
-        asking: null,
-        lastDrawnAt: new Date(),
-      }));
+    onSuccess: (result, targetCourseId) => {
+      queryClient.setQueryData(["lottery", targetCourseId], result);
+      if (mountedRef.current && currentCourseIdRef.current === targetCourseId) {
+        updateState(() => ({
+          shown: null,
+          asking: null,
+          lastDrawnAt: new Date(),
+        }));
+      }
       afterChange();
     },
-    onError: (failure) => {
-      updateState(() => ({
-        shown: null,
-        asking: null,
-      }));
-      toast.error(failure.message, { dedupeKey: LOTTERY_DRAW_ERROR_KEY });
-      void queryClient.invalidateQueries({ queryKey: ["lottery", courseId] });
+    onError: (failure, targetCourseId) => {
+      if (mountedRef.current && currentCourseIdRef.current === targetCourseId) {
+        updateState(() => ({
+          shown: null,
+          asking: null,
+        }));
+        toast.error(failure.message, {
+          dedupeKey: drawErrorKey(targetCourseId),
+        });
+      }
+      void queryClient.invalidateQueries({
+        queryKey: ["lottery", targetCourseId],
+      });
     },
   });
 
   const close = useMutation({
-    mutationFn: () => closeSelection(courseId),
-    onMutate: () => {
-      toast.dismissByKey(LOTTERY_CLOSE_ERROR_KEY);
+    mutationFn: (targetCourseId: number) => closeSelection(targetCourseId),
+    onMutate: (targetCourseId) => {
+      toast.dismissByKey(closeErrorKey(targetCourseId));
     },
-    onSuccess: () => {
-      updateState(() => ({ asking: null }));
-      void queryClient.invalidateQueries({ queryKey: ["lottery", courseId] });
+    onSuccess: (_data, targetCourseId) => {
+      if (mountedRef.current && currentCourseIdRef.current === targetCourseId) {
+        updateState(() => ({ asking: null }));
+      }
+      void queryClient.invalidateQueries({
+        queryKey: ["lottery", targetCourseId],
+      });
       afterChange();
     },
-    onError: (failure) => {
-      updateState(() => ({
-        asking: null,
-      }));
-      toast.error(failure.message, { dedupeKey: LOTTERY_CLOSE_ERROR_KEY });
+    onError: (failure, targetCourseId) => {
+      if (mountedRef.current && currentCourseIdRef.current === targetCourseId) {
+        updateState(() => ({
+          asking: null,
+        }));
+        toast.error(failure.message, {
+          dedupeKey: closeErrorKey(targetCourseId),
+        });
+      }
     },
   });
 
   /** 시작: 지금 순서부터 섞기 시작한다. 섞을 까닭이 없으면 바로 뽑는다. */
   const start = (current: CourseLotteryResponse) => {
-    toast.dismissByKey(LOTTERY_DRAW_ERROR_KEY);
+    toast.dismissByKey(drawErrorKey(courseId));
     updateState(() => ({ lastDrawnAt: null }));
     if (needsShuffle(current)) {
       updateState(() => ({ shown: shuffled(drawPool(current.entrants)) }));
     } else {
-      draw.mutate();
+      draw.mutate(courseId);
     }
   };
 

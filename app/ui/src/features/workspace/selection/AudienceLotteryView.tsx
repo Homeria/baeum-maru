@@ -270,7 +270,7 @@ export function AudienceLotteryView({
                   busy={draw.isPending}
                   busyLabel="뽑는 중…"
                   disabled={switching}
-                  onClick={() => draw.mutate()}
+                  onClick={() => draw.mutate(course.id)}
                 >
                   멈춤
                 </Button>
@@ -404,7 +404,7 @@ export function AudienceLotteryView({
               busy={close.isPending}
               busyLabel="마감하는 중…"
               onClick={() =>
-                close.mutate(undefined, {
+                close.mutate(course.id, {
                   onSuccess: () => onClosed(),
                 })
               }

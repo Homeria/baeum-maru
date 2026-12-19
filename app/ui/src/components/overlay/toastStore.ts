@@ -184,6 +184,28 @@ export function removeToastByKey(
   return { items: next, removedIds };
 }
 
+/**
+ * 지정한 접두사로 시작하는 `dedupeKey` 토스트를 목록에서 뺀다.
+ *
+ * `exceptKey`를 넘기면 그 키와 일치하는 토스트는 남겨 둔다(예: 같은 강좌로 참관 화면을 여닫을 때).
+ */
+export function removeToastsByKeyPrefix(
+  items: readonly ToastItem[],
+  prefix: string,
+  exceptKey?: string,
+): { items: ToastItem[]; removedIds: string[] } {
+  const removedIds: string[] = [];
+  const next: ToastItem[] = [];
+  for (const item of items) {
+    if (item.dedupeKey.startsWith(prefix) && item.dedupeKey !== exceptKey) {
+      removedIds.push(item.id);
+    } else {
+      next.push(item);
+    }
+  }
+  return { items: next, removedIds };
+}
+
 /** 전역 상태 토스트 목록에 같은 id를 덮어쓰거나 끝에 더한다. */
 export function upsertGlobalToastItem(
   items: readonly ToastItem[],
