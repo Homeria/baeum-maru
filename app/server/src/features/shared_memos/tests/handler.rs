@@ -325,3 +325,18 @@ async fn refused_write_and_delete_are_not_announced() {
     );
     assert!(next_change(&mut stream).await.is_none());
 }
+
+#[tokio::test]
+async fn deleted_memo_id_is_never_reused() {
+    let (_dir, _db, router) = app().await;
+    let old = create(router.clone(), URI, &memo("지울 메모")).await;
+    // 확인 창을 열어 둔 화면이 있는 사이에 다른 PC가 지우고 새로 쓴다
+    delete(router.clone(), &format!("{URI}/{old}")).await;
+    let new = create(router.clone(), URI, &memo("새 메모")).await;
+
+    let stale = delete(router.clone(), &format!("{URI}/{old}")).await;
+
+    assert_ne!(new, old);
+    assert_eq!(stale.status(), StatusCode::NOT_FOUND);
+    assert_eq!(items(router).await.len(), 1);
+}
