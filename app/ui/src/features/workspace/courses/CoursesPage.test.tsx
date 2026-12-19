@@ -383,6 +383,9 @@ test("동명이인 강사를 휴대전화 뒷자리로 구분해 보이고 강�
       { weekday: 3, start: "14:00", end: "15:00", roomId: 20 },
     ],
   });
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "강좌 수정 서예 초급 1반 · 강사 김강사(9001) → 없음",
+  );
 });
 
 test("자유 수강 강좌는 신청 받음을 끄면 정원 칸을 숨기고 목록과 시간표에 제한 없음으로 보인다", async () => {

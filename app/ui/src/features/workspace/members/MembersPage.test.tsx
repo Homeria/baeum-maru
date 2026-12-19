@@ -153,3 +153,21 @@ test("조회 전용 역할에게는 회원 추가와 고치기 동작을 숨긴�
   await user.click(screen.getByText("홍길동"));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
+
+test("회원 고치기에서 한 칸을 고쳐 저장하면 전후 비교 토스트를 띄운다", async () => {
+  const user = userEvent.setup();
+  renderPage("admin");
+
+  expect(await screen.findByText("홍길동")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "고치기" }));
+
+  const dialog = screen.getByRole("dialog", { name: "회원 고치기" });
+  const memberNoInput = within(dialog).getByLabelText("회원번호");
+  await user.clear(memberNoInput);
+  await user.type(memberNoInput, "M009");
+  await user.click(within(dialog).getByRole("button", { name: "회원 저장" }));
+
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "회원 수정 홍길동 · 회원번호 M001 → M009",
+  );
+});

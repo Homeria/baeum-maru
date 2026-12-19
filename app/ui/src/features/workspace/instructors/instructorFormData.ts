@@ -6,7 +6,10 @@ import {
   formErrorsFrom,
   type FormErrors,
 } from "../../../api/formErrors";
-import { formatPhoneNumber } from "../../../lib/phone";
+import {
+  formatPhoneNumber,
+  normalizePhoneForDisplay,
+} from "../../../lib/phone";
 import {
   buildEditToast,
   opaqueDiff,
@@ -164,8 +167,8 @@ export function instructorUpdatedToast(
     changes: [
       valueDiff(
         "휴대전화",
-        formatPhoneNumber(before.phone.trim()),
-        formatPhoneNumber(after.phone.trim()),
+        normalizePhoneForDisplay(before.phone),
+        normalizePhoneForDisplay(after.phone),
       ),
       opaqueDiff("메모", before.memo.trim() !== after.memo.trim()),
     ],

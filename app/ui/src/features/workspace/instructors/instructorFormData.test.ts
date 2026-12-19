@@ -160,11 +160,20 @@ describe("강사 토스트 문구", () => {
     expect(
       instructorUpdatedToast(
         { name: "김강사", phone: "010-1111-2222", memo: "이전 메모" },
-        { name: "김강사", phone: "01011112222", memo: "새 메모" },
+        { name: "김강사", phone: "010 1111 2222", memo: "새 메모" },
       ),
     ).toEqual({
       title: "강사 수정",
       detail: "김강사 · 메모 변경",
+    });
+    expect(
+      instructorUpdatedToast(
+        { name: "김강사", phone: "010-1111-2222", memo: "" },
+        { name: "김강사", phone: "010 9999 8888", memo: "" },
+      ),
+    ).toEqual({
+      title: "강사 수정",
+      detail: "김강사 · 휴대전화 010-1111-2222 → 010-9999-8888",
     });
     expect(instructorDeletedToast("김강사")).toEqual({
       title: "강사 삭제",

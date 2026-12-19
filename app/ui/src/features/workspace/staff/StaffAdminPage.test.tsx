@@ -299,4 +299,7 @@ test("BR-K4 관리자가 아닌 직원을 관리자로 바꿀 때만 새 PIN과 
     disabled: false,
     pin: "123456",
   });
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "직원 수정 잠긴직원 · 역할 직원 → 관리자 · PIN 변경",
+  );
 });

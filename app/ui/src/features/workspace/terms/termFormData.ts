@@ -277,7 +277,7 @@ export function firstErrorField(
 function maxApplicationsToastText(raw: string): string {
   const trimmed = raw.trim();
   if (trimmed === "") {
-    return "";
+    return "제한 없음";
   }
   return /^\d+$/.test(trimmed) ? `${Number(trimmed)}개` : trimmed;
 }

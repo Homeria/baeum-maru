@@ -163,6 +163,15 @@ describe("직원 토스트 문구", () => {
       title: "직원 수정",
       detail: "김직원 · 역할 직원 → 관리자 · PIN 변경",
     });
+    expect(
+      staffUpdatedToast(
+        { ...before, validUntil: "2027-02-28" },
+        { ...before, validUntil: "2027-06-30" },
+      ),
+    ).toEqual({
+      title: "직원 수정",
+      detail: "김직원 · 유효기간 2027-02-28 → 2027-06-30",
+    });
 
     expect(staffPinResetToast({ name: "김직원", locked: true })).toEqual({
       title: "PIN 초기화",

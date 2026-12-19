@@ -395,3 +395,78 @@ test("우선 배정 사유를 등록하면 1번 완료 토스트를 띄운다", 
   );
   expect(within(statusRegion).queryByRole("button")).not.toBeInTheDocument();
 });
+
+test("과목·강의실·강사·우선 배정 사유 고치기에서 한 칸을 바꿔 저장하면 전후 비교 토스트를 띄운다", async () => {
+  const user = userEvent.setup();
+  renderPage("admin");
+  const statusRegion = within(
+    screen.getByRole("region", { name: "알림" }),
+  ).getByRole("status");
+
+  // 1) 과목 수정: 분류 변경
+  expect(await screen.findByText("서예")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "고치기" }));
+  const subjectDialog = screen.getByRole("dialog", { name: "과목 고치기" });
+  const categoryInput = within(subjectDialog).getByLabelText("분류");
+  await user.clear(categoryInput);
+  await user.type(categoryInput, "예술");
+  await user.click(
+    within(subjectDialog).getByRole("button", { name: "과목 저장" }),
+  );
+  expect(
+    await within(statusRegion).findByText("과목 수정"),
+  ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent("과목 수정 서예 · 분류 문화 → 예술");
+
+  // 2) 강의실 수정: 층 변경
+  await user.click(screen.getByRole("tab", { name: "강의실" }));
+  expect(await screen.findByText("201호")).toBeInTheDocument();
+  await user.click(screen.getAllByRole("button", { name: "고치기" })[0]);
+  const roomDialog = screen.getByRole("dialog", { name: "강의실 고치기" });
+  await user.selectOptions(within(roomDialog).getByLabelText("층"), "3");
+  await user.click(
+    within(roomDialog).getByRole("button", { name: "강의실 저장" }),
+  );
+  expect(
+    await within(statusRegion).findByText("강의실 수정"),
+  ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent("강의실 수정 201호 · 층 2층 → 3층");
+
+  // 3) 강사 수정: 휴대전화 변경(공백 입력도 하이픈 모양으로 표시)
+  await user.click(screen.getByRole("tab", { name: "강사" }));
+  expect(await screen.findByText("김강사(9001)")).toBeInTheDocument();
+  await user.click(screen.getAllByRole("button", { name: "고치기" })[0]);
+  const instructorDialog = screen.getByRole("dialog", { name: "강사 고치기" });
+  const phoneInput = within(instructorDialog).getByLabelText("휴대전화");
+  await user.clear(phoneInput);
+  await user.type(phoneInput, "010 0000 9999");
+  await user.click(
+    within(instructorDialog).getByRole("button", { name: "강사 저장" }),
+  );
+  expect(
+    await within(statusRegion).findByText("강사 수정"),
+  ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent(
+    "강사 수정 김강사 · 휴대전화 010-0000-9001 → 010-0000-9999",
+  );
+
+  // 4) 우선 배정 사유 수정: 이름 변경
+  await user.click(screen.getByRole("tab", { name: "우선 배정 사유" }));
+  expect(await screen.findByText("지난 학기 반장")).toBeInTheDocument();
+  await user.click(screen.getAllByRole("button", { name: "고치기" })[0]);
+  const reasonDialog = screen.getByRole("dialog", {
+    name: "우선 배정 사유 고치기",
+  });
+  const reasonNameInput = within(reasonDialog).getByLabelText("이름");
+  await user.clear(reasonNameInput);
+  await user.type(reasonNameInput, "전 학기 반장");
+  await user.click(
+    within(reasonDialog).getByRole("button", { name: "사유 저장" }),
+  );
+  expect(
+    await within(statusRegion).findByText("우선 배정 사유 수정"),
+  ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent(
+    "우선 배정 사유 수정 지난 학기 반장 → 전 학기 반장",
+  );
+});

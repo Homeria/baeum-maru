@@ -6,7 +6,10 @@ import {
   formErrorsFrom,
   type FormErrors,
 } from "../../../api/formErrors";
-import { formatPhoneNumber } from "../../../lib/phone";
+import {
+  formatPhoneNumber,
+  normalizePhoneForDisplay,
+} from "../../../lib/phone";
 import {
   buildEditToast,
   joinToastParts,
@@ -123,8 +126,8 @@ export function memberUpdatedToast(
       valueDiff("회원번호", before.memberNo, after.memberNo),
       valueDiff(
         "연락처",
-        formatPhoneNumber(before.phoneNumber.trim()),
-        formatPhoneNumber(after.phoneNumber.trim()),
+        normalizePhoneForDisplay(before.phoneNumber),
+        normalizePhoneForDisplay(after.phoneNumber),
       ),
       valueDiff("생년월일", before.birthDate, after.birthDate),
       valueDiff(

@@ -13,6 +13,7 @@ import {
   joinToastParts,
   opaqueDiff,
   valueDiff,
+  type EditFieldChange,
   type ToastMessage,
 } from "../../../lib/toastMessage";
 
@@ -687,6 +688,26 @@ export function courseAddedToast(
   };
 }
 
+function instructorToastDiff(
+  beforeId: string,
+  afterId: string,
+  instructorLabelById: ReadonlyMap<string, string>,
+): EditFieldChange | null {
+  const prevId = beforeId.trim();
+  const nextId = afterId.trim();
+  if (prevId === nextId) {
+    return null;
+  }
+  const prevLabel =
+    prevId === "" ? "" : (instructorLabelById.get(prevId) ?? "");
+  const nextLabel =
+    nextId === "" ? "" : (instructorLabelById.get(nextId) ?? "");
+  if (prevLabel === nextLabel) {
+    return opaqueDiff("강사", true);
+  }
+  return valueDiff("강사", prevLabel, nextLabel);
+}
+
 /** 강좌 수정 완료 토스트 문구. 폼 초깃값과 저장한 값을 비교한다. */
 export function courseUpdatedToast(
   before: CourseFormValues,
@@ -696,17 +717,39 @@ export function courseUpdatedToast(
     instructorLabelById: ReadonlyMap<string, string>;
   },
 ): ToastMessage {
+  const subjectOf = (id: string) => lookups.subjectNameById.get(id) ?? "";
   const nameOf = (values: CourseFormValues) =>
     courseName({
-      subjectName: lookups.subjectNameById.get(values.subjectId) ?? "",
+      subjectName: subjectOf(values.subjectId),
       level: values.level.trim() || null,
       section: values.section.trim() || null,
     });
+  const beforeName = nameOf(before);
+  const afterName = nameOf(after);
+  // 합친 강좌 이름이 같더라도 과목·수준·반 칸이 바뀌었으면 각 칸을 비교해 보여 준다
+  const identityChanges: (EditFieldChange | null)[] =
+    beforeName === afterName
+      ? [
+          before.subjectId !== after.subjectId
+            ? subjectOf(before.subjectId) === subjectOf(after.subjectId)
+              ? opaqueDiff("과목", true)
+              : valueDiff(
+                  "과목",
+                  subjectOf(before.subjectId),
+                  subjectOf(after.subjectId),
+                )
+            : null,
+          valueDiff("수준", before.level, after.level),
+          valueDiff("반", before.section, after.section),
+        ]
+      : [];
+
   return buildEditToast({
     title: "강좌 수정",
-    beforeName: nameOf(before),
-    afterName: nameOf(after),
+    beforeName,
+    afterName,
     changes: [
+      ...identityChanges,
       valueDiff(
         "강좌 번호",
         normalizedIntegerText(before.number),
@@ -717,10 +760,10 @@ export function courseUpdatedToast(
         courseEnrollmentDiffText(before.takesApplications, before.capacity),
         courseEnrollmentDiffText(after.takesApplications, after.capacity),
       ),
-      valueDiff(
-        "강사",
-        lookups.instructorLabelById.get(before.instructorId) ?? "",
-        lookups.instructorLabelById.get(after.instructorId) ?? "",
+      instructorToastDiff(
+        before.instructorId,
+        after.instructorId,
+        lookups.instructorLabelById,
       ),
       opaqueDiff(
         "수업 시간",

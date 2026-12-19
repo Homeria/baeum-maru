@@ -403,8 +403,16 @@ describe("강좌 토스트 문구", () => {
     });
 
     const lookups = {
-      subjectNameById: new Map([["10", "서예"]]),
-      instructorLabelById: new Map([["30", "김강사"]]),
+      subjectNameById: new Map([
+        ["10", "서예"],
+        ["11", "요가 초급"],
+        ["12", "요가"],
+      ]),
+      instructorLabelById: new Map([
+        ["30", "김강사(9001)"],
+        ["31", "김강사(9001)"],
+        ["32", "이강사"],
+      ]),
     };
     expect(
       courseUpdatedToast(
@@ -428,6 +436,60 @@ describe("강좌 토스트 문구", () => {
     ).toEqual({
       title: "강좌 수정",
       detail: "서예 초급 · 정원 20명 → 자유 수강 · 수업 시간 변경",
+    });
+
+    // 강좌 번호·강사(id 비교, 표시 이름이 같으면 '강사 변경')
+    expect(
+      courseUpdatedToast(
+        { ...base, number: "101", instructorId: "30" },
+        { ...base, number: "202", instructorId: "32" },
+        lookups,
+      ),
+    ).toEqual({
+      title: "강좌 수정",
+      detail: "서예 초급 · 강좌 번호 101 → 202 · 강사 김강사(9001) → 이강사",
+    });
+    expect(
+      courseUpdatedToast(
+        { ...base, instructorId: "30" },
+        { ...base, instructorId: "31" },
+        lookups,
+      ),
+    ).toEqual({
+      title: "강좌 수정",
+      detail: "서예 초급 · 강사 변경",
+    });
+    expect(
+      courseUpdatedToast(
+        { ...base, instructorId: "99" },
+        { ...base, instructorId: "" },
+        lookups,
+      ),
+    ).toEqual({
+      title: "강좌 수정",
+      detail: "서예 초급 · 강사 변경",
+    });
+
+    // 합친 강좌 이름이 같더라도 과목·수준·반 칸이 바뀌었으면 각 칸을 비교해 보여 준다
+    expect(
+      courseUpdatedToast(
+        { ...base, level: "초급 1반", section: "" },
+        { ...base, level: "초급", section: "1반" },
+        lookups,
+      ),
+    ).toEqual({
+      title: "강좌 수정",
+      detail: "서예 초급 1반 · 수준 초급 1반 → 초급 · 반 없음 → 1반",
+    });
+    expect(
+      courseUpdatedToast(
+        { ...base, subjectId: "11", level: "", section: "" },
+        { ...base, subjectId: "12", level: "초급", section: "" },
+        lookups,
+      ),
+    ).toEqual({
+      title: "강좌 수정",
+      detail: "요가 초급 · 과목 요가 초급 → 요가 · 수준 없음 → 초급",
     });
 
     expect(

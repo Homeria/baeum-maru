@@ -306,7 +306,7 @@ describe("학기 토스트 문구", () => {
       }),
     ).toEqual({
       title: "학기 수정",
-      detail: "2027년 1학기 · 최대 신청 개수 없음 → 4개 · 확정 받기 켬",
+      detail: "2027년 1학기 · 최대 신청 개수 제한 없음 → 4개 · 확정 받기 켬",
     });
     expect(termDeletedToast("2027년 1학기")).toEqual({
       title: "학기 삭제",

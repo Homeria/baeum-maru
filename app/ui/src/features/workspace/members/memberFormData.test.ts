@@ -139,16 +139,27 @@ describe("회원 토스트 문구", () => {
       detail: "홍길동 · 14-12345",
     });
 
-    // 연락처 하이픈 유무와 앞뒤 공백만 다르면 바뀐 내용 없음
+    // 연락처 하이픈·공백 유무와 앞뒤 공백만 다르면 바뀐 내용 없음
     expect(
       memberUpdatedToast(base, {
         ...base,
         name: " 홍길동 ",
-        phoneNumber: "01012345678",
+        phoneNumber: "010 1234 5678",
       }),
     ).toEqual({
       title: "회원 수정",
       detail: "홍길동 · 바뀐 내용 없음",
+    });
+
+    // 연락처를 공백으로 입력해 바꿨을 때도 저장 모양(하이픈)으로 보여 준다
+    expect(
+      memberUpdatedToast(base, {
+        ...base,
+        phoneNumber: "010 9999 8888",
+      }),
+    ).toEqual({
+      title: "회원 수정",
+      detail: "홍길동 · 연락처 010-1234-5678 → 010-9999-8888",
     });
 
     // 두 칸 수정
