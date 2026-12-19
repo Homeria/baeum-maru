@@ -72,6 +72,9 @@ vi.mock("./TermsScreen", () => ({
 vi.mock("../features/workspace/intake/IntakePage", () => ({
   IntakePage: () => <p>신규 접수 화면</p>,
 }));
+vi.mock("../features/workspace/shared-memos/SharedMemosPage", () => ({
+  SharedMemosPage: () => <p>공용 메모 화면</p>,
+}));
 vi.mock("../features/workspace/selection/SelectionPage", () => ({
   SelectionPage: ({
     audienceMode,
@@ -155,6 +158,11 @@ test("관리자 메뉴·기관 이름·위쪽 상태 띠를 표시하고 확인�
   ).toHaveTextContent("2");
   expect(screen.getByText("배움 문화센터")).toBeInTheDocument();
   expect(screen.getByText("호스트 연결 끊김")).toBeInTheDocument();
+  // 공용 메모는 기관 운영 묶음 맨 위(학기 위)에 있다
+  const navLabels = within(nav)
+    .getAllByRole("button")
+    .map((btn) => btn.textContent);
+  expect(navLabels.indexOf("공용 메모")).toBe(navLabels.indexOf("학기") - 1);
 
   // 위쪽 한 줄 띠에 연결 끊김(닫기 버튼 없음)과 기기 승인 요청이 뜬다
   const lostBand = screen
@@ -197,7 +205,8 @@ test("관리자 메뉴·기관 이름·위쪽 상태 띠를 표시하고 확인�
   expect(screen.getByText("기기·백업 화면: devices")).toBeInTheDocument();
 });
 
-test("조회 전용 역할에게는 직원 관리·기기·백업·신규 접수 메뉴를 숨기고 호스트 상태와 조회 전용 꼬리표를 띄운다", () => {
+test("조회 전용 역할에게는 직원 관리·기기·백업·신규 접수 메뉴를 숨기고 호스트 상태와 조회 전용 꼬리표를 띄운다", async () => {
+  const user = userEvent.setup();
   vi.mocked(useIsHostPc).mockReturnValue(true);
   vi.mocked(useChangeNotices).mockReturnValue("open");
   vi.mocked(useOpenRequestCount).mockReturnValue(0);
@@ -230,6 +239,12 @@ test("조회 전용 역할에게는 직원 관리·기기·백업·신규 접수
   expect(
     screen.queryByRole("button", { name: /기관 이름/ }),
   ).not.toBeInTheDocument();
+
+  await user.click(within(nav).getByRole("button", { name: "공용 메모" }));
+  expect(screen.getByText("공용 메모 화면")).toBeInTheDocument();
+  expect(
+    screen.getByText("지금 역할로는 보기만 할 수 있습니다"),
+  ).toBeInTheDocument();
 });
 
 test("관리자는 왼쪽 메뉴 기관 이름 옆 버튼으로 기관 이름을 고치거나 넣을 수 있다 (BR-O1)", async () => {
