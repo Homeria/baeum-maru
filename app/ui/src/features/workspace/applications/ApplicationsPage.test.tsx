@@ -580,3 +580,135 @@ test("신청 제출·삭제·우선 배정 실패는 2번 오류 토스트를 �
   expect(statusRegion).toHaveTextContent("신청 삭제 홍길동 · 서예 초급 1반");
   expect(alertRegion).toBeEmptyDOMElement();
 });
+
+test("신청·우선 배정 저장 중 다른 회원을 골라도 보낸 시점의 회원으로 알리고 새 회원의 선택은 지우지 않는다", async () => {
+  const user = userEvent.setup();
+  const deferredSubmit: {
+    resolve?: (value: {
+      items: {
+        id: number;
+        courseId: number;
+        additional: { kind: "waitlisted"; waitlistNumber: number } | null;
+      }[];
+    }) => void;
+  } = {};
+  const deferredPriority: {
+    resolve?: (value: { lotteryCancelled: boolean }) => void;
+  } = {};
+
+  vi.mocked(searchMembers).mockResolvedValue({
+    items: [
+      {
+        id: 10,
+        memberNo: "M001",
+        name: "홍길동",
+        phoneNumber: "01012345678",
+        birthDate: "1950-03-01",
+        gender: "male",
+      },
+      {
+        id: 11,
+        memberNo: "M002",
+        name: "김영희",
+        phoneNumber: "01099998888",
+        birthDate: "1952-05-10",
+        gender: "female",
+      },
+    ],
+    total: 2,
+    page: 1,
+    pageSize: 10,
+  });
+  vi.mocked(listApplications).mockImplementation(async (_termId, mId) =>
+    mId === 10
+      ? {
+          items: [
+            {
+              id: 500,
+              courseId: 100,
+              status: "submitted",
+              submittedAt: "2026-06-01T00:00:00Z",
+              overriddenRules: [],
+              priorityReasonIds: [],
+            },
+          ],
+        }
+      : { items: [] },
+  );
+  vi.mocked(submitApplications).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        deferredSubmit.resolve = resolve;
+      }),
+  );
+  vi.mocked(setPriorityReasons).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        deferredPriority.resolve = resolve;
+      }),
+  );
+
+  renderPage("admin");
+
+  // 홍길동 선택 후 마감 강좌(요가) 추가 신청 제출 (응답 대기)
+  await user.click(await screen.findByText("홍길동"));
+  await user.click(
+    await screen.findByRole("button", { name: /2번째 강좌 고르기/ }),
+  );
+  await user.click(screen.getByRole("button", { name: /요가/ }));
+  await user.click(
+    screen.getByRole("button", { name: "선택한 강좌 신청하기" }),
+  );
+
+  // 응답 전에 김영희로 전환하고 강좌를 골라 둔다
+  await user.click(screen.getByText("김영희"));
+  await user.click(
+    await screen.findByRole("button", { name: /1번째 강좌 고르기/ }),
+  );
+  await user.click(screen.getByRole("button", { name: /서예 초급 1반/ }));
+  expect(screen.getByText(/김영희 · 강좌 1개 신청/)).toBeInTheDocument();
+
+  // 앞선 홍길동 신청 응답이 도착하면 홍길동 이름으로 알리고 김영희의 선택은 그대로 둔다
+  deferredSubmit.resolve?.({
+    items: [
+      {
+        id: 501,
+        courseId: 101,
+        additional: { kind: "waitlisted", waitlistNumber: 2 },
+      },
+    ],
+  });
+  const statusRegion = screen.getByRole("status");
+  expect(
+    await within(statusRegion).findByText("대기로 접수"),
+  ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent(
+    "대기로 접수 홍길동 · 요가 → 대기 2번째 · 자리가 방금 찼습니다",
+  );
+  expect(screen.getByText(/김영희 · 강좌 1개 신청/)).toBeInTheDocument();
+
+  // 홍길동으로 돌아가면 앞선 무효화로 신청 목록을 다시 받는다
+  const callsBeforeReturn = vi
+    .mocked(listApplications)
+    .mock.calls.filter(([, mId]) => mId === 10).length;
+  await user.click(screen.getByText("홍길동"));
+  expect(
+    vi.mocked(listApplications).mock.calls.filter(([, mId]) => mId === 10)
+      .length,
+  ).toBeGreaterThan(callsBeforeReturn);
+
+  // 우선 배정 수정 중 김영희로 바꿔도 홍길동 이름으로 알린다
+  await user.click(
+    await screen.findByRole("button", { name: /서예 초급 1반 우선 배정/ }),
+  );
+  await user.click(screen.getByRole("checkbox", { name: "지난 학기 반장" }));
+  await user.click(screen.getByText("김영희"));
+  deferredPriority.resolve?.({ lotteryCancelled: false });
+
+  expect(
+    await within(statusRegion).findByText("우선 배정 수정"),
+  ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent(
+    "우선 배정 수정 홍길동 · 서예 초급 1반",
+  );
+});
