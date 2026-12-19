@@ -396,3 +396,9 @@ export function Tabs() {
 ```
 
 `*.module.css`의 `import styles`는 default import지만 Vite가 만들어 주는 것이라 괜찮다. 막는 것은 우리 파일의 default export다.
+
+- 토스트 문구는 `ToastMessage` 객체(`{ title, detail }`)로 넘겨 굵은 '한 일'(`title`)과 나머지 설명(`detail`)을 분리한다. 문자열에 굵기 표시를 섞지 않는다.
+  - 모양은 `한 일 대상 · 구별할 정보`이며 "~했습니다" 서술어는 쓰지 않는다. 정보 구분은 `·`, 수정 전후나 처리 결과는 `→`, 대상에 바로 붙는 정보는 괄호(`홍길동(남)`)로 묶고 빈 값은 구분 기호까지 뺀다.
+  - 수정 전후 비교는 `src/lib/toastMessage.ts`의 공통 도우미(`buildEditToast`, `valueDiff`, `toggleDiff`, `opaqueDiff`)를 써서 폼 초깃값과 비교한다(공백·하이픈처럼 값 자체가 같으면 변경 제외, 1~2칸은 전후 표시, 3칸 이상은 칸 이름만 쉼표 나열, 빈 값은 "없음", 변경 없으면 "바뀐 내용 없음", PIN·메모·수업 시간은 값을 넣지 않고 "OO 변경").
+  - 실패 토스트는 `title`에 하던 일(`신청 실패`, `추첨 실패`, `선발 마감 실패` 등)을, `detail`에 이유 문장을 넣는다.
+  - 문구 생성은 화면 부품 안에 흩어 놓지 않고 각 기능의 데이터 파일(`*FormData.ts`, `*Data.ts`)에 순수 함수로 둔다.
