@@ -18,10 +18,11 @@ use super::dto::{
 use super::error::DeleteMemoError;
 use super::{repository, service};
 use crate::features::auth::middleware::CurrentStaff;
+use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
 use crate::http::error::{ApiError, ErrorResponse};
 
 /// 공용 메모 요청 주소. 로그인한 요청만 받는 묶음에 들어간다 (ADR 0023).
-pub(crate) fn routes<S>() -> Router<S>
+pub(crate) fn routes<S>(notices: &ChangeNotices) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
     SqlitePool: FromRef<S>,
@@ -29,9 +30,16 @@ where
     Router::new()
         .route(
             "/api/shared-memos",
-            get(list_shared_memos).post(create_shared_memo),
+            notifies(
+                get(list_shared_memos).post(create_shared_memo),
+                notices,
+                ChangeKind::SharedMemo,
+            ),
         )
-        .route("/api/shared-memos/{id}", delete(delete_shared_memo))
+        .route(
+            "/api/shared-memos/{id}",
+            notifies(delete(delete_shared_memo), notices, ChangeKind::SharedMemo),
+        )
 }
 
 /// 쓴 지 30일이 안 된 공용 메모를 모두 보여 준다. 새 메모가 위. BR-N3, BR-N4.

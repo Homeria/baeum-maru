@@ -74,7 +74,7 @@ mod purge_memos {
         let (dir, pool) = with_old_and_new().await;
         run_mode::save(dir.path(), RunMode::Host).unwrap();
 
-        let deleted = purge_memos_once(&pool, dir.path(), now()).await;
+        let deleted = purge_memos_once(&pool, dir.path(), &ChangeNotices::new(), now()).await;
 
         assert_eq!(deleted, 1);
         assert_eq!(count(&pool).await, 1);
@@ -94,7 +94,7 @@ mod purge_memos {
             .unwrap();
         run_mode::save(dir.path(), RunMode::Host).unwrap();
 
-        let deleted = purge_memos_once(&pool, dir.path(), now()).await;
+        let deleted = purge_memos_once(&pool, dir.path(), &ChangeNotices::new(), now()).await;
 
         assert_eq!((deleted, count(&pool).await), (1, 1));
     }
@@ -105,7 +105,7 @@ mod purge_memos {
             let (dir, pool) = with_old_and_new().await;
             run_mode::save(dir.path(), mode).unwrap();
 
-            let deleted = purge_memos_once(&pool, dir.path(), now()).await;
+            let deleted = purge_memos_once(&pool, dir.path(), &ChangeNotices::new(), now()).await;
 
             assert_eq!((deleted, count(&pool).await), (0, 2), "{mode:?}");
         }
@@ -115,10 +115,10 @@ mod purge_memos {
     async fn deletes_again_when_handover_is_cancelled() {
         let (dir, pool) = with_old_and_new().await;
         run_mode::save(dir.path(), RunMode::HandingOver).unwrap();
-        purge_memos_once(&pool, dir.path(), now()).await;
+        purge_memos_once(&pool, dir.path(), &ChangeNotices::new(), now()).await;
         run_mode::save(dir.path(), RunMode::Host).unwrap();
 
-        let deleted = purge_memos_once(&pool, dir.path(), now()).await;
+        let deleted = purge_memos_once(&pool, dir.path(), &ChangeNotices::new(), now()).await;
 
         assert_eq!(deleted, 1);
     }
@@ -129,8 +129,34 @@ mod purge_memos {
         run_mode::save(dir.path(), RunMode::Host).unwrap();
         pool.close().await;
 
-        let deleted = purge_memos_once(&pool, dir.path(), now()).await;
+        let deleted = purge_memos_once(&pool, dir.path(), &ChangeNotices::new(), now()).await;
 
         assert_eq!(deleted, 0);
+    }
+
+    #[tokio::test]
+    async fn br_n3_purge_announces_change_only_when_something_was_deleted() {
+        let (dir, pool) = with_old_and_new().await;
+        run_mode::save(dir.path(), RunMode::Host).unwrap();
+        let notices = ChangeNotices::new();
+        let mut receiver = notices.subscribe();
+
+        purge_memos_once(&pool, dir.path(), &notices, now()).await;
+        purge_memos_once(&pool, dir.path(), &notices, now()).await;
+
+        assert_eq!(receiver.try_recv().unwrap(), ChangeKind::SharedMemo);
+        assert!(receiver.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn br_h1_purge_while_handing_over_announces_nothing() {
+        let (dir, pool) = with_old_and_new().await;
+        run_mode::save(dir.path(), RunMode::HandingOver).unwrap();
+        let notices = ChangeNotices::new();
+        let mut receiver = notices.subscribe();
+
+        purge_memos_once(&pool, dir.path(), &notices, now()).await;
+
+        assert!(receiver.try_recv().is_err());
     }
 }

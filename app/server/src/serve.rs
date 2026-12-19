@@ -20,6 +20,7 @@ use self::tls::TlsListener;
 use crate::features::backups::service::Backups;
 use crate::features::handover::service::run_mode::{self, RunMode};
 use crate::features::shared_memos::repository as shared_memos;
+use crate::http::changes::{ChangeKind, ChangeNotices};
 use crate::http::local_site::require_local_site;
 use crate::infra::host_certificate::{self, HostCertificate};
 use crate::infra::version::Version;
@@ -49,7 +50,9 @@ const MEMO_PURGE_EVERY: Duration = Duration::from_secs(10 * 60);
 pub async fn serve(host: Version, db: SqlitePool, backups: Backups) {
     let data_dir = backups.data_dir().to_owned();
     // 두 포트가 같은 변경 알림을 쓰도록 라우터는 하나만 만든다
-    let app = router(AppState::new(host, db.clone(), backups));
+    let state = AppState::new(host, db.clone(), backups);
+    let notices = state.changes();
+    let app = router(state);
     let http = async {
         if let Err(error) = listen(app.clone()).await {
             tracing::error!(%error, "서버를 시작하지 못했습니다 (포트 {PORT})");
@@ -60,27 +63,33 @@ pub async fn serve(host: Version, db: SqlitePool, backups: Backups) {
             tracing::error!(%error, "다른 PC의 접속을 받지 못합니다 (포트 {TLS_PORT})");
         }
     };
-    tokio::join!(http, tls, purge_memos_forever(&db, &data_dir));
+    tokio::join!(http, tls, purge_memos_forever(&db, &data_dir, &notices));
 }
 
 /// 켤 때 한 번, 그 뒤 [`MEMO_PURGE_EVERY`]마다 30일 지난 공용 메모를 지운다. 끝나지 않는다.
-async fn purge_memos_forever(db: &SqlitePool, data_dir: &Path) {
+async fn purge_memos_forever(db: &SqlitePool, data_dir: &Path, notices: &ChangeNotices) {
     let mut ticks = interval(MEMO_PURGE_EVERY);
     // 절전에서 깨어났을 때 밀린 만큼 몰아서 하지 않는다
     ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
     loop {
         // 첫 tick은 바로 온다: 켤 때 지우기
         ticks.tick().await;
-        purge_memos_once(db, data_dir, OffsetDateTime::now_utc()).await;
+        purge_memos_once(db, data_dir, notices, OffsetDateTime::now_utc()).await;
     }
 }
 
-/// 쓴 지 30일이 지난 공용 메모를 한 번 지우고 지운 개수를 돌려준다. 실패하면 로그만 남기고 0.
+/// 쓴 지 30일이 지난 공용 메모를 한 번 지우고 지운 개수를 돌려준다. 하나라도 지웠으면 다른 PC의
+/// 화면에 변경 알림을 보낸다. 실패하면 로그만 남기고 0.
 ///
 /// 이 PC가 호스트로 켜져 있을 때만 DB를 고친다. 호스트 넘기기를 시작한 뒤 다시 켜기 전
 /// (BR-H1)에도 서버는 아직 떠 있어서, 실행 모드를 매번 다시 읽어 넘기는 중이면 건드리지 않는다.
 /// 로그에는 개수만 남기고 메모 내용은 남기지 않는다.
-async fn purge_memos_once(db: &SqlitePool, data_dir: &Path, now: OffsetDateTime) -> u64 {
+async fn purge_memos_once(
+    db: &SqlitePool,
+    data_dir: &Path,
+    notices: &ChangeNotices,
+    now: OffsetDateTime,
+) -> u64 {
     if run_mode::resolve(data_dir) != Some(RunMode::Host) {
         return 0;
     }
@@ -88,6 +97,7 @@ async fn purge_memos_once(db: &SqlitePool, data_dir: &Path, now: OffsetDateTime)
         Ok(deleted) => {
             if deleted > 0 {
                 tracing::info!(deleted, "30일 지난 공용 메모를 지웠습니다");
+                notices.send(ChangeKind::SharedMemo);
             }
             deleted
         }

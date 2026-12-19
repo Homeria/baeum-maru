@@ -6630,7 +6630,8 @@
           "staff",
           "device",
           "backup",
-          "organization"
+          "organization",
+          "shared_memo"
         ]
       },
       "ContactRequest": {

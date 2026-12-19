@@ -7,7 +7,8 @@ use time::{Duration, OffsetDateTime};
 
 use crate::features::shared_memos::repository::{self, LIFETIME};
 use crate::test_support::http::{
-    app, app_as, as_new_staff, create, delete, get, json_body, patch, post,
+    app, app_as, as_new_staff, create, delete, get, json_body, next_change, open_changes, patch,
+    post,
 };
 
 const URI: &str = "/api/shared-memos";
@@ -286,4 +287,41 @@ async fn br_n4_disabled_author_name_is_listed() {
     let listed = items(admin).await;
 
     assert_eq!(listed[0]["authorName"], "그만둔직원");
+}
+
+#[tokio::test]
+async fn br_n4_announces_change_by_kind_only() {
+    let (_dir, _db, router) = app().await;
+    let mut stream = open_changes(router.clone()).await;
+
+    let id = create(router.clone(), URI, &memo("알림에 실리면 안 되는 내용")).await;
+    let first = next_change(&mut stream).await;
+    delete(router, &format!("{URI}/{id}")).await;
+    let second = next_change(&mut stream).await;
+
+    assert_eq!(first.as_deref(), Some(r#""shared_memo""#));
+    assert_eq!(second.as_deref(), Some(r#""shared_memo""#));
+}
+
+#[tokio::test]
+async fn refused_write_and_delete_are_not_announced() {
+    let (_dir, db, admin) = app().await;
+    let (read_only, _) = as_new_staff(&db, admin.clone(), "조회직원", "read_only").await;
+    let id = create(admin.clone(), URI, &memo("지켜질 메모")).await;
+    let mut stream = open_changes(admin.clone()).await;
+
+    let written = post(read_only.clone(), URI, &memo("쓰기 시도")).await;
+    let invalid = post(admin.clone(), URI, &memo("  ")).await;
+    let deleted = delete(read_only, &format!("{URI}/{id}")).await;
+    // 알림이 하나도 안 왔다는 것은 다음 성공을 보내 보고 확인한다
+    create(admin, URI, &memo("성공")).await;
+
+    assert!(!written.status().is_success());
+    assert!(!invalid.status().is_success());
+    assert!(!deleted.status().is_success());
+    assert_eq!(
+        next_change(&mut stream).await.as_deref(),
+        Some(r#""shared_memo""#)
+    );
+    assert!(next_change(&mut stream).await.is_none());
 }

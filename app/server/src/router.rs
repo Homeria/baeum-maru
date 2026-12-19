@@ -57,6 +57,13 @@ impl AppState {
     }
 }
 
+impl AppState {
+    /// 변경 알림을 보내는 곳. 요청이 아닌 곳(공용 메모 지우기)에서도 알릴 때 쓴다.
+    pub(crate) fn changes(&self) -> ChangeNotices {
+        self.changes.clone()
+    }
+}
+
 impl FromRef<AppState> for ChangeNotices {
     fn from_ref(state: &AppState) -> Self {
         // 같은 방송 채널을 함께 가리키는 손잡이만 복사됨
@@ -96,7 +103,7 @@ pub fn router(state: AppState) -> Router {
         .merge(priority_reasons::handler::routes(&notices))
         .merge(subjects::handler::routes(&notices))
         .merge(instructors::handler::routes(&notices))
-        .merge(shared_memos::handler::routes())
+        .merge(shared_memos::handler::routes(&notices))
         .merge(terms::handler::routes(&notices))
         .merge(courses::handler::routes(&notices))
         .merge(applications::handler::routes(&notices))
