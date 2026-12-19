@@ -50,6 +50,7 @@ export function ToastProvider({ children }: ToastProviderProps) {
   const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const enterHeldRef = useRef(false);
   const suppressEnterUntilReleaseRef = useRef(false);
+  const lockedRef = useRef(false);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -100,6 +101,9 @@ export function ToastProvider({ children }: ToastProviderProps) {
 
   const ok = useCallback(
     (content: ToastMessage) => {
+      if (lockedRef.current) {
+        return;
+      }
       const { title, message } = unpackToastContent(content);
       clearAutoTimer();
       autoRevisionRef.current += 1;
@@ -134,6 +138,20 @@ export function ToastProvider({ children }: ToastProviderProps) {
     );
   }, []);
 
+  const setLocked = useCallback(
+    (locked: boolean) => {
+      lockedRef.current = locked;
+      if (locked) {
+        clearAutoTimer();
+        setAutoToast(null);
+      }
+      setLayout((prev) =>
+        prev.locked === locked ? prev : { ...prev, locked },
+      );
+    },
+    [clearAutoTimer],
+  );
+
   useEffect(() => clearAutoTimer, [clearAutoTimer]);
 
   const contextValue = useMemo<ToastContextValue>(
@@ -142,15 +160,26 @@ export function ToastProvider({ children }: ToastProviderProps) {
       modal,
       clearAll,
       setAudienceMode,
+      setLocked,
     }),
-    [ok, modal, clearAll, setAudienceMode],
+    [ok, modal, clearAll, setAudienceMode, setLocked],
   );
 
-  const handleCloseModal = useCallback(() => {
-    setModalQueue((prev) => prev.slice(1));
-  }, []);
+  const currentModal = layout.locked
+    ? null
+    : layout.audienceMode
+      ? (modalQueue.find((entry) => !entry.item.containsMemberName) ?? null)
+      : (modalQueue[0] ?? null);
 
-  const currentModal = modalQueue[0] ?? null;
+  const activeRevision = currentModal?.revision ?? null;
+  const handleCloseModal = useCallback(() => {
+    if (activeRevision === null) {
+      return;
+    }
+    setModalQueue((prev) =>
+      prev.filter((entry) => entry.revision !== activeRevision),
+    );
+  }, [activeRevision]);
 
   return (
     <ToastContext.Provider value={contextValue}>

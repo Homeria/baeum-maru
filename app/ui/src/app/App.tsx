@@ -40,10 +40,13 @@ function AppContent() {
     return subscribeSession(() => {
       const next = getSession();
       const prev = prevSessionRef.current;
-      // 화면 잠금·로그아웃·세션 만료 시 회원 이름이 든 토스트·알림 모달이 남지 않게 비운다
+      // 로그아웃·세션 만료·다른 직원 로그인 시 회원 이름이 든 토스트·알림 모달 줄을 모두 비운다
       const ended = prev !== null && next === null;
-      const locked = next !== null && next.locked && !(prev?.locked ?? false);
-      if (ended || locked) {
+      const switchedStaff =
+        prev !== null &&
+        next !== null &&
+        (prev.token !== next.token || prev.staff.id !== next.staff.id);
+      if (ended || switchedStaff) {
         toast.clearAll();
       }
       prevSessionRef.current = next;

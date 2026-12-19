@@ -186,6 +186,7 @@ export function splitIntakeSubmittedNotices(
       subject,
       items: modalItems,
       note: other ? `${baseNote} ${other}` : baseNote,
+      containsMemberName: true,
     },
   };
 }

@@ -11,9 +11,10 @@ export interface ToastActions {
   clearAll: () => void;
 }
 
-/** 컨텍스트 내부 구현(공개 참관 모드 배치 제어 포함). */
+/** 컨텍스트 내부 구현(공개 참관 모드·화면 잠금 제어 포함). */
 export interface ToastContextValue extends ToastActions {
   setAudienceMode: (active: boolean) => void;
+  setLocked: (locked: boolean) => void;
 }
 
 const NOOP_TOAST: ToastContextValue = {
@@ -21,6 +22,7 @@ const NOOP_TOAST: ToastContextValue = {
   modal: () => undefined,
   clearAll: () => undefined,
   setAudienceMode: () => undefined,
+  setLocked: () => undefined,
 };
 
 /** 토스트 컨텍스트. {@link ToastProvider}와 {@link ToastScope}가 공급한다. */
@@ -41,4 +43,16 @@ export function useToastAudience(active: boolean): void {
       setAudienceMode(false);
     };
   }, [setAudienceMode, active]);
+}
+
+/** 화면 잠금 여부를 토스트 층에 알린다. 언마운트되면 기본값(`false`)으로 되돌린다. */
+export function useToastLocked(locked: boolean): void {
+  const { setLocked } = useContext(ToastContext);
+
+  useEffect(() => {
+    setLocked(locked);
+    return () => {
+      setLocked(false);
+    };
+  }, [setLocked, locked]);
 }

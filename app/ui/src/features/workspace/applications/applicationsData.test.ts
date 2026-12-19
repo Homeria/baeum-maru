@@ -201,6 +201,7 @@ describe("추가 신청 (BR-X1, BR-X2)", () => {
           { course: "한글교실", value: "대기 3번째" },
         ],
         note: "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요.",
+        containsMemberName: true,
       },
     });
   });
@@ -224,6 +225,7 @@ describe("추가 신청 (BR-X1, BR-X2)", () => {
         subject: "홍길동",
         items: [{ course: "요가", value: "대기 2번째" }],
         note: "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요. 그 밖에 강좌 1개 신청.",
+        containsMemberName: true,
       },
     });
   });

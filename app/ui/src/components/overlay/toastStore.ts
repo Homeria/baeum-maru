@@ -10,13 +10,16 @@ export interface AutoToastItem {
   revision: number;
 }
 
-/** 토스트 층의 위치 설정. */
+/** 토스트 층의 위치·잠금 설정. */
 export interface ToastLayout {
-  /** 공개 참관 모드 활성화 여부. 참이면 완료 알약을 아래 가운데 88px로 올린다. */
+  /** 공개 참관 모드 활성화 여부. 참이면 완료 알약을 아래 가운데 88px로 올리고 회원 이름이 든 모달을 참관 뒤로 미룬다. */
   audienceMode: boolean;
+  /** 화면 잠금 여부. 참이면 완료 알약을 비우고 알림 모달을 DOM에서 숨겼다가 잠금이 풀리면 다시 띄운다. */
+  locked: boolean;
 }
 
 /** 기본 토스트 층 설정. */
 export const DEFAULT_TOAST_LAYOUT: ToastLayout = {
   audienceMode: false,
+  locked: false,
 };

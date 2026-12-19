@@ -185,6 +185,7 @@ export function splitSubmittedNotices(
         subject: memberName,
         items: suddenFullItems,
         note: other ? `${baseNote} ${other}` : baseNote,
+        containsMemberName: true,
       },
     };
   }

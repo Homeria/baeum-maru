@@ -145,6 +145,7 @@ export function useIntakeSubmit({
             note: rejectedByServer
               ? undefined
               : "저장됐는지 확인하지 못했습니다. 회원 목록을 확인한 뒤 다시 해 주세요.",
+            containsMemberName: true,
           }),
         );
         if (!rejectedByServer) {

@@ -111,7 +111,7 @@ export function useCourseResultActions(courseId: number) {
           failure instanceof Error
             ? failure.message
             : "확정하지 못했습니다. 다시 해 주세요.",
-          { subject: member.memberName },
+          { subject: member.memberName, containsMemberName: true },
         ),
       );
     },
@@ -131,7 +131,7 @@ export function useCourseResultActions(courseId: number) {
           failure instanceof Error
             ? failure.message
             : "연락 결과를 기록하지 못했습니다. 다시 해 주세요.",
-          { subject: member.memberName },
+          { subject: member.memberName, containsMemberName: true },
         ),
       );
     },

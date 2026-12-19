@@ -11,7 +11,7 @@ import { expect, test, vi } from "vitest";
 import type { NoticeModalItem } from "../../lib/toastMessage";
 import { ModalDialog } from "./ModalDialog";
 import { ToastProvider } from "./ToastProvider";
-import { useToast } from "./useToast";
+import { useToast, useToastAudience } from "./useToast";
 
 function ModalHarness({ item }: { item: NoticeModalItem }) {
   const toast = useToast();
@@ -474,4 +474,74 @@ test("저장 중 버튼이 비활성화돼 초점을 잃었더라도 실패 모�
   });
   await user.click(within(failModal2).getByRole("button", { name: "확인" }));
   await waitFor(() => expect(ruleTrigger).toHaveFocus());
+});
+
+test("공개 참관 모드에서는 회원 이름이 든 모달을 숨겼다가 참관이 끝난 뒤 띄우고, 추첨 자체의 안내는 바로 보여 준다", async () => {
+  const user = userEvent.setup();
+
+  function AudienceModalHarness() {
+    const [audience, setAudience] = useState(true);
+    const toast = useToast();
+    useToastAudience(audience);
+
+    return (
+      <div>
+        <button
+          type="button"
+          onClick={() =>
+            toast.modal({
+              tone: "error",
+              title: "신청 실패",
+              subject: "더미회원1",
+              callout: "호스트에 연결하지 못했습니다",
+              containsMemberName: true,
+            })
+          }
+        >
+          회원 실패 모달
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            toast.modal({
+              tone: "error",
+              title: "추첨 실패",
+              subject: "서예 초급 1반",
+              callout: "추첨하지 못했습니다",
+            })
+          }
+        >
+          추첨 실패 모달
+        </button>
+        <button type="button" onClick={() => setAudience(false)}>
+          참관 종료
+        </button>
+      </div>
+    );
+  }
+
+  render(
+    <ToastProvider>
+      <AudienceModalHarness />
+    </ToastProvider>,
+  );
+
+  // 참관 중 회원 이름이 든 모달이 와도 화면과 DOM에 나타나지 않는다
+  await user.click(screen.getByRole("button", { name: "회원 실패 모달" }));
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent("더미회원1");
+
+  // 같은 참관 중 추첨 자체의 실패 모달은 바로 뜬다
+  await user.click(screen.getByRole("button", { name: "추첨 실패 모달" }));
+  const lotteryModal = screen.getByRole("alertdialog", { name: "추첨 실패" });
+  expect(within(lotteryModal).getByText("서예 초급 1반")).toBeInTheDocument();
+  await user.click(within(lotteryModal).getByRole("button", { name: "확인" }));
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+
+  // 참관이 끝나면 미뤄 둔 회원 이름 모달이 바로 뜬다
+  await user.click(screen.getByRole("button", { name: "참관 종료" }));
+  const memberModal = screen.getByRole("alertdialog", { name: "신청 실패" });
+  expect(within(memberModal).getByText("더미회원1")).toBeInTheDocument();
+  await user.click(within(memberModal).getByRole("button", { name: "확인" }));
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 });
