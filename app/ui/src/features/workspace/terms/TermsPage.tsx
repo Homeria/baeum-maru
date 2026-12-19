@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { TermResponse } from "../../../api/generated/TermResponse";
+import { useToast } from "../../../components/overlay/useToast";
 import { Card } from "../../../components/surface/Card";
 import {
   DataTable,
   type DataTableColumn,
 } from "../../../components/surface/DataTable";
-import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import {
   StatusPill,
@@ -48,13 +48,13 @@ export interface TermsPageProps {
  * 학기를 바꿀 수 없는 역할(BR-K3)에게는 추가·고치기 버튼을 숨긴다.
  */
 export function TermsPage({ onStartSetup, today }: TermsPageProps) {
+  const toast = useToast();
   const terms = useQuery({ queryKey: ["terms"], queryFn: listTerms });
   const canEdit = useCan("editCourses");
   const [filter, setFilter] = useState<TermFilter>("all");
   const [dialog, setDialog] = useState<
     null | { mode: "create" } | { mode: "edit"; term: TermResponse }
   >(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const referenceToday = today ?? todayIsoDate();
   const allRows = terms.data?.items ?? [];
@@ -134,7 +134,6 @@ export function TermsPage({ onStartSetup, today }: TermsPageProps) {
           size="sm"
           variant="secondary"
           onClick={() => {
-            setNotice(null);
             setDialog({ mode: "edit", term });
           }}
         >
@@ -146,8 +145,6 @@ export function TermsPage({ onStartSetup, today }: TermsPageProps) {
 
   return (
     <div className={styles.page}>
-      {notice && <NoticeBanner message={notice} />}
-
       <Card padding="none">
         <div className={styles.toolbar}>
           <div
@@ -174,7 +171,6 @@ export function TermsPage({ onStartSetup, today }: TermsPageProps) {
               <Button
                 variant="primary"
                 onClick={() => {
-                  setNotice(null);
                   if (onStartSetup) {
                     onStartSetup(allRows);
                     return;
@@ -199,7 +195,6 @@ export function TermsPage({ onStartSetup, today }: TermsPageProps) {
               onRowClick={
                 canEdit
                   ? (term) => {
-                      setNotice(null);
                       setDialog({ mode: "edit", term });
                     }
                   : undefined
@@ -234,11 +229,11 @@ export function TermsPage({ onStartSetup, today }: TermsPageProps) {
           }
           onSaved={(_id, nextNotice) => {
             setDialog(null);
-            setNotice(nextNotice);
+            toast.ok(nextNotice);
           }}
           onDeleted={(nextNotice) => {
             setDialog(null);
-            setNotice(nextNotice);
+            toast.ok(nextNotice);
           }}
           onCancel={() => setDialog(null)}
         />

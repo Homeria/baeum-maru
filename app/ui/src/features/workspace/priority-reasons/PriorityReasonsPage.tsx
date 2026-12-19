@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useToast } from "../../../components/overlay/useToast";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { useCan } from "../../gate/auth";
 import { listPriorityReasons } from "./api";
 import { PriorityReasonForm } from "./PriorityReasonForm";
@@ -16,20 +18,20 @@ type ReasonDrawerState =
  * 목록은 모두 보고, 바꾸기는 관리자만 한다. 다른 역할에게는 안내 배너만 띄우고 편집 버튼을 숨긴다.
  */
 export function PriorityReasonsPage() {
+  const toast = useToast();
   const reasons = useQuery({
     queryKey: ["priority-reasons"],
     queryFn: listPriorityReasons,
   });
   const [drawer, setDrawer] = useState<ReasonDrawerState>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const canManage = useCan("managePriorityReasons");
 
   const selectedId = drawer?.mode === "edit" ? drawer.id : null;
   const selected =
     reasons.data?.items.find((reason) => reason.id === selectedId) ?? null;
 
-  const finish = (nextNotice: string) => {
-    setNotice(nextNotice);
+  const finish = (nextNotice: ToastMessage) => {
+    toast.ok(nextNotice);
     setDrawer(null);
   };
 
@@ -38,7 +40,6 @@ export function PriorityReasonsPage() {
       {!canManage && (
         <NoticeBanner message="우선 배정 사유는 관리자만 등록하거나 바꿀 수 있습니다." />
       )}
-      {notice && <NoticeBanner message={notice} />}
 
       <PriorityReasonList
         reasons={reasons}
@@ -47,7 +48,6 @@ export function PriorityReasonsPage() {
         onSelect={
           canManage
             ? (id) => {
-                setNotice(null);
                 setDrawer({ mode: "edit", id });
               }
             : undefined
@@ -55,7 +55,6 @@ export function PriorityReasonsPage() {
         onCreate={
           canManage
             ? () => {
-                setNotice(null);
                 setDrawer({ mode: "create" });
               }
             : undefined

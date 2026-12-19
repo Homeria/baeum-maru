@@ -181,8 +181,6 @@ export function SelectionPage({
           setSelectedCourseId(null);
           setShufflingCourseId(null);
         }}
-        notice={null}
-        onNotice={() => undefined}
         canEdit={false}
         showActions={false}
         compactMeta

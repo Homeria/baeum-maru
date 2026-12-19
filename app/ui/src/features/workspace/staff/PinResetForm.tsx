@@ -10,8 +10,10 @@ import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { TextField } from "../../../components/ui/TextField";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { pinConfirmError } from "../../gate/auth";
 import { resetStaffPin } from "./api";
+import { staffPinResetToast } from "./staffFormData";
 import styles from "./StaffPage.module.css";
 
 type PinField = "pin" | "pinConfirm";
@@ -19,7 +21,7 @@ type PinField = "pin" | "pinConfirm";
 /** {@link PinResetForm}의 속성. */
 export interface PinResetFormProps {
   staff: StaffResponse;
-  onSaved: (notice: string) => void;
+  onSaved: (notice: ToastMessage) => void;
   onClose: () => void;
 }
 
@@ -40,9 +42,7 @@ export function PinResetForm({ staff, onSaved, onClose }: PinResetFormProps) {
     mutationFn: (nextPin: string) => resetStaffPin(staff.id, nextPin),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["staff"] });
-      onSaved(
-        `${staff.name}의 PIN을 새로 정했습니다. 잠겨 있었다면 풀렸습니다.`,
-      );
+      onSaved(staffPinResetToast(staff));
     },
     onError: (error) => {
       setErrors(formErrorsFrom(error, ["pin", "pinConfirm"]));

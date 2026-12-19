@@ -118,7 +118,6 @@ export function IntakePage() {
     setValues(EMPTY_MEMBER_FORM);
     setErrors(NO_FORM_ERRORS);
     clearChoices();
-    submit.clearNotice();
     inputs.current.memberNo?.focus();
   };
 
@@ -136,7 +135,6 @@ export function IntakePage() {
     if (!canIntake || submit.isPending) {
       return;
     }
-    submit.clearNotice();
     setErrors((prev) => ({ ...prev, form: null }));
     submit.mutate({
       member: values,
@@ -151,15 +149,6 @@ export function IntakePage() {
     current.maxApplications !== null
       ? `${chosen.length} / 최대 ${current.maxApplications}개 선택됨`
       : `${chosen.length}개 선택됨`;
-
-  const banner = (
-    <>
-      {errors.form && <NoticeBanner tone="error" message={errors.form} />}
-      {!errors.form && submit.notice && (
-        <NoticeBanner message={submit.notice.join(" / ")} />
-      )}
-    </>
-  );
 
   const footerLeft =
     trimmedName !== "" ? (
@@ -187,10 +176,7 @@ export function IntakePage() {
           setSelectedTermId(id);
           clearChoices();
           setErrors((prev) => ({ ...prev, form: null }));
-          submit.clearNotice();
         }}
-        notice={null}
-        onNotice={() => undefined}
         canEdit={false}
         showActions={false}
         compactMeta
@@ -277,7 +263,6 @@ export function IntakePage() {
               chosen={chosen}
               priorities={priorities}
               onPickSlot={(slotIndex, courseId) => {
-                submit.clearNotice();
                 setErrors((prev) => ({ ...prev, form: null }));
                 const nextChosen = pickSlotCourse(chosen, slotIndex, courseId);
                 setChosen(nextChosen);
@@ -295,7 +280,6 @@ export function IntakePage() {
               }
               headerBadge={headerBadge}
               guidanceText="강좌를 고르지 않으면 회원만 추가됩니다. 규칙 예외가 필요하면 오른쪽 위 '규칙에 걸린 강좌도 보기'를 켜세요."
-              banner={banner}
               footerLeft={footerLeft}
               footerRight={
                 <>

@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -35,7 +36,9 @@ function renderWithQuery(ui: React.ReactElement) {
     defaultOptions: { queries: { retry: false } },
   });
   return render(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+    <QueryClientProvider client={client}>
+      <ToastProvider>{ui}</ToastProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -98,7 +101,9 @@ test("백업 탭에서 지금 백업 만들기, 복원 확인 대화상자, 호�
 
   await user.click(screen.getByRole("button", { name: "지금 백업 만들기" }));
   expect(createBackup).toHaveBeenCalledTimes(1);
-  expect(await screen.findByRole("status")).toHaveTextContent("백업했습니다");
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "백업 완료 2026-06-02 11:00",
+  );
 
   await user.click(screen.getByRole("button", { name: /백업으로 복원/ }));
   const restoreDialog = await screen.findByRole("dialog", {
@@ -130,4 +135,118 @@ test("백업 탭에서 지금 백업 만들기, 복원 확인 대화상자, 호�
   );
   expect(startHandover).toHaveBeenCalledWith("123456");
   expect(restartApp).toHaveBeenCalledTimes(1);
+});
+
+test("백업 만들기 실패는 실패 모달로 띄우고 확인 뒤 다시 시도해 성공하면 알약으로 알린다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(createBackup)
+    .mockRejectedValueOnce(new Error("디스크 공간이 부족합니다"))
+    .mockResolvedValueOnce({
+      fileName: "manual-2026-06-02.db",
+      takenAt: "2026-06-02T11:00:00",
+      kind: "manual",
+      courseId: null,
+      courseName: null,
+      size: 1024 * 64,
+    });
+
+  renderWithQuery(<BackupPanel />);
+  expect(await screen.findByText("64.0 KB")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "지금 백업 만들기" }));
+  const errorModal = await screen.findByRole("alertdialog", {
+    name: "백업 실패",
+  });
+  expect(
+    within(errorModal).getByText("디스크 공간이 부족합니다"),
+  ).toBeInTheDocument();
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
+  expect(
+    screen.queryByRole("alertdialog", { name: "백업 실패" }),
+  ).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "지금 백업 만들기" }));
+  expect(
+    await within(screen.getByRole("status")).findByText("백업 완료"),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "백업 완료 2026-06-02 11:00",
+  );
+});
+
+test("두 번째 위치 변경과 복원 미리보기 실패도 실패 모달로 띄우고 재시도하면 정상 진행한다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listBackups).mockResolvedValue({
+    items: [
+      {
+        fileName: "manual-2026-06-01.db",
+        takenAt: "2026-06-01T10:00:00",
+        kind: "manual",
+        courseId: null,
+        courseName: null,
+        size: 1024 * 64,
+      },
+    ],
+    lastFailure: null,
+    lastRestore: null,
+    secondLocation: {
+      path: "D:\\backups",
+      reachable: true,
+      lastCopiedAt: "2026-06-01T10:00:00",
+      changeable: true,
+    },
+  });
+  vi.mocked(setSecondLocation)
+    .mockRejectedValueOnce(new Error("두 번째 위치를 바꾸지 못했습니다"))
+    .mockResolvedValueOnce({
+      path: null,
+      reachable: false,
+      lastCopiedAt: null,
+      changeable: true,
+    });
+  vi.mocked(previewRestore)
+    .mockRejectedValueOnce(new Error("백업 파일을 읽지 못했습니다"))
+    .mockResolvedValueOnce({
+      takenAt: "2026-06-01T10:00:00",
+      kind: "manual",
+      termNames: ["2026년 2학기"],
+      memberCount: 12,
+      applicationCount: 30,
+    });
+
+  renderWithQuery(<BackupPanel />);
+  expect(await screen.findByText("64.0 KB")).toBeInTheDocument();
+
+  const statusRegion = screen.getByRole("status");
+
+  await user.click(screen.getByRole("button", { name: "끄기" }));
+  let errorModal = await screen.findByRole("alertdialog", {
+    name: "두 번째 위치 변경 실패",
+  });
+  expect(
+    within(errorModal).getByText("두 번째 위치를 바꾸지 못했습니다"),
+  ).toBeInTheDocument();
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
+
+  await user.click(screen.getByRole("button", { name: "끄기" }));
+  expect(
+    await within(statusRegion).findByText("두 번째 위치 끔"),
+  ).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: /백업으로 복원/ }));
+  errorModal = await screen.findByRole("alertdialog", {
+    name: "백업 확인 실패",
+  });
+  expect(
+    within(errorModal).getByText("manual-2026-06-01.db"),
+  ).toBeInTheDocument();
+  expect(
+    within(errorModal).getByText("백업 파일을 읽지 못했습니다"),
+  ).toBeInTheDocument();
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
+
+  await user.click(screen.getByRole("button", { name: /백업으로 복원/ }));
+  expect(
+    await screen.findByRole("dialog", { name: "이 백업으로 되돌릴까요?" }),
+  ).toBeInTheDocument();
 });

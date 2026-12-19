@@ -7,6 +7,7 @@ import type { SelectionSummaryResponse } from "../../../api/generated/SelectionS
 import type { WithdrawnFromCode } from "../../../api/generated/WithdrawnFromCode";
 import type { WithdrawnResponse } from "../../../api/generated/WithdrawnResponse";
 import type { StatusPillTone } from "../../../components/ui/StatusPill";
+import { joinToastParts, type ToastMessage } from "../../../lib/toastMessage";
 import { courseStatusesById, scheduleSummary } from "../courses";
 
 /** 연락 결과의 화면 이름. 용어집의 이름과 같다(BR-W2). */
@@ -200,4 +201,46 @@ export function formatWithdrawnAt(iso: string): string {
   }
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${pad(time.getMonth() + 1)}-${pad(time.getDate())} ${pad(time.getHours())}:${pad(time.getMinutes())}`;
+}
+
+/** 선발 결과 처리 완료 토스트의 동작 종류. */
+export type ResultToastAction =
+  | "confirm"
+  | "withdraw"
+  | "accepted"
+  | "declined"
+  | "unreachable"
+  | "correct"
+  | "correctConfirmation";
+
+/** 선발 결과 확정·포기·연락·바로잡기 완료 토스트 문구. */
+export function resultActionToast(
+  memberName: string,
+  action: ResultToastAction,
+): ToastMessage {
+  const name = memberName.trim();
+  switch (action) {
+    case "confirm":
+      return { title: "확정", detail: name };
+    case "withdraw":
+      return { title: "포기", detail: name };
+    case "accepted":
+      return { title: "수락", detail: `${name} → 당첨` };
+    case "declined":
+      return { title: "거절", detail: `${name} → 포기` };
+    case "unreachable":
+      return {
+        title: "연락 안 됨",
+        detail: joinToastParts([name, "대기 유지"]),
+      };
+    case "correct":
+      return { title: "포기 바로잡기", detail: name };
+    case "correctConfirmation":
+      return { title: "확정 바로잡기", detail: name };
+  }
+}
+
+/** 명단 저장 완료 알약 토스트 문구. */
+export function rosterSavedToast(path: string): ToastMessage {
+  return { title: "명단 저장", detail: path };
 }

@@ -7,6 +7,15 @@ import {
   formErrorsFrom,
   type FormErrors,
 } from "../../../api/formErrors";
+import {
+  buildEditToast,
+  joinToastParts,
+  opaqueDiff,
+  valueDiff,
+  withParen,
+  type ToastMessage,
+} from "../../../lib/toastMessage";
+import { ROLE_LABELS } from "../../gate/auth";
 
 /** 입력 칸 이름. 호스트 오류의 `field`와 같다. `pinConfirm`은 화면에만 있다. */
 export type StaffField =
@@ -122,4 +131,55 @@ export function staffStatusLabel(staff: StaffResponse, today: string): string {
     return "잠김";
   }
   return "사용 중";
+}
+
+/** 직원 등록 완료 토스트 문구. */
+export function staffCreatedToast(
+  values: Pick<StaffFormValues, "name" | "role">,
+): ToastMessage {
+  return {
+    title: "직원 등록",
+    detail: withParen(values.name, ROLE_LABELS[values.role]),
+  };
+}
+
+/** 직원 수정 완료 토스트 문구. PIN 값은 절대 넣지 않고 "PIN 변경"으로만 적는다. */
+export function staffUpdatedToast(
+  before: StaffFormValues,
+  after: StaffFormValues,
+): ToastMessage {
+  const pinChanged =
+    before.role !== "admin" &&
+    after.role === "admin" &&
+    after.pin.trim() !== "";
+  return buildEditToast({
+    title: "직원 수정",
+    beforeName: before.name,
+    afterName: after.name,
+    changes: [
+      valueDiff("역할", ROLE_LABELS[before.role], ROLE_LABELS[after.role]),
+      valueDiff("유효기간", before.validUntil, after.validUntil),
+      opaqueDiff("PIN", pinChanged),
+    ],
+  });
+}
+
+/** PIN 초기화 완료 토스트 문구(용어집: PIN 초기화). */
+export function staffPinResetToast(
+  staff: Pick<StaffResponse, "name" | "locked">,
+): ToastMessage {
+  return {
+    title: "PIN 초기화",
+    detail: joinToastParts([staff.name, staff.locked ? "잠금 풀림" : ""]),
+  };
+}
+
+/** 직원 사용 중지·다시 사용 완료 토스트 문구. */
+export function staffStatusToggledToast(
+  staff: Pick<StaffResponse, "name" | "disabled">,
+): ToastMessage {
+  return {
+    title: staff.disabled ? "직원 사용 중지" : "직원 다시 사용",
+    detail: staff.name.trim(),
+  };
 }

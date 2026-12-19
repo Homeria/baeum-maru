@@ -7,6 +7,7 @@ import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { Radio } from "../../../components/ui/Radio";
 import { TextField } from "../../../components/ui/TextField";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import {
   createPriorityReason,
   deletePriorityReason,
@@ -16,8 +17,11 @@ import {
   EMPTY_PRIORITY_REASON_FORM,
   PRIORITY_METHODS,
   firstErrorField,
+  priorityReasonCreatedToast,
+  priorityReasonDeletedToast,
   priorityReasonFormErrorsFrom,
   priorityReasonFormValuesFrom,
+  priorityReasonUpdatedToast,
   toPriorityReasonRequest,
   type PriorityReasonField,
   type PriorityReasonFormErrors,
@@ -30,9 +34,9 @@ export interface PriorityReasonFormProps {
   /** 고칠 사유. 없으면 새 사유 등록. */
   editing?: PriorityReasonResponse;
   /** 저장이나 등록을 끝낸 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
-  onSaved: (notice: string) => void;
+  onSaved: (notice: ToastMessage) => void;
   /** 사유를 지운 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
-  onDeleted?: (notice: string) => void;
+  onDeleted?: (notice: ToastMessage) => void;
   /** 저장하지 않고 대화상자를 닫는다. */
   onClose: () => void;
 }
@@ -50,9 +54,11 @@ export function PriorityReasonForm({
 }: PriorityReasonFormProps) {
   const formId = useId();
   const queryClient = useQueryClient();
-  const initialValues = editing
-    ? priorityReasonFormValuesFrom(editing)
-    : EMPTY_PRIORITY_REASON_FORM;
+  const [initialValues] = useState<PriorityReasonFormValues>(() =>
+    editing
+      ? priorityReasonFormValuesFrom(editing)
+      : EMPTY_PRIORITY_REASON_FORM,
+  );
   const [values, setValues] = useState<PriorityReasonFormValues>(
     () => initialValues,
   );
@@ -82,15 +88,17 @@ export function PriorityReasonForm({
     mutationFn: (nextValues: PriorityReasonFormValues) => {
       const request = toPriorityReasonRequest(nextValues);
       return editing
-        ? updatePriorityReason(editing.id, request).then(
-            (reason) => reason.name,
-          )
-        : createPriorityReason(request).then(() => request.name.trim());
+        ? updatePriorityReason(editing.id, request).then(() => undefined)
+        : createPriorityReason(request).then(() => undefined);
     },
-    onSuccess: (name) => {
+    onSuccess: (_, nextValues) => {
       void queryClient.invalidateQueries({ queryKey: ["priority-reasons"] });
       setErrors(NO_FORM_ERRORS);
-      onSaved(editing ? `저장했습니다: ${name}` : `등록했습니다: ${name}`);
+      onSaved(
+        editing
+          ? priorityReasonUpdatedToast(initialValues, nextValues)
+          : priorityReasonCreatedToast(nextValues),
+      );
     },
     onError: showErrors,
   });
@@ -100,7 +108,9 @@ export function PriorityReasonForm({
     onSuccess: () => {
       setConfirmingDelete(false);
       void queryClient.invalidateQueries({ queryKey: ["priority-reasons"] });
-      (onDeleted ?? onSaved)(`지웠습니다: ${editing?.name ?? ""}`);
+      if (editing) {
+        (onDeleted ?? onSaved)(priorityReasonDeletedToast(editing.name));
+      }
     },
     onError: (error) => {
       setConfirmingDelete(false);

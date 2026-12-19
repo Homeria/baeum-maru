@@ -1,4 +1,8 @@
+import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { getSession, subscribeSession } from "../api/session";
+import { ToastProvider } from "../components/overlay/ToastProvider";
+import { useToast } from "../components/overlay/useToast";
 import { SplitAuthLayout } from "../components/shell/SplitAuthLayout";
 import { NoticeBanner } from "../components/surface/NoticeBanner";
 import {
@@ -21,6 +25,34 @@ import { StaffFlow } from "./StaffFlow";
  * - 호스트면 DB를 쓸 수 있는지 묻는다(ADR 0011). 깨졌으면 로그인 없이 복원 화면을 띄운다.
  */
 export function App() {
+  return (
+    <ToastProvider>
+      <AppContent />
+    </ToastProvider>
+  );
+}
+
+function AppContent() {
+  const toast = useToast();
+  const prevSessionRef = useRef(getSession());
+
+  useEffect(() => {
+    return subscribeSession(() => {
+      const next = getSession();
+      const prev = prevSessionRef.current;
+      // 로그아웃·세션 만료·다른 직원 로그인 시 회원 이름이 든 토스트·알림 모달 줄을 모두 비운다
+      const ended = prev !== null && next === null;
+      const switchedStaff =
+        prev !== null &&
+        next !== null &&
+        (prev.token !== next.token || prev.staff.id !== next.staff.id);
+      if (ended || switchedStaff) {
+        toast.clearAll();
+      }
+      prevSessionRef.current = next;
+    });
+  }, [toast]);
+
   const runMode = useRunMode();
   // 앱에 묻지 못했으면(예: 앱 밖 브라우저) 호스트로 본다
   const host = runMode.data?.mode === "host" || runMode.isError;

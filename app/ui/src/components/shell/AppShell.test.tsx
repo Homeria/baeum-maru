@@ -30,7 +30,7 @@ const SECTIONS: readonly AppShellNavSection<SampleMenu>[] = [
   },
 ];
 
-test("왼쪽 메뉴 묶음·현재 메뉴(aria-current=page)·머리줄·하단 알림을 렌더링한다", async () => {
+test("왼쪽 메뉴 묶음·현재 메뉴(aria-current=page)·머리줄을 렌더링한다", async () => {
   const user = userEvent.setup();
   const onSelect = vi.fn();
 
@@ -48,13 +48,6 @@ test("왼쪽 메뉴 묶음·현재 메뉴(aria-current=page)·머리줄·하단 
       }
       headerActions={<Button variant="primary">회원 등록</Button>}
       sidebarFooter={<p>관리자 홍길동</p>}
-      alerts={[
-        {
-          id: "conn",
-          tone: "danger",
-          message: "호스트 연결이 끊겼습니다.",
-        },
-      ]}
     >
       <p>회원 목록 본문</p>
     </AppShell>,
@@ -78,9 +71,6 @@ test("왼쪽 메뉴 묶음·현재 메뉴(aria-current=page)·머리줄·하단 
   expect(
     screen.getByText("지금 역할로는 보기만 할 수 있습니다"),
   ).toBeInTheDocument();
-  expect(screen.getByRole("alert")).toHaveTextContent(
-    "호스트 연결이 끊겼습니다.",
-  );
 });
 
 test("메뉴 접기를 누르면 왼쪽 메뉴가 숨겨지고 메뉴 열기 버튼으로 초점이 이동한다", async () => {

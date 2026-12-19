@@ -4,6 +4,7 @@ import type { TermResponse } from "../../../api/generated/TermResponse";
 import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { Button } from "../../../components/ui/Button";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import {
   defaultTermSettings,
   emptyTermForm,
@@ -38,7 +39,7 @@ export interface TermSetupDialogProps {
   /** 강사 id별 표시 이름 맵. 동명이인을 휴대전화 뒷자리로 구분할 때 쓴다. */
   instructorLabels?: ReadonlyMap<number, string>;
   /** 저장을 마쳤다. `termId`는 새 학기 id, `notice`는 보여 줄 알림. */
-  onCompleted: (termId: number, notice: string) => void;
+  onCompleted: (termId: number, notice: ToastMessage) => void;
   /** 저장하지 않고 닫는다. */
   onCancel: () => void;
 }
@@ -126,10 +127,7 @@ export function TermSetupDialog({
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: ["terms"] });
       void queryClient.invalidateQueries({ queryKey: ["courses"] });
-      onCompleted(
-        result.termId,
-        termSetupNotice(values.name, result.courseCount),
-      );
+      onCompleted(result.termId, termSetupNotice(values, result.courseCount));
     },
     onError: (error) => {
       const parsed = termSetupErrorsFrom(error);

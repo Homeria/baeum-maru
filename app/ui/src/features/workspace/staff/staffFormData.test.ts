@@ -3,9 +3,13 @@ import { HostError } from "../../../api/client";
 import type { StaffResponse } from "../../../api/generated/StaffResponse";
 import {
   EMPTY_STAFF_FORM,
+  staffCreatedToast,
   staffFormErrorsFrom,
   staffFormValuesFrom,
+  staffPinResetToast,
   staffStatusLabel,
+  staffStatusToggledToast,
+  staffUpdatedToast,
   toCreateStaffRequest,
   toUpdateStaffRequest,
 } from "./staffFormData";
@@ -132,5 +136,62 @@ describe("staffStatusLabel", () => {
       "잠김",
     );
     expect(staffStatusLabel(STAFF, "2027-02-28")).toBe("사용 중");
+  });
+});
+
+describe("직원 토스트 문구", () => {
+  test("등록·수정(PIN 값 미노출)·PIN 초기화·사용 중지/다시 사용 문구를 만든다", () => {
+    expect(staffCreatedToast({ name: "김직원", role: "staff" })).toEqual({
+      title: "직원 등록",
+      detail: "김직원(직원)",
+    });
+
+    const before = {
+      ...EMPTY_STAFF_FORM,
+      name: "김직원",
+      role: "staff" as const,
+      validUntil: "",
+    };
+    expect(
+      staffUpdatedToast(before, {
+        ...before,
+        role: "admin",
+        pin: "123456",
+        pinConfirm: "123456",
+      }),
+    ).toEqual({
+      title: "직원 수정",
+      detail: "김직원 · 역할 직원 → 관리자 · PIN 변경",
+    });
+    expect(
+      staffUpdatedToast(
+        { ...before, validUntil: "2027-02-28" },
+        { ...before, validUntil: "2027-06-30" },
+      ),
+    ).toEqual({
+      title: "직원 수정",
+      detail: "김직원 · 유효기간 2027-02-28 → 2027-06-30",
+    });
+
+    expect(staffPinResetToast({ name: "김직원", locked: true })).toEqual({
+      title: "PIN 초기화",
+      detail: "김직원 · 잠금 풀림",
+    });
+    expect(staffPinResetToast({ name: "김직원", locked: false })).toEqual({
+      title: "PIN 초기화",
+      detail: "김직원",
+    });
+    expect(staffStatusToggledToast({ name: "김직원", disabled: true })).toEqual(
+      {
+        title: "직원 사용 중지",
+        detail: "김직원",
+      },
+    );
+    expect(
+      staffStatusToggledToast({ name: "김직원", disabled: false }),
+    ).toEqual({
+      title: "직원 다시 사용",
+      detail: "김직원",
+    });
   });
 });

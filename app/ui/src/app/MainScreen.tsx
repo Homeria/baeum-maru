@@ -1,11 +1,15 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Session } from "../api/session";
+import { useToast, useToastAudience } from "../components/overlay/useToast";
 import {
   AppShell,
   type AppShellNavSection,
 } from "../components/shell/AppShell";
-import type { BottomAlertItem } from "../components/shell/BottomAlertStack";
+import {
+  StatusBandList,
+  type StatusBandItem,
+} from "../components/shell/StatusBand";
 import { Button } from "../components/ui/Button";
 import { StatusPill } from "../components/ui/StatusPill";
 import {
@@ -16,7 +20,7 @@ import {
 } from "../features/gate/auth";
 import { useIsHostPc } from "../features/gate/run-mode";
 import { ApplicationsPage } from "../features/workspace/applications";
-import { listBackups, BACKUP_KIND_LABELS } from "../features/workspace/backups";
+import { listBackups } from "../features/workspace/backups";
 import { useChangeNotices } from "./changes/useChangeNotices";
 import {
   CoursesPage,
@@ -84,13 +88,13 @@ export interface MainScreenProps {
   organizationName?: string | null;
 }
 
-/** 로그인한 뒤의 메인 화면: 왼쪽 남색 메뉴, 작업 영역, 하단 고정 알림 띠. */
+/** 로그인한 뒤의 메인 화면: 왼쪽 남색 메뉴, 작업 영역, 토스트 알림. */
 export function MainScreen({ session, organizationName }: MainScreenProps) {
+  const toast = useToast();
   const [menu, setMenu] = useState<MenuKey>("members");
-  const [courseLanding, setCourseLanding] = useState<{
-    termId: number;
-    notice: string;
-  } | null>(null);
+  const [courseLandingTermId, setCourseLandingTermId] = useState<number | null>(
+    null,
+  );
   const [courseView, setCourseView] = useState<CourseView>("list");
   const [audienceMode, setAudienceMode] = useState(false);
   const [staffTab, setStaffTab] = useState<StaffAdminTab>("staff");
@@ -159,25 +163,29 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
     },
   ];
 
-  const alerts: BottomAlertItem[] = [];
+  const lastFailure = backups.data?.lastFailure ?? null;
+  const statusBands: StatusBandItem[] = [];
+
   if (connection === "lost") {
-    alerts.push({
+    statusBands.push({
       id: "connection-lost",
-      tone: "danger",
-      badge: "연결 끊김",
+      tone: "error",
+      label: "연결 끊김",
       message:
         "호스트와 연결이 끊겼습니다. 다시 연결하는 중입니다. 그동안 다른 PC가 바꾼 내용은 화면에 보이지 않습니다.",
     });
   }
+
   if (
+    !audienceMode &&
     approvesDevices &&
     openRequests > 0 &&
     dismissedRequestCount !== openRequests
   ) {
-    alerts.push({
+    statusBands.push({
       id: "device-requests",
       tone: "info",
-      badge: "기기 승인 요청",
+      label: "기기 승인 요청",
       message: `승인을 기다리는 기기가 ${openRequests}대 있습니다.`,
       actionLabel: "확인하기",
       onAction: () => {
@@ -187,18 +195,19 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
       onDismiss: () => setDismissedRequestCount(openRequests),
     });
   }
-  const lastFailure = backups.data?.lastFailure ?? null;
+
   if (
+    !audienceMode &&
     manageBackups &&
     !session.locked &&
     lastFailure !== null &&
     dismissedBackupAt !== lastFailure.at
   ) {
-    alerts.push({
+    statusBands.push({
       id: "backup-failure",
-      tone: "danger",
-      badge: "백업 오류",
-      message: `최근 ${BACKUP_KIND_LABELS[lastFailure.kind]}에 실패했습니다. 백업 상태를 확인해 주세요.`,
+      tone: "error",
+      label: "백업 실패",
+      message: "최근 백업을 하지 못했습니다. 백업 상태를 확인해 주세요.",
       actionLabel: "확인하기",
       onAction: () => {
         setMenu("system");
@@ -207,6 +216,8 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
       onDismiss: () => setDismissedBackupAt(lastFailure.at),
     });
   }
+
+  useToastAudience(audienceMode);
 
   const editAction = MENU_EDIT_ACTION[menu];
   const isViewOnly = editAction !== undefined && !can(role, editAction);
@@ -218,7 +229,7 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
         selected={menu}
         onSelect={(next) => {
           if (next !== "courses") {
-            setCourseLanding(null);
+            setCourseLandingTermId(null);
           }
           if (next !== "selection") {
             setAudienceMode(false);
@@ -227,6 +238,9 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
         }}
         pageTitle={MENU_TITLES[menu]}
         headerStatus={isViewOnly ? <ViewOnlyNotice /> : undefined}
+        statusBands={
+          <StatusBandList items={statusBands} floating={audienceMode} />
+        }
         headerActions={
           menu === "courses" ? (
             <CourseViewToggle value={courseView} onChange={setCourseView} />
@@ -258,16 +272,18 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
         }
         hostStatus={<HostStatus connection={connection} />}
         sidebarFooter={<SignedInStaff session={session} />}
-        alerts={alerts}
         locked={session.locked}
       >
         {menu === "members" ? (
           <MembersPage />
         ) : menu === "courses" ? (
           <CoursesPage
-            key={courseLanding ? `term-${courseLanding.termId}` : "courses"}
-            initialTermId={courseLanding?.termId ?? null}
-            initialNotice={courseLanding?.notice ?? null}
+            key={
+              courseLandingTermId !== null
+                ? `term-${courseLandingTermId}`
+                : "courses"
+            }
+            initialTermId={courseLandingTermId}
             view={courseView}
             onViewChange={setCourseView}
           />
@@ -287,7 +303,8 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
         ) : menu === "terms" ? (
           <TermsScreen
             onTermCreated={(termId, notice) => {
-              setCourseLanding({ termId, notice });
+              toast.ok(notice);
+              setCourseLandingTermId(termId);
               setMenu("courses");
             }}
           />

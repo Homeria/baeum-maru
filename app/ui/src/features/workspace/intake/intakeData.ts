@@ -5,10 +5,18 @@ import type { IntakeRequest } from "../../../api/generated/IntakeRequest";
 import type { MemberListItem } from "../../../api/generated/MemberListItem";
 import type { SubmittedResponse } from "../../../api/generated/SubmittedResponse";
 import {
+  joinToastParts,
+  withParen,
+  type NoticeWaitlistItem,
+} from "../../../lib/toastMessage";
+import {
+  additionalLabel,
+  otherCoursesNote,
   priorityRequests,
-  submittedNotice,
   type ChosenPriorities,
+  type SubmissionNotices,
 } from "../applications";
+import { courseName } from "../courses";
 import {
   MEMBER_FIELDS,
   memberFormErrorsFrom,
@@ -94,33 +102,92 @@ export function hasIntakeInput(
 }
 
 /**
- * 신규 접수를 저장한 뒤 보여 줄 완료 요약 줄들.
+ * 신규 접수 결과를 완료 알약(`auto`)과 가운데 알림 모달(`modal`)로 나눈다.
  *
- * `이름 (회원번호)` 형식으로 새 회원을 알리고, 마감 강좌 추가 신청 결과가 있으면
- * 기존 신청 탭과 같은 문구로 덧붙인다.
+ * 대기가 없는 접수는 알약으로 알리고, 예상된 대기나 동시 마감 대기 전환이 하나라도 있으면
+ * 알약 없이 모달 하나에 모든 대기 순번과 나머지 신청 요약을 함께 담는다.
  */
-export function intakeSubmittedNotice(
+export function splitIntakeSubmittedNotices(
   memberName: string,
   memberNo: string,
   items: readonly SubmittedResponse[],
   previews: ReadonlyMap<number, AdditionalOutcomeResponse>,
   courses: readonly CourseResponse[],
-): string[] {
-  const label = `${memberName.trim()} (${memberNo.trim()})`;
+): SubmissionNotices {
+  const nameOf = (id: number) => {
+    const course = courses.find((candidate) => candidate.id === id);
+    return course ? courseName(course) : "지워진 강좌";
+  };
   const regular = items.filter((item) => item.additional === null).length;
-  const summaryLines = submittedNotice(items, previews, courses);
-  if (regular > 0) {
-    return [
-      `${label}님을 등록하고 ${summaryLines[0]}`,
-      ...summaryLines.slice(1),
-    ];
-  }
-  return [`${label}님을 등록했습니다`, ...summaryLines];
-}
+  const additionalParts: string[] = [];
+  const waitlistEntries: {
+    course: string;
+    value: string;
+    suddenFull: boolean;
+  }[] = [];
 
-/** 강좌 없이 새 회원만 등록했을 때의 완료 안내 문구. */
-export function memberOnlyNotice(memberName: string, memberNo: string): string {
-  return `${memberName.trim()} (${memberNo.trim()})님을 새 회원으로 등록했습니다`;
+  for (const item of items) {
+    const outcome = item.additional;
+    if (outcome === null) {
+      continue;
+    }
+    const name = nameOf(item.courseId);
+    const preview = previews.get(item.courseId);
+    if (outcome.kind === "waitlisted") {
+      waitlistEntries.push({
+        course: name,
+        value: additionalLabel(outcome),
+        suddenFull: preview?.kind === "selected",
+      });
+    } else {
+      additionalParts.push(`${name} → ${additionalLabel(outcome)}`);
+    }
+  }
+
+  const subject = withParen(memberName, memberNo);
+
+  if (waitlistEntries.length === 0) {
+    return {
+      auto: {
+        title: "신규 접수",
+        detail: joinToastParts([
+          subject,
+          regular > 0 ? `강좌 ${regular}개` : "",
+          ...additionalParts,
+        ]),
+      },
+      modal: null,
+    };
+  }
+
+  const allSuddenFull = waitlistEntries.every((entry) => entry.suddenFull);
+  const someSuddenFull = waitlistEntries.some((entry) => entry.suddenFull);
+  const mixed = someSuddenFull && !allSuddenFull;
+  const modalItems: NoticeWaitlistItem[] = waitlistEntries.map((entry) =>
+    mixed && entry.suddenFull
+      ? {
+          course: entry.course,
+          value: entry.value,
+          note: "자리가 방금 찼습니다",
+        }
+      : { course: entry.course, value: entry.value },
+  );
+
+  const baseNote = allSuddenFull
+    ? "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요."
+    : "회원 등록과 접수를 마쳤습니다. 강좌별 대기 순번을 알려 주세요.";
+  const other = otherCoursesNote(regular, additionalParts);
+
+  return {
+    auto: null,
+    modal: {
+      tone: "info",
+      title: allSuddenFull ? "대기로 접수" : "신규 접수 · 대기 순번",
+      subject,
+      items: modalItems,
+      note: other ? `${baseNote} ${other}` : baseNote,
+    },
+  };
 }
 
 /** 신규 접수 입력 중 기존 회원 중복 판별 결과. */

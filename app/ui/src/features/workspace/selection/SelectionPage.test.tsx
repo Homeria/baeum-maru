@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { CourseLotteryResponse } from "../../../api/generated/CourseLotteryResponse";
@@ -114,7 +115,9 @@ function renderPage(isHost = true) {
   });
   return render(
     <QueryClientProvider client={client}>
-      <SelectionPage isHost={isHost} />
+      <ToastProvider>
+        <SelectionPage isHost={isHost} />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -444,4 +447,141 @@ test("자유 수강 강좌는 추첨 탭 목록에서 뺀다 (BR-T9)", async () 
   renderPage(true);
   expect(await screen.findByText("서예 초급 1반")).toBeInTheDocument();
   expect(screen.queryByText("탁구")).not.toBeInTheDocument();
+});
+
+test("추첨 실패는 강좌 이름과 함께 실패 모달로 띄운다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(runLottery).mockRejectedValueOnce(
+    new Error("선발을 마감한 강좌입니다"),
+  );
+
+  renderPage(true);
+
+  await user.click(await screen.findByRole("button", { name: "추첨 시작" }));
+  await user.click(screen.getByRole("button", { name: "멈춤" }));
+
+  const errorModal = await screen.findByRole("alertdialog", {
+    name: "추첨 실패",
+  });
+  expect(within(errorModal).getByText("서예 초급 1반")).toBeInTheDocument();
+  expect(
+    within(errorModal).getByText("선발을 마감한 강좌입니다"),
+  ).toBeInTheDocument();
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
+  expect(
+    screen.queryByRole("alertdialog", { name: "추첨 실패" }),
+  ).not.toBeInTheDocument();
+});
+
+test("정원 이하 강좌에서 전원 당첨 요청 중 다른 강좌로 옮기면 늦게 온 앞 강좌 실패 모달을 띄우지 않는다", async () => {
+  const user = userEvent.setup();
+  const deferred: { reject?: (reason?: unknown) => void } = {};
+  const secondOpenCourse: CourseResponse = {
+    ...SAMPLE_COURSES[0],
+    id: 103,
+    subjectName: "노래교실",
+    level: null,
+    section: "A반",
+  };
+  vi.mocked(listCourses).mockResolvedValue({
+    items: [SAMPLE_COURSES[0], secondOpenCourse],
+  });
+  vi.mocked(listCourseStatuses).mockResolvedValue({
+    items: [
+      {
+        courseId: 100,
+        applicationCount: 1,
+        guaranteedCount: 0,
+        selectionStage: "not_drawn",
+        selectionSummary: null,
+      },
+      {
+        courseId: 103,
+        applicationCount: 3,
+        guaranteedCount: 0,
+        selectionStage: "not_drawn",
+        selectionSummary: null,
+      },
+    ],
+  });
+  vi.mocked(getLottery).mockImplementation(async (courseId) =>
+    courseId === 100
+      ? {
+          ...BEFORE_DRAW,
+          capacity: 5,
+          entrants: [BEFORE_DRAW.entrants[0]],
+        }
+      : BEFORE_DRAW,
+  );
+  vi.mocked(runLottery).mockImplementation(
+    () =>
+      new Promise((_, reject) => {
+        deferred.reject = reject;
+      }),
+  );
+
+  renderPage(true);
+
+  await user.click(await screen.findByRole("button", { name: "전원 당첨" }));
+  await user.click(screen.getByRole("button", { name: /^노래교실 A반/ }));
+  expect(
+    await screen.findByRole("region", { name: "노래교실 A반 추첨" }),
+  ).toBeInTheDocument();
+
+  deferred.reject?.(new Error("앞 강좌 실패"));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+});
+
+test("추첨과 선발 마감 실패는 강좌 이름과 함께 실패 모달로 띄우고 재시도해 성공하면 닫힌 상태를 유지한다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(runLottery)
+    .mockRejectedValueOnce(new Error("추첨할 수 없습니다"))
+    .mockResolvedValueOnce(AFTER_DRAW);
+  vi.mocked(closeSelection)
+    .mockRejectedValueOnce(new Error("마감할 수 없습니다"))
+    .mockResolvedValueOnce(undefined);
+
+  renderPage(true);
+
+  await user.click(await screen.findByRole("button", { name: "추첨 시작" }));
+  await user.click(screen.getByRole("button", { name: "멈춤" }));
+  let errorModal = await screen.findByRole("alertdialog", {
+    name: "추첨 실패",
+  });
+  expect(within(errorModal).getByText("서예 초급 1반")).toBeInTheDocument();
+  expect(
+    within(errorModal).getByText("추첨할 수 없습니다"),
+  ).toBeInTheDocument();
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
+
+  await user.click(screen.getByRole("button", { name: "추첨 시작" }));
+  await user.click(screen.getByRole("button", { name: "멈춤" }));
+  expect(
+    await screen.findByRole("button", { name: "선발 마감" }),
+  ).toBeEnabled();
+
+  await user.click(screen.getByRole("button", { name: "선발 마감" }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: "선발 마감",
+    }),
+  );
+  errorModal = await screen.findByRole("alertdialog", {
+    name: "선발 마감 실패",
+  });
+  expect(within(errorModal).getByText("서예 초급 1반")).toBeInTheDocument();
+  expect(
+    within(errorModal).getByText("마감할 수 없습니다"),
+  ).toBeInTheDocument();
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
+
+  await user.click(screen.getByRole("button", { name: "선발 마감" }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: "선발 마감",
+    }),
+  );
+  await waitFor(() => expect(closeSelection).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 });

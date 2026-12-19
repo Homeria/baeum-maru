@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
+import { useToast } from "../../../components/overlay/useToast";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
@@ -26,8 +28,6 @@ type CourseDrawerState =
 export interface CoursesPageProps {
   /** 화면을 열 때 처음 골라 둘 학기 id(예: 학기 탭에서 새 학기 준비를 마친 직후). */
   initialTermId?: number | null;
-  /** 화면을 열 때 맨 위에 보여 줄 안내 문구. */
-  initialNotice?: string | null;
   /** 외부 머리줄에서 제어하는 보기 방식(`list` | `timetable`). 없으면 페이지 안에서 전환 버튼을 보여 준다. */
   view?: CourseView;
   /** 외부 보기 방식이 바뀔 때 호출된다. */
@@ -42,13 +42,12 @@ export interface CoursesPageProps {
  */
 export function CoursesPage({
   initialTermId = null,
-  initialNotice = null,
   view: controlledView,
   onViewChange,
 }: CoursesPageProps = {}) {
+  const toast = useToast();
   const terms = useQuery({ queryKey: ["terms"], queryFn: listTerms });
   const [selectedId, setSelectedId] = useState<number | null>(initialTermId);
-  const [notice, setNotice] = useState<string | null>(initialNotice);
   const [uncontrolledView, setUncontrolledView] = useState<CourseView>("list");
   const [roomFilter, setRoomFilter] = useState("");
   const [unassignedOnly, setUnassignedOnly] = useState(false);
@@ -82,7 +81,6 @@ export function CoursesPage({
     queryFn: listInstructors,
   });
   const [drawer, setDrawer] = useState<CourseDrawerState>(null);
-  const [courseNotice, setCourseNotice] = useState<string | null>(null);
 
   if (terms.isPending) {
     return <NoticeBanner message="학기를 불러오는 중입니다…" />;
@@ -114,7 +112,7 @@ export function CoursesPage({
         >
           <TermForm
             onSaved={(id, next) => {
-              setNotice(next);
+              toast.ok(next);
               setSelectedId(id);
             }}
           />
@@ -143,17 +141,15 @@ export function CoursesPage({
     null;
 
   const closeDrawer = () => setDrawer(null);
-  const finishCourse = (nextNotice: string) => {
-    setCourseNotice(nextNotice);
+  const finishCourse = (nextNotice: ToastMessage) => {
+    toast.ok(nextNotice);
     setDrawer(null);
   };
 
   const openEdit = (id: number) => {
-    setCourseNotice(null);
     setDrawer({ mode: "edit", id });
   };
   const openCreate = () => {
-    setCourseNotice(null);
     setDrawer({ mode: "create" });
   };
 
@@ -171,17 +167,12 @@ export function CoursesPage({
         onSelect={(id) => {
           setSelectedId(id);
           setDrawer(null);
-          setCourseNotice(null);
         }}
-        notice={notice}
-        onNotice={setNotice}
         canEdit={false}
         showActions={false}
         compactMeta
         summary={summary}
       />
-
-      {courseNotice && <NoticeBanner message={courseNotice} />}
 
       {view === "list" ? (
         <CourseList

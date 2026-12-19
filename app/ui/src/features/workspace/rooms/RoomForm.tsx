@@ -7,14 +7,18 @@ import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { createRoom, deleteRoom, updateRoom } from "./api";
 import { FLOORS, floorLabel } from "./floor";
 import {
   buildingNames,
   firstErrorField,
   lastUsedBuilding,
+  roomCreatedToast,
+  roomDeletedToast,
   roomFormErrorsFrom,
   roomFormValuesFrom,
+  roomUpdatedToast,
   toRoomRequest,
   type RoomField,
   type RoomFormErrors,
@@ -31,9 +35,9 @@ export interface RoomFormProps {
   /** 고칠 강의실. 없으면 새 강의실 등록. */
   editing?: RoomResponse;
   /** 저장이나 등록을 끝낸 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
-  onSaved: (notice: string) => void;
+  onSaved: (notice: ToastMessage) => void;
   /** 강의실을 지운 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
-  onDeleted?: (notice: string) => void;
+  onDeleted?: (notice: ToastMessage) => void;
   /** 저장하지 않고 대화상자를 닫는다. */
   onClose: () => void;
 }
@@ -48,9 +52,11 @@ export function RoomForm({
 }: RoomFormProps) {
   const formId = useId();
   const queryClient = useQueryClient();
-  const initialValues: RoomFormValues = editing
-    ? roomFormValuesFrom(editing)
-    : { name: "", building: lastUsedBuilding(rooms), floor: "" };
+  const [initialValues] = useState<RoomFormValues>(() =>
+    editing
+      ? roomFormValuesFrom(editing)
+      : { name: "", building: lastUsedBuilding(rooms), floor: "" },
+  );
   const [values, setValues] = useState<RoomFormValues>(() => initialValues);
   const [errors, setErrors] = useState<RoomFormErrors>(NO_FORM_ERRORS);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -78,13 +84,17 @@ export function RoomForm({
     mutationFn: (nextValues: RoomFormValues) => {
       const request = toRoomRequest(nextValues);
       return editing
-        ? updateRoom(editing.id, request).then((room) => room.name)
-        : createRoom(request).then(() => request.name.trim());
+        ? updateRoom(editing.id, request).then(() => undefined)
+        : createRoom(request).then(() => undefined);
     },
-    onSuccess: (name) => {
+    onSuccess: (_, nextValues) => {
       void queryClient.invalidateQueries({ queryKey: ["rooms"] });
       setErrors(NO_FORM_ERRORS);
-      onSaved(editing ? `저장했습니다: ${name}` : `등록했습니다: ${name}`);
+      onSaved(
+        editing
+          ? roomUpdatedToast(initialValues, nextValues)
+          : roomCreatedToast(nextValues),
+      );
     },
     onError: showErrors,
   });
@@ -94,7 +104,9 @@ export function RoomForm({
     onSuccess: () => {
       setConfirmingDelete(false);
       void queryClient.invalidateQueries({ queryKey: ["rooms"] });
-      (onDeleted ?? onSaved)(`지웠습니다: ${editing?.name ?? ""}`);
+      if (editing) {
+        (onDeleted ?? onSaved)(roomDeletedToast(editing.name));
+      }
     },
     onError: (error) => {
       setConfirmingDelete(false);

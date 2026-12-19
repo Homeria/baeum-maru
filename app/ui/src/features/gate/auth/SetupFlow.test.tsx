@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -128,7 +129,9 @@ test("RecoveryCodeNotice는 처음 설정에서는 5단계, PIN 복구에서는 
   });
 
   const { rerender } = render(
-    <RecoveryCodeNotice code="K7QF-M2XA-9TRE-HW4C" onDone={onDone} />,
+    <ToastProvider>
+      <RecoveryCodeNotice code="K7QF-M2XA-9TRE-HW4C" onDone={onDone} />
+    </ToastProvider>,
   );
 
   expect(
@@ -143,7 +146,7 @@ test("RecoveryCodeNotice는 처음 설정에서는 5단계, PIN 복구에서는 
   await user.click(screen.getByRole("button", { name: "복구 코드 복사" }));
   expect(writeText).toHaveBeenCalledWith("K7QF-M2XA-9TRE-HW4C");
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "복구 코드를 복사했습니다.",
+    "복구 코드 복사 완료",
   );
 
   await user.click(screen.getByRole("button", { name: "인쇄" }));
@@ -160,11 +163,13 @@ test("RecoveryCodeNotice는 처음 설정에서는 5단계, PIN 복구에서는 
   expect(onDone).toHaveBeenCalledTimes(1);
 
   rerender(
-    <RecoveryCodeNotice
-      code="ABCD-1234-EFGH-5678"
-      mode="recovery"
-      onDone={onDone}
-    />,
+    <ToastProvider>
+      <RecoveryCodeNotice
+        code="ABCD-1234-EFGH-5678"
+        mode="recovery"
+        onDone={onDone}
+      />
+    </ToastProvider>,
   );
   expect(
     within(screen.getByRole("navigation", { name: "진행 단계" })).getAllByRole(
@@ -174,4 +179,41 @@ test("RecoveryCodeNotice는 처음 설정에서는 5단계, PIN 복구에서는 
   expect(screen.queryByText("강의실 등록")).not.toBeInTheDocument();
 
   printSpy.mockRestore();
+});
+
+test("RecoveryCodeNotice에서 복사가 실패하면 실패 모달을 띄우고 확인 뒤 다시 복사해 성공하면 알약으로 알린다", async () => {
+  const user = userEvent.setup();
+  const writeText = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("denied"))
+    .mockResolvedValueOnce(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText },
+    configurable: true,
+  });
+
+  render(
+    <ToastProvider>
+      <RecoveryCodeNotice code="K7QF-M2XA-9TRE-HW4C" onDone={() => undefined} />
+    </ToastProvider>,
+  );
+
+  const statusRegion = screen.getByRole("status");
+
+  await user.click(screen.getByRole("button", { name: "복구 코드 복사" }));
+  const errorModal = await screen.findByRole("alertdialog", {
+    name: "복구 코드 복사 실패",
+  });
+  expect(
+    within(errorModal).getByText("직접 적어 두거나 인쇄해 주세요."),
+  ).toBeInTheDocument();
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
+  expect(
+    screen.queryByRole("alertdialog", { name: "복구 코드 복사 실패" }),
+  ).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "복구 코드 복사" }));
+  expect(
+    await within(statusRegion).findByText("복구 코드 복사 완료"),
+  ).toBeInTheDocument();
 });

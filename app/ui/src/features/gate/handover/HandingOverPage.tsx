@@ -1,9 +1,10 @@
-import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useToast } from "../../../components/overlay/useToast";
 import { SplitAuthLayout } from "../../../components/shell/SplitAuthLayout";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
+import { failureModal } from "../../../lib/toastMessage";
 import authStyles from "../../../components/shell/gateForm.module.css";
 import { abortHandover, handoverFile, saveHandoverFile } from "./api";
 import { fileLines } from "./handoverData";
@@ -15,7 +16,7 @@ import { fileLines } from "./handoverData";
  * "넘김" 화면이 된다. 넘기지 않고 돌아가면 다시 호스트로 켠다.
  */
 export function HandingOverPage() {
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
   const file = useQuery({
     queryKey: ["handoverFile"],
     queryFn: handoverFile,
@@ -26,15 +27,25 @@ export function HandingOverPage() {
     mutationFn: saveHandoverFile,
     onSuccess: (saved) => {
       if (!saved) {
-        setNotice(
-          "저장하지 않았습니다. 다시 저장하거나 넘기지 않고 돌아가 주세요.",
-        );
+        toast.modal({
+          tone: "info",
+          title: "넘기기 파일 저장 취소",
+          callout: "저장하지 않았습니다.",
+          note: "다시 저장하거나 넘기지 않고 돌아가 주세요.",
+        });
       }
     },
+    onError: (failure) => {
+      toast.modal(failureModal("넘기기 파일 저장 실패", failure.message));
+    },
   });
-  const abort = useMutation({ mutationFn: abortHandover });
+  const abort = useMutation({
+    mutationFn: abortHandover,
+    onError: (failure) => {
+      toast.modal(failureModal("호스트 넘기기 취소 실패", failure.message));
+    },
+  });
   const busy = save.isPending || abort.isPending;
-  const failure = save.error ?? abort.error;
 
   return (
     <SplitAuthLayout
@@ -60,12 +71,6 @@ export function HandingOverPage() {
           </Card>
         )}
 
-        {failure !== null ? (
-          <NoticeBanner tone="error" message={failure.message} />
-        ) : (
-          notice !== null && <NoticeBanner message={notice} />
-        )}
-
         <div className={authStyles.actionsBetween}>
           <Button
             variant="secondary"
@@ -73,7 +78,6 @@ export function HandingOverPage() {
             busy={abort.isPending}
             busyLabel="돌아가는 중…"
             onClick={() => {
-              setNotice(null);
               abort.mutate();
             }}
           >
@@ -86,7 +90,6 @@ export function HandingOverPage() {
               busy={save.isPending}
               busyLabel="저장하는 중…"
               onClick={() => {
-                setNotice(null);
                 save.mutate();
               }}
             >

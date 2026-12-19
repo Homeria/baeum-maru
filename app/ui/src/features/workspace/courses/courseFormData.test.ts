@@ -7,9 +7,12 @@ import {
   EMPTY_COURSE_FORM,
   addMinutesToTime,
   addScheduleRow,
+  courseAddedToast,
+  courseDeletedToast,
   courseFormErrorsFrom,
   courseFormValuesFrom,
   courseName,
+  courseUpdatedToast,
   findRoomScheduleConflicts,
   formatDurationMinutes,
   normalizeTimeInput,
@@ -366,5 +369,134 @@ describe("24시간 시각 보정과 빠른 수업 길이 추천", () => {
       { schedules: [schedule(3, "09:00", "09:45")] }, // 45분
     ];
     expect(suggestedCourseDurations(courses)).toEqual([45, 50, 60, 90, 180]);
+  });
+});
+
+describe("강좌 토스트 문구", () => {
+  test("추가(일반·자유 수강)·수정·삭제 문구를 규칙대로 만든다", () => {
+    const base = {
+      ...EMPTY_COURSE_FORM,
+      subjectId: "10",
+      level: "초급",
+      section: "",
+      takesApplications: true,
+      capacity: "20",
+      schedules: [
+        { key: 1, weekdays: [1], start: "10:00", end: "11:00", roomId: "3" },
+      ],
+    };
+
+    expect(courseAddedToast("서예", base)).toEqual({
+      title: "강좌 추가",
+      detail: "서예 초급 · 월 10:00~11:00 · 정원 20명",
+    });
+    expect(
+      courseAddedToast("탁구", {
+        ...base,
+        level: "",
+        takesApplications: false,
+        capacity: "",
+      }),
+    ).toEqual({
+      title: "강좌 추가",
+      detail: "탁구 · 월 10:00~11:00 · 자유 수강",
+    });
+
+    const lookups = {
+      subjectNameById: new Map([
+        ["10", "서예"],
+        ["11", "요가 초급"],
+        ["12", "요가"],
+      ]),
+      instructorLabelById: new Map([
+        ["30", "김강사(9001)"],
+        ["31", "김강사(9001)"],
+        ["32", "이강사"],
+      ]),
+    };
+    expect(
+      courseUpdatedToast(
+        base,
+        {
+          ...base,
+          takesApplications: false,
+          capacity: "",
+          schedules: [
+            {
+              key: 1,
+              weekdays: [1, 3],
+              start: "10:00",
+              end: "11:00",
+              roomId: "3",
+            },
+          ],
+        },
+        lookups,
+      ),
+    ).toEqual({
+      title: "강좌 수정",
+      detail: "서예 초급 · 정원 20명 → 자유 수강 · 수업 시간 변경",
+    });
+
+    // 강좌 번호·강사(id 비교, 표시 이름이 같으면 '강사 변경')
+    expect(
+      courseUpdatedToast(
+        { ...base, number: "101", instructorId: "30" },
+        { ...base, number: "202", instructorId: "32" },
+        lookups,
+      ),
+    ).toEqual({
+      title: "강좌 수정",
+      detail: "서예 초급 · 강좌 번호 101 → 202 · 강사 김강사(9001) → 이강사",
+    });
+    expect(
+      courseUpdatedToast(
+        { ...base, instructorId: "30" },
+        { ...base, instructorId: "31" },
+        lookups,
+      ),
+    ).toEqual({
+      title: "강좌 수정",
+      detail: "서예 초급 · 강사 변경",
+    });
+    expect(
+      courseUpdatedToast(
+        { ...base, instructorId: "99" },
+        { ...base, instructorId: "" },
+        lookups,
+      ),
+    ).toEqual({
+      title: "강좌 수정",
+      detail: "서예 초급 · 강사 변경",
+    });
+
+    // 합친 강좌 이름이 같더라도 과목·수준·반 칸이 바뀌었으면 각 칸을 비교해 보여 준다
+    expect(
+      courseUpdatedToast(
+        { ...base, level: "초급 1반", section: "" },
+        { ...base, level: "초급", section: "1반" },
+        lookups,
+      ),
+    ).toEqual({
+      title: "강좌 수정",
+      detail: "서예 초급 1반 · 수준 초급 1반 → 초급 · 반 없음 → 1반",
+    });
+    expect(
+      courseUpdatedToast(
+        { ...base, subjectId: "11", level: "", section: "" },
+        { ...base, subjectId: "12", level: "초급", section: "" },
+        lookups,
+      ),
+    ).toEqual({
+      title: "강좌 수정",
+      detail: "요가 초급 · 과목 요가 초급 → 요가 · 수준 없음 → 초급",
+    });
+
+    expect(
+      courseDeletedToast({ subjectName: "서예", level: "초급", section: null }),
+    ).toEqual({
+      title: "강좌 삭제",
+      detail: "서예 초급",
+    });
   });
 });

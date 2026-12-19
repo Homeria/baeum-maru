@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   keepPreviousData,
   useMutation,
@@ -7,6 +7,8 @@ import {
 } from "@tanstack/react-query";
 import type { CourseLotteryResponse } from "../../../api/generated/CourseLotteryResponse";
 import type { EntrantResponse } from "../../../api/generated/EntrantResponse";
+import { useToast } from "../../../components/overlay/useToast";
+import { failureModal } from "../../../lib/toastMessage";
 import { closeSelection, getLottery, runLottery } from "./api";
 import {
   SHUFFLE_INTERVAL_MS,
@@ -19,7 +21,6 @@ interface BoardState {
   courseId: number;
   shown: readonly EntrantResponse[] | null;
   asking: "redraw" | "close" | null;
-  error: string | null;
   lastDrawnAt: Date | null;
 }
 
@@ -28,7 +29,6 @@ function emptyBoardState(courseId: number): BoardState {
     courseId,
     shown: null,
     asking: null,
-    error: null,
     lastDrawnAt: null,
   };
 }
@@ -37,14 +37,32 @@ function emptyBoardState(courseId: number): BoardState {
  * 강좌 하나의 추첨 조회, 섞기 타이머, 추첨·마감 변이와 확인 창 상태.
  *
  * 강좌를 바꿀 때 화면 전체가 깜빡이지 않도록 `keepPreviousData`로 이전 데이터를 잠시 유지하고,
- * 강좌별 로컬 상태(섞기·확인 창·오류·추첨 시각)는 새 `courseId`에 맞춰 즉시 비운다.
+ * 응답이 오기 전에 다른 강좌로 옮기거나 언마운트된 경우 늦은 실패 모달은 띄우지 않는다.
  */
 export function useLotteryBoard(
   termId: number,
   courseId: number,
+  courseTitle: string,
   onShufflingChange?: (shuffling: boolean) => void,
 ) {
+  const toast = useToast();
   const queryClient = useQueryClient();
+  const currentCourseIdRef = useRef(courseId);
+  const currentCourseTitleRef = useRef(courseTitle);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    currentCourseIdRef.current = courseId;
+    currentCourseTitleRef.current = courseTitle;
+  });
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const lottery = useQuery({
     queryKey: ["lottery", courseId],
     queryFn: () => getLottery(courseId),
@@ -55,7 +73,7 @@ export function useLotteryBoard(
   );
   const currentState =
     boardState.courseId === courseId ? boardState : emptyBoardState(courseId);
-  const { shown, asking, error, lastDrawnAt } = currentState;
+  const { shown, asking, lastDrawnAt } = currentState;
   const shuffling = shown !== null;
   const switching = lottery.isPlaceholderData;
 
@@ -99,48 +117,70 @@ export function useLotteryBoard(
   };
 
   const draw = useMutation({
-    mutationFn: () => runLottery(courseId),
-    onSuccess: (result) => {
-      queryClient.setQueryData(["lottery", courseId], result);
-      updateState(() => ({
-        shown: null,
-        asking: null,
-        lastDrawnAt: new Date(),
-      }));
+    mutationFn: (targetCourseId: number) => runLottery(targetCourseId),
+    onSuccess: (result, targetCourseId) => {
+      queryClient.setQueryData(["lottery", targetCourseId], result);
+      if (mountedRef.current && currentCourseIdRef.current === targetCourseId) {
+        updateState(() => ({
+          shown: null,
+          asking: null,
+          lastDrawnAt: new Date(),
+        }));
+      }
       afterChange();
     },
-    onError: (failure) => {
-      updateState(() => ({
-        shown: null,
-        asking: null,
-        error: failure.message,
-      }));
-      void queryClient.invalidateQueries({ queryKey: ["lottery", courseId] });
+    onError: (failure, targetCourseId) => {
+      if (mountedRef.current && currentCourseIdRef.current === targetCourseId) {
+        updateState(() => ({
+          shown: null,
+          asking: null,
+        }));
+        toast.modal(
+          failureModal("추첨 실패", failure.message, {
+            subject: currentCourseTitleRef.current,
+            allowInAudience: true,
+          }),
+        );
+      }
+      void queryClient.invalidateQueries({
+        queryKey: ["lottery", targetCourseId],
+      });
     },
   });
 
   const close = useMutation({
-    mutationFn: () => closeSelection(courseId),
-    onSuccess: () => {
-      updateState(() => ({ asking: null }));
-      void queryClient.invalidateQueries({ queryKey: ["lottery", courseId] });
+    mutationFn: (targetCourseId: number) => closeSelection(targetCourseId),
+    onSuccess: (_data, targetCourseId) => {
+      if (mountedRef.current && currentCourseIdRef.current === targetCourseId) {
+        updateState(() => ({ asking: null }));
+      }
+      void queryClient.invalidateQueries({
+        queryKey: ["lottery", targetCourseId],
+      });
       afterChange();
     },
-    onError: (failure) => {
-      updateState(() => ({
-        asking: null,
-        error: failure.message,
-      }));
+    onError: (failure, targetCourseId) => {
+      if (mountedRef.current && currentCourseIdRef.current === targetCourseId) {
+        updateState(() => ({
+          asking: null,
+        }));
+        toast.modal(
+          failureModal("선발 마감 실패", failure.message, {
+            subject: currentCourseTitleRef.current,
+            allowInAudience: true,
+          }),
+        );
+      }
     },
   });
 
   /** 시작: 지금 순서부터 섞기 시작한다. 섞을 까닭이 없으면 바로 뽑는다. */
   const start = (current: CourseLotteryResponse) => {
-    updateState(() => ({ error: null, lastDrawnAt: null }));
+    updateState(() => ({ lastDrawnAt: null }));
     if (needsShuffle(current)) {
       updateState(() => ({ shown: shuffled(drawPool(current.entrants)) }));
     } else {
-      draw.mutate();
+      draw.mutate(courseId);
     }
   };
 
@@ -151,7 +191,6 @@ export function useLotteryBoard(
     switching,
     asking,
     setAsking,
-    error,
     lastDrawnAt,
     draw,
     close,

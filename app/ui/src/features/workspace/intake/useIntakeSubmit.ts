@@ -4,10 +4,13 @@ import { HostError } from "../../../api/client";
 import type { AdditionalOutcomeResponse } from "../../../api/generated/AdditionalOutcomeResponse";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { RuleViolationResponse } from "../../../api/generated/RuleViolationResponse";
+import { useToast } from "../../../components/overlay/useToast";
+import { failureModal, withParen } from "../../../lib/toastMessage";
 import type { ChosenPriorities } from "../applications";
 import {
   createMember,
   firstErrorField,
+  memberAddedToast,
   toMemberRequest,
   type MemberField,
   type MemberFormErrors,
@@ -16,8 +19,7 @@ import {
 import { submitIntake } from "./api";
 import {
   intakeFormErrorsFrom,
-  intakeSubmittedNotice,
-  memberOnlyNotice,
+  splitIntakeSubmittedNotices,
   toIntakeRequest,
 } from "./intakeData";
 
@@ -52,12 +54,12 @@ export function useIntakeSubmit({
   onErrors,
   onFocusField,
 }: UseIntakeSubmitParams) {
+  const toast = useToast();
   const queryClient = useQueryClient();
   const [violations, setViolations] = useState<
     readonly RuleViolationResponse[] | null
   >(null);
   const [reasonError, setReasonError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<readonly string[] | null>(null);
 
   const mutation = useMutation({
     mutationFn: async ({
@@ -88,17 +90,21 @@ export function useIntakeSubmit({
       setReasonError(null);
       onResetForm();
       if (result.kind === "memberOnly") {
-        setNotice([memberOnlyNotice(member.name, member.memberNo)]);
+        toast.ok(memberAddedToast(member));
       } else {
-        setNotice(
-          intakeSubmittedNotice(
-            member.name,
-            member.memberNo,
-            result.response.items,
-            previews,
-            courses,
-          ),
+        const notices = splitIntakeSubmittedNotices(
+          member.name,
+          member.memberNo,
+          result.response.items,
+          previews,
+          courses,
         );
+        if (notices.auto !== null) {
+          toast.ok(notices.auto);
+        }
+        if (notices.modal !== null) {
+          toast.modal(notices.modal);
+        }
       }
       onFocusField("memberNo");
       void queryClient.invalidateQueries({ queryKey: ["members"] });
@@ -108,7 +114,7 @@ export function useIntakeSubmit({
         });
       }
     },
-    onError: (failure) => {
+    onError: (failure, { member }) => {
       if (failure instanceof HostError && failure.code === "RULES_BROKEN") {
         setViolations(failure.violations);
         setReasonError(null);
@@ -127,7 +133,29 @@ export function useIntakeSubmit({
       setViolations(null);
       setReasonError(null);
       const next = intakeFormErrorsFrom(failure);
-      onErrors(next);
+      onErrors({ fields: next.fields, form: null });
+      if (next.form !== null) {
+        const rejectedByServer =
+          failure instanceof HostError &&
+          failure.status >= 400 &&
+          failure.status < 500;
+        toast.modal(
+          failureModal("신규 접수 실패", next.form, {
+            subject: withParen(member.name, member.memberNo),
+            note: rejectedByServer
+              ? undefined
+              : "저장됐는지 확인하지 못했습니다. 회원 목록을 확인한 뒤 다시 해 주세요.",
+          }),
+        );
+        if (!rejectedByServer) {
+          void queryClient.invalidateQueries({ queryKey: ["members"] });
+          if (termId !== null) {
+            void queryClient.invalidateQueries({
+              queryKey: ["course-statuses", termId],
+            });
+          }
+        }
+      }
       const field = firstErrorField(next.fields);
       if (field) {
         onFocusField(field);
@@ -140,15 +168,11 @@ export function useIntakeSubmit({
     setReasonError(null);
   };
 
-  const clearNotice = () => setNotice(null);
-
   return {
     mutate: mutation.mutate,
     isPending: mutation.isPending,
     violations,
     reasonError,
-    notice,
     clearViolations,
-    clearNotice,
   };
 }

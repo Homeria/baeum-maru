@@ -6,6 +6,12 @@ import {
   formErrorsFrom,
   type FormErrors,
 } from "../../../api/formErrors";
+import {
+  buildEditToast,
+  joinToastParts,
+  valueDiff,
+  type ToastMessage,
+} from "../../../lib/toastMessage";
 
 /** 입력 칸 이름. 호스트 오류의 `field`와 같다. */
 export type PriorityReasonField = keyof PriorityReasonRequest;
@@ -78,4 +84,41 @@ export function firstErrorField(
   fields: Partial<Record<PriorityReasonField, string>>,
 ): PriorityReasonField | null {
   return firstOf(fields, PRIORITY_REASON_FIELDS);
+}
+
+/** 우선 배정 사유 등록 완료 토스트 문구. */
+export function priorityReasonCreatedToast(
+  values: PriorityReasonFormValues,
+): ToastMessage {
+  return {
+    title: "우선 배정 사유 등록",
+    detail: joinToastParts([values.name, priorityMethodLabel(values.method)]),
+  };
+}
+
+/** 우선 배정 사유 수정 완료 토스트 문구. 폼 초깃값과 저장한 값을 비교한다. */
+export function priorityReasonUpdatedToast(
+  before: PriorityReasonFormValues,
+  after: PriorityReasonFormValues,
+): ToastMessage {
+  return buildEditToast({
+    title: "우선 배정 사유 수정",
+    beforeName: before.name,
+    afterName: after.name,
+    changes: [
+      valueDiff(
+        "배정 방식",
+        priorityMethodLabel(before.method),
+        priorityMethodLabel(after.method),
+      ),
+    ],
+  });
+}
+
+/** 우선 배정 사유 삭제 완료 토스트 문구. */
+export function priorityReasonDeletedToast(name: string): ToastMessage {
+  return {
+    title: "우선 배정 사유 삭제",
+    detail: name.trim(),
+  };
 }

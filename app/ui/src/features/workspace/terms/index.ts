@@ -11,6 +11,7 @@ export {
   emptyTermForm,
   firstErrorField,
   matchesTermFilter,
+  termCreatedToast,
   termFormErrorsFrom,
   termPeriodLabel,
   termRuleSummary,

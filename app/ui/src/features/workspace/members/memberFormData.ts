@@ -6,7 +6,17 @@ import {
   formErrorsFrom,
   type FormErrors,
 } from "../../../api/formErrors";
-import { formatPhoneNumber } from "../../../lib/phone";
+import {
+  formatPhoneNumber,
+  normalizePhoneForDisplay,
+} from "../../../lib/phone";
+import {
+  buildEditToast,
+  joinToastParts,
+  valueDiff,
+  withParen,
+  type ToastMessage,
+} from "../../../lib/toastMessage";
 
 /** 입력 칸 이름. 호스트 오류의 `field`와 같다. */
 export type MemberField = keyof MemberRequest;
@@ -79,4 +89,62 @@ export function firstErrorField(
   fields: Partial<Record<MemberField, string>>,
 ): MemberField | null {
   return firstOf(fields, MEMBER_FIELDS);
+}
+
+function genderToastLabel(gender: Gender | ""): string {
+  if (gender === "male") {
+    return "남";
+  }
+  if (gender === "female") {
+    return "여";
+  }
+  return "";
+}
+
+/** 회원 추가(신규 접수에서 회원만 등록 포함) 완료 토스트 문구. */
+export function memberAddedToast(values: MemberFormValues): ToastMessage {
+  return {
+    title: "회원 추가",
+    detail: joinToastParts([
+      withParen(values.name, genderToastLabel(values.gender)),
+      values.birthDate,
+      values.memberNo,
+    ]),
+  };
+}
+
+/** 회원 수정 완료 토스트 문구. 폼 초깃값과 저장한 값을 비교한다. */
+export function memberUpdatedToast(
+  before: MemberFormValues,
+  after: MemberFormValues,
+): ToastMessage {
+  return buildEditToast({
+    title: "회원 수정",
+    beforeName: before.name,
+    afterName: after.name,
+    changes: [
+      valueDiff("회원번호", before.memberNo, after.memberNo),
+      valueDiff(
+        "연락처",
+        normalizePhoneForDisplay(before.phoneNumber),
+        normalizePhoneForDisplay(after.phoneNumber),
+      ),
+      valueDiff("생년월일", before.birthDate, after.birthDate),
+      valueDiff(
+        "성별",
+        genderToastLabel(before.gender),
+        genderToastLabel(after.gender),
+      ),
+    ],
+  });
+}
+
+/** 회원 삭제 완료 토스트 문구. */
+export function memberDeletedToast(
+  member: Pick<MemberListItem, "name" | "memberNo">,
+): ToastMessage {
+  return {
+    title: "회원 삭제",
+    detail: joinToastParts([member.name, member.memberNo]),
+  };
 }

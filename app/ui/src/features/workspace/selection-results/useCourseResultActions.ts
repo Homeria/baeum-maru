@@ -7,6 +7,8 @@ import {
   formErrorsFrom,
   type FormErrors,
 } from "../../../api/formErrors";
+import { useToast } from "../../../components/overlay/useToast";
+import { failureModal } from "../../../lib/toastMessage";
 import {
   confirmApplication,
   correctConfirmation,
@@ -16,6 +18,7 @@ import {
   withdraw,
 } from "./api";
 import type { ChangeChoice, ChangeRequest } from "./ChangeDialog";
+import { resultActionToast, type ResultToastAction } from "./resultsData";
 
 /** 보낼 바뀜 하나. 알림에 이름을 쓰려고 회원을 함께 둔다. */
 interface Change {
@@ -43,32 +46,17 @@ function send(applicationId: number, choice: ChangeChoice): Promise<void> {
   }
 }
 
-type DoneKey =
-  | "withdraw"
-  | "accepted"
-  | "declined"
-  | "unreachable"
-  | "correct"
-  | "correctConfirmation";
-
-function doneKey(choice: ChangeChoice): DoneKey {
+function doneAction(
+  choice: ChangeChoice,
+): Exclude<ResultToastAction, "confirm"> {
   return choice.kind === "contact" ? choice.result : choice.kind;
 }
-
-/** 저장한 뒤 알림. 이름 뒤에 붙인다. */
-const DONE: Record<DoneKey, string> = {
-  withdraw: " 님을 포기로 바꿨습니다.",
-  accepted: " 님이 수락해 당첨으로 바꿨습니다.",
-  declined: " 님이 거절해 포기로 바꿨습니다.",
-  unreachable: " 님은 연락 안 됨으로 남겼습니다. 대기 그대로입니다.",
-  correct: " 님의 포기를 바로잡았습니다.",
-  correctConfirmation: " 님의 확정을 바로잡았습니다.",
-};
 
 /**
  * 마감한 강좌 하나의 선발 결과 조회와 포기·연락·확정·바로잡기 변이 흐름.
  */
 export function useCourseResultActions(courseId: number) {
+  const toast = useToast();
   const result = useQuery({
     queryKey: ["selection-result", courseId],
     queryFn: () => getCourseResult(courseId),
@@ -76,11 +64,8 @@ export function useCourseResultActions(courseId: number) {
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState<ChangeRequest | null>(null);
   const [errors, setErrors] = useState<FormErrors<"reason">>(NO_FORM_ERRORS);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
 
   const open = (request: ChangeRequest) => {
-    setActionError(null);
     setErrors(NO_FORM_ERRORS);
     setAsking(request);
   };
@@ -104,8 +89,7 @@ export function useCourseResultActions(courseId: number) {
     mutationFn: ({ member, choice }: Change) =>
       send(member.applicationId, choice),
     onSuccess: (_, { member, choice }) => {
-      setActionError(null);
-      setNotice(`${member.memberName}${DONE[doneKey(choice)]}`);
+      toast.ok(resultActionToast(member.memberName, doneAction(choice)));
       close();
     },
     onError: (failure) => {
@@ -118,14 +102,17 @@ export function useCourseResultActions(courseId: number) {
     mutationFn: (member: ResultMemberResponse) =>
       confirmApplication(member.applicationId),
     onSuccess: (_, member) => {
-      setActionError(null);
-      setNotice(`${member.memberName} 님을 확정했습니다.`);
+      toast.ok(resultActionToast(member.memberName, "confirm"));
     },
-    onError: (failure) => {
-      setActionError(
-        failure instanceof Error
-          ? failure.message
-          : "확정하지 못했습니다. 다시 해 주세요.",
+    onError: (failure, member) => {
+      toast.modal(
+        failureModal(
+          "확정 실패",
+          failure instanceof Error
+            ? failure.message
+            : "확정하지 못했습니다. 다시 해 주세요.",
+          { subject: member.memberName },
+        ),
       );
     },
     onSettled: invalidateAfterChange,
@@ -135,27 +122,27 @@ export function useCourseResultActions(courseId: number) {
     mutationFn: ({ member, result: contactResult }: DirectContact) =>
       recordContact(member.applicationId, contactResult),
     onSuccess: (_, { member, result: contactResult }) => {
-      setActionError(null);
-      setNotice(`${member.memberName}${DONE[contactResult]}`);
+      toast.ok(resultActionToast(member.memberName, contactResult));
     },
-    onError: (failure) => {
-      setActionError(
-        failure instanceof Error
-          ? failure.message
-          : "연락 결과를 기록하지 못했습니다. 다시 해 주세요.",
+    onError: (failure, { member }) => {
+      toast.modal(
+        failureModal(
+          "연락 결과 기록 실패",
+          failure instanceof Error
+            ? failure.message
+            : "연락 결과를 기록하지 못했습니다. 다시 해 주세요.",
+          { subject: member.memberName },
+        ),
       );
     },
     onSettled: invalidateAfterChange,
   });
 
   const choose = (member: ResultMemberResponse, choice: ChangeChoice) => {
-    setNotice(null);
     change.mutate({ member, choice });
   };
 
   const confirmMember = (member: ResultMemberResponse) => {
-    setNotice(null);
-    setActionError(null);
     confirm.mutate(member);
   };
 
@@ -163,8 +150,6 @@ export function useCourseResultActions(courseId: number) {
     member: ResultMemberResponse,
     contactResult: ContactResultCode,
   ) => {
-    setNotice(null);
-    setActionError(null);
     directContact.mutate({ member, result: contactResult });
   };
 
@@ -175,8 +160,6 @@ export function useCourseResultActions(courseId: number) {
     result,
     asking,
     errors,
-    notice,
-    actionError,
     open,
     close,
     choose,

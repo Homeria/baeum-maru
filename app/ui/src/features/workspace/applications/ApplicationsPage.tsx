@@ -1,13 +1,17 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HostError } from "../../../api/client";
 import type { AdditionalOutcomeResponse } from "../../../api/generated/AdditionalOutcomeResponse";
 import type { ApplicationResponse } from "../../../api/generated/ApplicationResponse";
+import type { CoursePrioritiesRequest } from "../../../api/generated/CoursePrioritiesRequest";
+import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { MemberListItem } from "../../../api/generated/MemberListItem";
 import type { RuleViolationResponse } from "../../../api/generated/RuleViolationResponse";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
+import { useToast } from "../../../components/overlay/useToast";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
+import { failureModal, joinToastParts } from "../../../lib/toastMessage";
 import { useCan } from "../../gate/auth";
 import { courseName } from "../courses";
 import { TermBar } from "../terms";
@@ -18,8 +22,11 @@ import {
   submitApplications,
 } from "./api";
 import {
+  applicationDeletedToast,
+  lotteryCancelledModal,
   priorityRequests,
-  submittedNotice,
+  priorityUpdatedToast,
+  splitSubmittedNotices,
   toggleId,
   togglePriority,
   type ChosenPriorities,
@@ -36,7 +43,31 @@ import { MemberPicker } from "./MemberPicker";
 import { RuleViolationDialog } from "./RuleViolationDialog";
 import { useTermApplicationData } from "./useTermApplicationData";
 
+interface SubmitPayload {
+  termId: number;
+  memberId: number;
+  memberName: string;
+  courseIds: readonly number[];
+  courses: readonly CourseResponse[];
+  overrideReason: string | null;
+  previews: ReadonlyMap<number, AdditionalOutcomeResponse>;
+  priorities: readonly CoursePrioritiesRequest[];
+}
+
+interface DeletePayload {
+  termId: number;
+  memberId: number;
+  memberName: string;
+  applicationId: number;
+  courseName: string;
+  reason: string | null;
+}
+
 interface PendingPriority {
+  termId: number;
+  memberId: number;
+  memberName: string;
+  courseName: string;
   application: ApplicationResponse;
   reasonIds: number[];
 }
@@ -48,6 +79,7 @@ interface PendingPriority {
  * 신청을 받을 수 없는 역할(BR-K3)에게는 기존 신청 조회만 보여 주고 선택·삭제·제출을 숨긴다.
  */
 export function ApplicationsPage() {
+  const toast = useToast();
   const queryClient = useQueryClient();
   const [selectedTermId, setSelectedTermId] = useState<number | null>(null);
   const [selectedMember, setSelectedMember] = useState<MemberListItem | null>(
@@ -67,8 +99,6 @@ export function ApplicationsPage() {
   );
   const [pendingPriority, setPendingPriority] =
     useState<PendingPriority | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const cancelPriorityRef = useRef<HTMLButtonElement>(null);
 
   const canTake = useCan("takeApplications");
@@ -92,6 +122,10 @@ export function ApplicationsPage() {
   const memberLabel = selectedMember
     ? `${selectedMember.name} (${selectedMember.memberNo})`
     : undefined;
+  const activeTargetRef = useRef({ termId, memberId });
+  useEffect(() => {
+    activeTargetRef.current = { termId, memberId };
+  }, [termId, memberId]);
 
   const applications = useQuery({
     queryKey: ["applications", termId, memberId],
@@ -114,116 +148,162 @@ export function ApplicationsPage() {
     setOverrideReasonError(null);
   };
 
+  const isSameTarget = (targetTermId: number, targetMemberId: number) =>
+    activeTargetRef.current.termId === targetTermId &&
+    activeTargetRef.current.memberId === targetMemberId;
+
   const submit = useMutation({
-    mutationFn: ({
-      overrideReason,
-    }: {
-      overrideReason: string | null;
-      previews: ReadonlyMap<number, AdditionalOutcomeResponse>;
-    }) => {
-      const priorityCourseIds = chosen.filter((id) => !additional.has(id));
-      return submitApplications(termId ?? 0, {
-        memberId: memberId ?? 0,
-        courseIds: [...chosen],
-        overrideReason,
-        priorities: canAssign
-          ? priorityRequests(priorityCourseIds, priorities)
-          : [],
-      });
-    },
-    onSuccess: (response, { previews }) => {
-      setViolations(null);
-      setOverrideReasonError(null);
-      setError(null);
-      setNotice(
-        submittedNotice(response.items, previews, courseItems).join(" / "),
+    mutationFn: (payload: SubmitPayload) =>
+      submitApplications(payload.termId, {
+        memberId: payload.memberId,
+        courseIds: [...payload.courseIds],
+        overrideReason: payload.overrideReason,
+        priorities: [...payload.priorities],
+      }),
+    onSuccess: (response, payload) => {
+      const notices = splitSubmittedNotices(
+        payload.memberName,
+        response.items,
+        payload.previews,
+        payload.courses,
       );
-      setChosen([]);
-      setPriorities(new Map());
+      if (notices.auto !== null) {
+        toast.ok(notices.auto);
+      }
+      if (notices.modal !== null) {
+        toast.modal(notices.modal);
+      }
+      if (isSameTarget(payload.termId, payload.memberId)) {
+        clearChoices();
+      }
       void queryClient.invalidateQueries({
-        queryKey: ["applications", termId, memberId],
+        queryKey: ["applications", payload.termId, payload.memberId],
       });
       void queryClient.invalidateQueries({
-        queryKey: ["course-statuses", termId],
+        queryKey: ["course-statuses", payload.termId],
       });
     },
-    onError: (failure) => {
-      if (failure instanceof HostError && failure.code === "RULES_BROKEN") {
+    onError: (failure, payload) => {
+      const sameTarget = isSameTarget(payload.termId, payload.memberId);
+      if (
+        sameTarget &&
+        failure instanceof HostError &&
+        failure.code === "RULES_BROKEN"
+      ) {
         setViolations(failure.violations);
         setOverrideReasonError(null);
       } else if (
+        sameTarget &&
         violations !== null &&
         failure instanceof HostError &&
         failure.fields.length > 0
       ) {
         setOverrideReasonError(failure.fields[0].message);
       } else {
-        setViolations(null);
-        setError(failure.message);
+        if (sameTarget) {
+          setViolations(null);
+        }
+        const rejectedByServer =
+          failure instanceof HostError &&
+          failure.status >= 400 &&
+          failure.status < 500;
+        toast.modal(
+          failureModal("신청 실패", failure.message, {
+            subject: payload.memberName,
+            note: rejectedByServer
+              ? "신청은 저장되지 않았습니다."
+              : "저장됐는지 확인하지 못했습니다. 신청 목록을 확인한 뒤 다시 해 주세요.",
+          }),
+        );
+        if (!rejectedByServer) {
+          void queryClient.invalidateQueries({
+            queryKey: ["applications", payload.termId, payload.memberId],
+          });
+          void queryClient.invalidateQueries({
+            queryKey: ["course-statuses", payload.termId],
+          });
+        }
       }
     },
   });
 
   const remove = useMutation({
-    mutationFn: ({ id, reason }: { id: number; reason: string | null }) =>
-      deleteApplication(id, { reason }),
-    onSuccess: () => {
-      setNotice(`삭제했습니다: ${deleting ? nameOf(deleting.courseId) : ""}`);
-      setDeleting(null);
+    mutationFn: (payload: DeletePayload) =>
+      deleteApplication(payload.applicationId, { reason: payload.reason }),
+    onSuccess: (_, payload) => {
+      toast.ok(applicationDeletedToast(payload.memberName, payload.courseName));
+      setDeleting((current) =>
+        current?.id === payload.applicationId ? null : current,
+      );
       setDeleteReasonError(null);
-      setError(null);
       void queryClient.invalidateQueries({
-        queryKey: ["applications", termId, memberId],
+        queryKey: ["applications", payload.termId, payload.memberId],
       });
       void queryClient.invalidateQueries({
-        queryKey: ["course-statuses", termId],
+        queryKey: ["course-statuses", payload.termId],
       });
     },
-    onError: (failure) => {
-      if (failure instanceof HostError && failure.fields.length > 0) {
+    onError: (failure, payload) => {
+      if (
+        isSameTarget(payload.termId, payload.memberId) &&
+        failure instanceof HostError &&
+        failure.fields.length > 0
+      ) {
         setDeleteReasonError(failure.fields[0].message);
         return;
       }
-      setDeleting(null);
-      setError(failure.message);
+      setDeleting((current) =>
+        current?.id === payload.applicationId ? null : current,
+      );
+      toast.modal(
+        failureModal("신청 삭제 실패", failure.message, {
+          subject: joinToastParts([payload.memberName, payload.courseName]),
+        }),
+      );
       void queryClient.invalidateQueries({
-        queryKey: ["applications", termId, memberId],
+        queryKey: ["applications", payload.termId, payload.memberId],
       });
     },
   });
 
   const changePriority = useMutation({
-    mutationFn: ({ application, reasonIds }: PendingPriority) =>
-      setPriorityReasons(application.id, reasonIds),
-    onSuccess: (result, { application }) => {
-      const name = nameOf(application.courseId);
-      setNotice(
-        result.lotteryCancelled
-          ? `${name}: 우선 배정을 바꿔 추첨이 취소되었습니다. 추첨 탭에서 다시 추첨해 주세요`
-          : `${name}: 우선 배정을 바꿨습니다`,
+    mutationFn: (payload: PendingPriority) =>
+      setPriorityReasons(payload.application.id, payload.reasonIds),
+    onSuccess: (result, payload) => {
+      if (result.lotteryCancelled) {
+        toast.modal(lotteryCancelledModal(payload.courseName));
+      } else {
+        toast.ok(priorityUpdatedToast(payload.memberName, payload.courseName));
+      }
+      setPendingPriority((current) =>
+        current?.application.id === payload.application.id ? null : current,
       );
-      setPendingPriority(null);
-      setError(null);
       void queryClient.invalidateQueries({
-        queryKey: ["applications", termId, memberId],
+        queryKey: ["applications", payload.termId, payload.memberId],
       });
       if (result.lotteryCancelled) {
         void queryClient.invalidateQueries({
-          queryKey: ["course-statuses", termId],
+          queryKey: ["course-statuses", payload.termId],
         });
         void queryClient.invalidateQueries({
-          queryKey: ["lottery", application.courseId],
+          queryKey: ["lottery", payload.application.courseId],
         });
       }
     },
-    onError: (failure) => {
-      setPendingPriority(null);
-      setError(failure.message);
+    onError: (failure, payload) => {
+      setPendingPriority((current) =>
+        current?.application.id === payload.application.id ? null : current,
+      );
+      toast.modal(
+        failureModal("우선 배정 수정 실패", failure.message, {
+          subject: joinToastParts([payload.memberName, payload.courseName]),
+        }),
+      );
       void queryClient.invalidateQueries({
-        queryKey: ["applications", termId, memberId],
+        queryKey: ["applications", payload.termId, payload.memberId],
       });
       void queryClient.invalidateQueries({
-        queryKey: ["course-statuses", termId],
+        queryKey: ["course-statuses", payload.termId],
       });
     },
   });
@@ -266,9 +346,14 @@ export function ApplicationsPage() {
     application: ApplicationResponse,
     reasonId: number,
   ) => {
-    setNotice(null);
-    setError(null);
+    if (termId === null || selectedMember === null) {
+      return;
+    }
     const next: PendingPriority = {
+      termId,
+      memberId: selectedMember.id,
+      memberName: selectedMember.name,
+      courseName: nameOf(application.courseId),
       application,
       reasonIds: [...toggleId(application.priorityReasonIds, reasonId)],
     };
@@ -279,20 +364,33 @@ export function ApplicationsPage() {
     }
   };
 
-  const banner = (
-    <>
-      {error && <NoticeBanner tone="error" message={error} />}
-      {!error && applications.isError && (
-        <NoticeBanner
-          tone="error"
-          message={applications.error.message}
-          actionLabel="다시 해 보기"
-          onAction={() => void applications.refetch()}
-        />
-      )}
-      {!error && notice && <NoticeBanner message={notice} />}
-    </>
-  );
+  const triggerSubmit = (overrideReason: string | null) => {
+    if (termId === null || selectedMember === null) {
+      return;
+    }
+    const priorityCourseIds = chosen.filter((id) => !additional.has(id));
+    submit.mutate({
+      termId,
+      memberId: selectedMember.id,
+      memberName: selectedMember.name,
+      courseIds: [...chosen],
+      courses: [...courseItems],
+      overrideReason,
+      previews: new Map(additional),
+      priorities: canAssign
+        ? priorityRequests(priorityCourseIds, priorities)
+        : [],
+    });
+  };
+
+  const banner = applications.isError ? (
+    <NoticeBanner
+      tone="error"
+      message={applications.error.message}
+      actionLabel="다시 해 보기"
+      onAction={() => void applications.refetch()}
+    />
+  ) : undefined;
 
   const footerLeft = selectedMember ? (
     canTake ? (
@@ -321,11 +419,7 @@ export function ApplicationsPage() {
         onSelect={(id) => {
           setSelectedTermId(id);
           clearChoices();
-          setNotice(null);
-          setError(null);
         }}
-        notice={null}
-        onNotice={() => undefined}
         canEdit={false}
         showActions={false}
         compactMeta
@@ -339,8 +433,6 @@ export function ApplicationsPage() {
             onSelect={(member) => {
               setSelectedMember(member);
               clearChoices();
-              setNotice(null);
-              setError(null);
             }}
           />
         </div>
@@ -373,8 +465,6 @@ export function ApplicationsPage() {
               chosen={chosen}
               priorities={priorities}
               onPickSlot={(slotIndex, courseId) => {
-                setNotice(null);
-                setError(null);
                 const nextChosen = pickSlotCourse(chosen, slotIndex, courseId);
                 setChosen(nextChosen);
                 setPriorities((prev) => prunePriorities(prev, nextChosen));
@@ -392,8 +482,6 @@ export function ApplicationsPage() {
               onRequestDeleteApplied={
                 canTake
                   ? (application) => {
-                      setNotice(null);
-                      setError(null);
                       setDeleteReasonError(null);
                       setDeleting(application);
                     }
@@ -416,7 +504,6 @@ export function ApplicationsPage() {
                       disabled={chosen.length === 0 || submit.isPending}
                       onClick={() => {
                         clearChoices();
-                        setError(null);
                       }}
                     >
                       전부 비우기
@@ -431,14 +518,7 @@ export function ApplicationsPage() {
                         chosen.length === 0 ||
                         submit.isPending
                       }
-                      onClick={() => {
-                        setNotice(null);
-                        setError(null);
-                        submit.mutate({
-                          overrideReason: null,
-                          previews: additional,
-                        });
-                      }}
+                      onClick={() => triggerSubmit(null)}
                     >
                       선택한 강좌 신청하기
                     </Button>
@@ -462,9 +542,7 @@ export function ApplicationsPage() {
           canOverride={canOverride}
           saving={submit.isPending}
           reasonError={overrideReasonError}
-          onOverride={(reason) =>
-            submit.mutate({ overrideReason: reason, previews: additional })
-          }
+          onOverride={(reason) => triggerSubmit(reason)}
           onCancel={() => setViolations(null)}
         />
       )}
@@ -474,7 +552,19 @@ export function ApplicationsPage() {
           courseName={nameOf(deleting.courseId)}
           deleting={remove.isPending}
           reasonError={deleteReasonError}
-          onConfirm={(reason) => remove.mutate({ id: deleting.id, reason })}
+          onConfirm={(reason) => {
+            if (termId === null || selectedMember === null) {
+              return;
+            }
+            remove.mutate({
+              termId,
+              memberId: selectedMember.id,
+              memberName: selectedMember.name,
+              applicationId: deleting.id,
+              courseName: nameOf(deleting.courseId),
+              reason,
+            });
+          }}
           onCancel={() => setDeleting(null)}
         />
       )}

@@ -8,11 +8,12 @@ import {
 } from "../features/workspace/instructors";
 import { hasSeveralBuildings, listRooms } from "../features/workspace/rooms";
 import { TermsPage } from "../features/workspace/terms";
+import type { ToastMessage } from "../lib/toastMessage";
 
 /** {@link TermsScreen}의 속성. */
 export interface TermsScreenProps {
   /** 새 학기 준비를 마치면 만든 학기를 고른 채 강좌 화면으로 이동한다. */
-  onTermCreated: (termId: number, notice: string) => void;
+  onTermCreated: (termId: number, notice: ToastMessage) => void;
 }
 
 /**

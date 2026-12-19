@@ -7,6 +7,7 @@ import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { MemberResponse } from "../../../api/generated/MemberResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { setSession, type Session } from "../../../api/session";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
 import { listCourses, listCourseStatuses } from "../courses";
 import { searchMembers } from "../members";
 import { listPriorityReasons } from "../priority-reasons";
@@ -133,7 +134,9 @@ function renderPage(role: Session["staff"]["role"] = "admin") {
   });
   return render(
     <QueryClientProvider client={client}>
-      <ApplicationsPage />
+      <ToastProvider>
+        <ApplicationsPage />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -224,7 +227,9 @@ test("회원을 고르고 단계형 슬롯에서 강좌와 우선 배정 사유�
     overrideReason: null,
     priorities: [{ courseId: 100, reasonIds: [7] }],
   });
-  expect(await screen.findByText("1건 신청했습니다")).toBeInTheDocument();
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "신청 홍길동 · 강좌 1개",
+  );
 });
 
 test("앞 칸 강좌를 바꾸면 뒤 칸 선택이 비워지고 전부 비우기로 초기화된다", async () => {
@@ -460,4 +465,294 @@ test("조회 전용 역할에게는 기존 신청만 보여 주고 선택·삭�
   expect(
     screen.queryByRole("button", { name: /번째 강좌 고르기/ }),
   ).not.toBeInTheDocument();
+});
+
+test("신청 제출·삭제·우선 배정 실패는 2번 오류 토스트를 띄우고 같은 일을 다시 시도하면 지운다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listApplications).mockResolvedValue({
+    items: [
+      {
+        id: 500,
+        courseId: 100,
+        submittedAt: "2026-06-01T00:00:00Z",
+        overriddenRules: [],
+        priorityReasonIds: [],
+      },
+    ],
+  });
+  vi.mocked(submitApplications)
+    .mockRejectedValueOnce(new Error("신청을 저장하지 못했습니다"))
+    .mockResolvedValueOnce({
+      items: [
+        {
+          id: 501,
+          courseId: 101,
+          additional: { kind: "waitlisted", waitlistNumber: 1 },
+        },
+      ],
+    });
+  vi.mocked(deleteApplication)
+    .mockRejectedValueOnce(new Error("신청을 지우지 못했습니다"))
+    .mockResolvedValueOnce(undefined);
+  vi.mocked(setPriorityReasons)
+    .mockRejectedValueOnce(new Error("우선 배정을 바꾸지 못했습니다"))
+    .mockResolvedValueOnce({ lotteryCancelled: true });
+
+  renderPage("admin");
+  await user.click(await screen.findByText("홍길동"));
+  expect(await screen.findByText("이미 신청됨")).toBeInTheDocument();
+
+  const statusRegion = screen.getByRole("status");
+
+  // 1) 신청 제출 실패 모달 -> 확인 뒤 재시도 시 동시 마감(자리가 방금 찼습니다) 모달 표시
+  await user.click(screen.getByRole("button", { name: /2번째 강좌 고르기/ }));
+  await user.click(screen.getByRole("button", { name: /요가/ }));
+  await user.click(
+    screen.getByRole("button", { name: "선택한 강좌 신청하기" }),
+  );
+  let modal = await screen.findByRole("alertdialog", { name: "신청 실패" });
+  expect(within(modal).getByText("홍길동")).toBeInTheDocument();
+  expect(
+    within(modal).getByText("신청을 저장하지 못했습니다"),
+  ).toBeInTheDocument();
+  await user.click(within(modal).getByRole("button", { name: "확인" }));
+
+  await user.click(
+    screen.getByRole("button", { name: "선택한 강좌 신청하기" }),
+  );
+  modal = await screen.findByRole("alertdialog", { name: "대기로 접수" });
+  expect(within(modal).getByText("홍길동")).toBeInTheDocument();
+  expect(within(modal).getByText("요가")).toBeInTheDocument();
+  expect(within(modal).getByText("대기 1번째")).toBeInTheDocument();
+  await user.click(within(modal).getByRole("button", { name: "확인" }));
+
+  // 2) 우선 배정 변경 실패 모달 -> 재시도 시 추첨 취소 모달 표시
+  await user.click(
+    screen.getByRole("button", { name: /서예 초급 1반 우선 배정/ }),
+  );
+  await user.click(screen.getByRole("checkbox", { name: "지난 학기 반장" }));
+  modal = await screen.findByRole("alertdialog", {
+    name: "우선 배정 수정 실패",
+  });
+  expect(within(modal).getByText("홍길동 · 서예 초급 1반")).toBeInTheDocument();
+  expect(
+    within(modal).getByText("우선 배정을 바꾸지 못했습니다"),
+  ).toBeInTheDocument();
+  await user.click(within(modal).getByRole("button", { name: "확인" }));
+
+  await user.click(
+    screen.getByRole("button", { name: /서예 초급 1반 우선 배정/ }),
+  );
+  await user.click(screen.getByRole("checkbox", { name: "지난 학기 반장" }));
+  modal = await screen.findByRole("alertdialog", { name: "추첨 취소" });
+  expect(within(modal).getByText("서예 초급 1반")).toBeInTheDocument();
+  expect(
+    within(modal).getByText("우선 배정이 바뀌어 기존 추첨이 취소되었습니다"),
+  ).toBeInTheDocument();
+  await user.click(within(modal).getByRole("button", { name: "확인" }));
+
+  // 3) 신청 삭제 실패 모달 -> 재시도 시 완료 알약 토스트 표시
+  await user.click(screen.getByRole("button", { name: "신청 삭제" }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: "신청 삭제",
+    }),
+  );
+  modal = await screen.findByRole("alertdialog", { name: "신청 삭제 실패" });
+  expect(within(modal).getByText("홍길동 · 서예 초급 1반")).toBeInTheDocument();
+  expect(
+    within(modal).getByText("신청을 지우지 못했습니다"),
+  ).toBeInTheDocument();
+  await user.click(within(modal).getByRole("button", { name: "확인" }));
+
+  await user.click(screen.getByRole("button", { name: "신청 삭제" }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: "신청 삭제",
+    }),
+  );
+  expect(
+    await within(statusRegion).findByText("신청 삭제"),
+  ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent("신청 삭제 홍길동 · 서예 초급 1반");
+});
+
+test("신청·우선 배정 저장 중 다른 회원을 골라도 보낸 시점의 회원으로 알리고 새 회원의 선택은 지우지 않는다", async () => {
+  const user = userEvent.setup();
+  const deferredSubmit: {
+    resolve?: (value: {
+      items: {
+        id: number;
+        courseId: number;
+        additional: { kind: "waitlisted"; waitlistNumber: number } | null;
+      }[];
+    }) => void;
+  } = {};
+  const deferredPriority: {
+    resolve?: (value: { lotteryCancelled: boolean }) => void;
+  } = {};
+
+  vi.mocked(searchMembers).mockResolvedValue({
+    items: [
+      {
+        id: 10,
+        memberNo: "M001",
+        name: "홍길동",
+        phoneNumber: "01012345678",
+        birthDate: "1950-03-01",
+        gender: "male",
+      },
+      {
+        id: 11,
+        memberNo: "M002",
+        name: "김영희",
+        phoneNumber: "01099998888",
+        birthDate: "1952-05-10",
+        gender: "female",
+      },
+    ],
+    total: 2,
+    page: 1,
+    pageSize: 10,
+  });
+  vi.mocked(listApplications).mockImplementation(async (_termId, mId) =>
+    mId === 10
+      ? {
+          items: [
+            {
+              id: 500,
+              courseId: 100,
+              status: "submitted",
+              submittedAt: "2026-06-01T00:00:00Z",
+              overriddenRules: [],
+              priorityReasonIds: [],
+            },
+          ],
+        }
+      : { items: [] },
+  );
+  vi.mocked(submitApplications).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        deferredSubmit.resolve = resolve;
+      }),
+  );
+  vi.mocked(setPriorityReasons).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        deferredPriority.resolve = resolve;
+      }),
+  );
+
+  renderPage("admin");
+
+  // 홍길동 선택 후 마감 강좌(요가) 추가 신청 제출 (응답 대기)
+  await user.click(await screen.findByText("홍길동"));
+  await user.click(
+    await screen.findByRole("button", { name: /2번째 강좌 고르기/ }),
+  );
+  await user.click(screen.getByRole("button", { name: /요가/ }));
+  await user.click(
+    screen.getByRole("button", { name: "선택한 강좌 신청하기" }),
+  );
+
+  // 응답 전에 김영희로 전환하고 강좌를 골라 둔다
+  await user.click(screen.getByText("김영희"));
+  await user.click(
+    await screen.findByRole("button", { name: /1번째 강좌 고르기/ }),
+  );
+  await user.click(screen.getByRole("button", { name: /서예 초급 1반/ }));
+  expect(screen.getByText(/김영희 · 강좌 1개 신청/)).toBeInTheDocument();
+
+  // 앞선 홍길동 신청 응답이 도착하면 홍길동 이름으로 알리고 김영희의 선택은 그대로 둔다
+  deferredSubmit.resolve?.({
+    items: [
+      {
+        id: 501,
+        courseId: 101,
+        additional: { kind: "waitlisted", waitlistNumber: 2 },
+      },
+    ],
+  });
+  const modal = await screen.findByRole("alertdialog", { name: "대기로 접수" });
+  expect(within(modal).getByText("홍길동")).toBeInTheDocument();
+  expect(within(modal).getByText("요가")).toBeInTheDocument();
+  expect(within(modal).getByText("대기 2번째")).toBeInTheDocument();
+  await user.click(within(modal).getByRole("button", { name: "확인" }));
+  expect(screen.getByText(/김영희 · 강좌 1개 신청/)).toBeInTheDocument();
+
+  // 홍길동으로 돌아가면 앞선 무효화로 신청 목록을 다시 받는다
+  const callsBeforeReturn = vi
+    .mocked(listApplications)
+    .mock.calls.filter(([, mId]) => mId === 10).length;
+  await user.click(screen.getByText("홍길동"));
+  expect(
+    vi.mocked(listApplications).mock.calls.filter(([, mId]) => mId === 10)
+      .length,
+  ).toBeGreaterThan(callsBeforeReturn);
+
+  // 우선 배정 수정 중 김영희로 바꿔도 홍길동 이름으로 알린다
+  await user.click(
+    await screen.findByRole("button", { name: /서예 초급 1반 우선 배정/ }),
+  );
+  await user.click(screen.getByRole("checkbox", { name: "지난 학기 반장" }));
+  await user.click(screen.getByText("김영희"));
+  deferredPriority.resolve?.({ lotteryCancelled: false });
+
+  const statusRegion = screen.getByRole("status");
+  expect(
+    await within(statusRegion).findByText("우선 배정 수정"),
+  ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent(
+    "우선 배정 수정 홍길동 · 서예 초급 1반",
+  );
+});
+
+test("신청 실패 모달은 서버 거부와 연결 끊김을 구분해 안내하고, 응답을 못 받았으면 신청 목록을 다시 받는다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(submitApplications)
+    .mockRejectedValueOnce(
+      new HostError(
+        409,
+        "자유 수강 강좌는 신청을 받지 않습니다",
+        "COURSE_TAKES_NO_APPLICATIONS",
+      ),
+    )
+    .mockRejectedValueOnce(
+      new HostError(0, "호스트에 연결하지 못했습니다. 연결을 확인해 주세요"),
+    );
+
+  renderPage("admin");
+  await user.click(await screen.findByText("홍길동"));
+
+  await user.click(
+    await screen.findByRole("button", { name: /1번째 강좌 고르기/ }),
+  );
+  await user.click(screen.getByRole("button", { name: /요가/ }));
+
+  const callsBeforeReject = vi.mocked(listApplications).mock.calls.length;
+  await user.click(
+    screen.getByRole("button", { name: "선택한 강좌 신청하기" }),
+  );
+  let modal = await screen.findByRole("alertdialog", { name: "신청 실패" });
+  expect(
+    within(modal).getByText("신청은 저장되지 않았습니다."),
+  ).toBeInTheDocument();
+  expect(vi.mocked(listApplications).mock.calls.length).toBe(callsBeforeReject);
+  await user.click(within(modal).getByRole("button", { name: "확인" }));
+
+  const callsBeforeNetworkError = vi.mocked(listApplications).mock.calls.length;
+  await user.click(
+    screen.getByRole("button", { name: "선택한 강좌 신청하기" }),
+  );
+  modal = await screen.findByRole("alertdialog", { name: "신청 실패" });
+  expect(
+    within(modal).getByText(
+      "저장됐는지 확인하지 못했습니다. 신청 목록을 확인한 뒤 다시 해 주세요.",
+    ),
+  ).toBeInTheDocument();
+  expect(vi.mocked(listApplications).mock.calls.length).toBeGreaterThan(
+    callsBeforeNetworkError,
+  );
+  await user.click(within(modal).getByRole("button", { name: "확인" }));
 });

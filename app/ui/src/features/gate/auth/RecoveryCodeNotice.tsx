@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { APP_VERSION } from "../../../api/client";
+import { useToast } from "../../../components/overlay/useToast";
 import {
   SplitAuthLayout,
   type SplitAuthStep,
 } from "../../../components/shell/SplitAuthLayout";
-import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { Checkbox } from "../../../components/ui/Checkbox";
 import { formatKoreanDate } from "../../../lib/dates";
+import { failureModal } from "../../../lib/toastMessage";
 import authStyles from "../../../components/shell/gateForm.module.css";
 
 const SETUP_RECOVERY_STEPS: readonly SplitAuthStep[] = [
@@ -43,23 +44,19 @@ export function RecoveryCodeNotice({
   mode = "setup",
   onDone,
 }: RecoveryCodeNoticeProps) {
+  const toast = useToast();
   const [kept, setKept] = useState(false);
-  const [copyMessage, setCopyMessage] = useState<{
-    tone: "neutral" | "error";
-    text: string;
-  } | null>(null);
   const issuedOn = formatKoreanDate();
   const isSetup = mode === "setup";
 
   const copyCode = async () => {
     try {
       await navigator.clipboard.writeText(code);
-      setCopyMessage({ tone: "neutral", text: "복구 코드를 복사했습니다." });
+      toast.ok({ title: "복구 코드 복사 완료" });
     } catch {
-      setCopyMessage({
-        tone: "error",
-        text: "복사하지 못했습니다. 직접 적어 두거나 인쇄해 주세요.",
-      });
+      toast.modal(
+        failureModal("복구 코드 복사 실패", "직접 적어 두거나 인쇄해 주세요."),
+      );
     }
   };
 
@@ -98,10 +95,6 @@ export function RecoveryCodeNotice({
               onChange={(event) => setKept(event.target.checked)}
             />
           </div>
-
-          {copyMessage && (
-            <NoticeBanner tone={copyMessage.tone} message={copyMessage.text} />
-          )}
 
           <div className={authStyles.actionsBetween}>
             <div className={authStyles.actionGroup}>

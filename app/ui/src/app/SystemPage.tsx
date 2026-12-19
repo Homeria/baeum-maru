@@ -14,7 +14,7 @@ const LISTS: readonly TabItem<SystemTab>[] = [
 
 /** {@link SystemPage}의 속성. */
 export interface SystemPageProps {
-  /** 외부(예: 하단 알림 "확인하기")에서 특정 작은 탭을 열 때 넘긴다. */
+  /** 외부(예: 토스트 알림 "확인하기")에서 특정 작은 탭을 열 때 넘긴다. */
   activeTab?: SystemTab;
   /** 작은 탭이 바뀔 때 호출된다. */
   onTabChange?: (tab: SystemTab) => void;

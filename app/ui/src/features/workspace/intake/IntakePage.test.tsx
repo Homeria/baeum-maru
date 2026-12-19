@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { HostError } from "../../../api/client";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { setSession, type Session } from "../../../api/session";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
 import { listCourses, listCourseStatuses } from "../courses";
 import { createMember, searchMembers } from "../members";
 import { listPriorityReasons } from "../priority-reasons";
@@ -107,7 +108,9 @@ function renderPage(role: Session["staff"]["role"] = "admin") {
   });
   return render(
     <QueryClientProvider client={client}>
-      <IntakePage />
+      <ToastProvider>
+        <IntakePage />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -214,11 +217,14 @@ test("새 회원 정보와 일반·마감 강좌를 단계형 슬롯으로 골�
     priorities: [{ courseId: 100, reasonIds: [7] }],
   });
 
+  const toastRegion = screen.getByRole("region", { name: "알림" });
+  const statusRegion = within(toastRegion).getByRole("status");
   expect(
-    await screen.findByText(
-      "홍길동 (M015)님을 등록하고 1건 신청했습니다 / 요가: 추가 신청, 바로 당첨",
-    ),
+    await within(statusRegion).findByText("신규 접수"),
   ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent(
+    "신규 접수 홍길동(M015) · 강좌 1개 · 요가 → 바로 당첨",
+  );
   expect(memberNoInput).toHaveValue("");
   expect(memberNoInput).toHaveFocus();
 });
@@ -242,9 +248,12 @@ test("강좌를 고르지 않고 제출하면 회원만 등록한다", async () 
     gender: null,
   });
   expect(submitIntake).not.toHaveBeenCalled();
+  const toastRegion = screen.getByRole("region", { name: "알림" });
+  const statusRegion = within(toastRegion).getByRole("status");
   expect(
-    await screen.findByText("한소라 (26-00148)님을 새 회원으로 등록했습니다"),
+    await within(statusRegion).findByText("회원 추가"),
   ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent("회원 추가 한소라 · 26-00148");
   expect(memberNoInput).toHaveValue("");
 });
 
@@ -367,9 +376,12 @@ test("신청 규칙을 어기면 규칙 예외 확인 창을 띄우고 사유를
     overrideReason: "강사 허락",
     priorities: [],
   });
+  const toastRegion = screen.getByRole("region", { name: "알림" });
+  const statusRegion = within(toastRegion).getByRole("status");
   expect(
-    await screen.findByText("박민수 (M020)님을 등록하고 1건 신청했습니다"),
+    await within(statusRegion).findByText("신규 접수"),
   ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent("신규 접수 박민수(M020) · 강좌 1개");
 });
 
 test("임시 직원에게는 우선 배정 선택기를 숨기고 입력 비우기로 내용을 초기화한다", async () => {
@@ -399,4 +411,192 @@ test("임시 직원에게는 우선 배정 선택기를 숨기고 입력 비우�
   expect(
     screen.getByRole("button", { name: /1번째 강좌 고르기/ }),
   ).toBeInTheDocument();
+});
+
+test("신규 접수 비회원 오류는 실패 모달로 띄우고, 일반 신청과 자리 참이 섞이면 알약 없이 모달 하나에 담는다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(submitIntake)
+    .mockRejectedValueOnce(
+      new HostError(422, "입력 값을 확인해 주세요", "INVALID_INPUT", null, [
+        { field: "courseIds", message: "신청할 수 없는 강좌가 있습니다" },
+      ]),
+    )
+    .mockResolvedValueOnce({
+      memberId: 20,
+      items: [
+        { id: 1, courseId: 100, additional: null },
+        {
+          id: 2,
+          courseId: 101,
+          additional: { kind: "waitlisted", waitlistNumber: 1 },
+        },
+      ],
+    });
+
+  renderPage("admin");
+  await user.type(await screen.findByLabelText(/회원번호/), "M040");
+  await user.type(screen.getByLabelText(/이름/), "최신규");
+  await user.type(screen.getByLabelText(/연락처/), "01011112222");
+  await user.click(
+    await screen.findByRole("button", { name: /1번째 강좌 고르기/ }),
+  );
+  await user.click(screen.getByRole("button", { name: /서예 초급 1반/ }));
+  await user.click(screen.getByRole("button", { name: /2번째 강좌 고르기/ }));
+  await user.click(screen.getByRole("button", { name: /요가/ }));
+
+  const toastRegion = screen.getByRole("region", { name: "알림" });
+  const statusRegion = within(toastRegion).getByRole("status");
+
+  await user.click(
+    screen.getByRole("button", { name: "회원 등록하고 신청하기" }),
+  );
+  const errorModal = await screen.findByRole("alertdialog", {
+    name: "신규 접수 실패",
+  });
+  expect(within(errorModal).getByText("최신규(M040)")).toBeInTheDocument();
+  expect(
+    within(errorModal).getByText("신청할 수 없는 강좌가 있습니다"),
+  ).toBeInTheDocument();
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
+
+  await user.click(
+    screen.getByRole("button", { name: "회원 등록하고 신청하기" }),
+  );
+  const waitModal = await screen.findByRole("alertdialog", {
+    name: "대기로 접수",
+  });
+  expect(within(waitModal).getByText("최신규(M040)")).toBeInTheDocument();
+  expect(within(waitModal).getByText("요가")).toBeInTheDocument();
+  expect(within(waitModal).getByText("대기 1번째")).toBeInTheDocument();
+  expect(
+    within(waitModal).getByText(
+      "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요. 그 밖에 강좌 1개 신청.",
+    ),
+  ).toBeInTheDocument();
+  expect(statusRegion).toBeEmptyDOMElement();
+  await user.click(within(waitModal).getByRole("button", { name: "확인" }));
+  expect(
+    screen.queryByRole("alertdialog", { name: "대기로 접수" }),
+  ).not.toBeInTheDocument();
+});
+
+test("신규 접수에서 예상 대기와 동시 마감 대기가 섞여도 모달 하나에 모든 대기 강좌를 모은다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listCourseStatuses).mockResolvedValue({
+    items: [
+      {
+        courseId: 100,
+        applicationCount: 19,
+        guaranteedCount: 0,
+        selectionStage: "closed",
+        selectionSummary: {
+          selected: 19,
+          unconfirmed: 0,
+          waitlisted: 0,
+          withdrawn: 0,
+          openSeats: 1,
+          nextAdditional: { kind: "selected" },
+        },
+      },
+      {
+        courseId: 101,
+        applicationCount: 15,
+        guaranteedCount: 0,
+        selectionStage: "closed",
+        selectionSummary: {
+          selected: 15,
+          unconfirmed: 0,
+          waitlisted: 2,
+          withdrawn: 0,
+          openSeats: 0,
+          nextAdditional: { kind: "waitlisted", waitlistNumber: 3 },
+        },
+      },
+    ],
+  });
+  vi.mocked(submitIntake).mockResolvedValueOnce({
+    memberId: 21,
+    items: [
+      {
+        id: 1,
+        courseId: 100,
+        additional: { kind: "waitlisted", waitlistNumber: 1 },
+      },
+      {
+        id: 2,
+        courseId: 101,
+        additional: { kind: "waitlisted", waitlistNumber: 3 },
+      },
+    ],
+  });
+
+  renderPage("admin");
+  await user.type(await screen.findByLabelText(/회원번호/), "M041");
+  await user.type(screen.getByLabelText(/이름/), "박대기");
+  await user.type(screen.getByLabelText(/연락처/), "01022223333");
+  await user.click(
+    await screen.findByRole("button", { name: /1번째 강좌 고르기/ }),
+  );
+  await user.click(screen.getByRole("button", { name: /서예 초급 1반/ }));
+  await user.click(screen.getByRole("button", { name: /2번째 강좌 고르기/ }));
+  await user.click(screen.getByRole("button", { name: /요가/ }));
+
+  await user.click(
+    screen.getByRole("button", { name: "회원 등록하고 신청하기" }),
+  );
+
+  const waitModal = await screen.findByRole("alertdialog", {
+    name: "신규 접수 · 대기 순번",
+  });
+  expect(within(waitModal).getByText("박대기(M041)")).toBeInTheDocument();
+  expect(within(waitModal).getByText("서예 초급 1반")).toBeInTheDocument();
+  expect(within(waitModal).getByText("대기 1번째")).toBeInTheDocument();
+  expect(
+    within(waitModal).getByText("자리가 방금 찼습니다"),
+  ).toBeInTheDocument();
+  expect(within(waitModal).getByText("요가")).toBeInTheDocument();
+  expect(within(waitModal).getByText("대기 3번째")).toBeInTheDocument();
+  await user.click(within(waitModal).getByRole("button", { name: "확인" }));
+  // 모달이 한 번만 떴으므로 확인 뒤 남아 있는 알림 모달이 없다
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+});
+
+test("신규 접수에서 응답을 받지 못하거나 5xx 오류가 나면 확인 안내를 띄우고 회원 목록을 다시 받는다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(submitIntake).mockRejectedValueOnce(
+    new HostError(502, "호스트가 요청을 처리하지 못했습니다 (502)"),
+  );
+
+  renderPage("admin");
+  await user.type(await screen.findByLabelText(/회원번호/), "M042");
+  await user.type(screen.getByLabelText(/이름/), "오응답");
+  await user.type(screen.getByLabelText(/연락처/), "01055556666");
+  await user.click(
+    await screen.findByRole("button", { name: /1번째 강좌 고르기/ }),
+  );
+  await user.click(screen.getByRole("button", { name: /서예 초급 1반/ }));
+
+  // 중복 확인 검색이 한 번 돈 뒤의 호출 횟수를 기준으로 잡는다
+  await waitFor(() => expect(vi.mocked(searchMembers)).toHaveBeenCalled());
+  const memberCallsBefore = vi.mocked(searchMembers).mock.calls.length;
+
+  await user.click(
+    screen.getByRole("button", { name: "회원 등록하고 신청하기" }),
+  );
+
+  const errorModal = await screen.findByRole("alertdialog", {
+    name: "신규 접수 실패",
+  });
+  expect(within(errorModal).getByText("오응답(M042)")).toBeInTheDocument();
+  expect(
+    within(errorModal).getByText(
+      "저장됐는지 확인하지 못했습니다. 회원 목록을 확인한 뒤 다시 해 주세요.",
+    ),
+  ).toBeInTheDocument();
+  await waitFor(() =>
+    expect(vi.mocked(searchMembers).mock.calls.length).toBeGreaterThan(
+      memberCallsBefore,
+    ),
+  );
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
 });

@@ -9,6 +9,7 @@ import { Button } from "../../../components/ui/Button";
 import { Checkbox } from "../../../components/ui/Checkbox";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { duplicateInstructorNames, instructorLabel } from "../instructors";
 import { createCoursesBatch } from "./api";
 import {
@@ -16,6 +17,7 @@ import {
   NO_BATCH_ERRORS,
   cloneNextBatchRow,
   courseBatchErrorsFrom,
+  coursesBatchAddedToast,
   createInitialBatchRow,
   findBatchRoomConflicts,
   firstBatchErrorTarget,
@@ -56,7 +58,7 @@ export interface CourseBatchFormProps {
   /** 끝 시각 빠른 채우기 버튼에 띄울 수업 길이(분). */
   durationPresets?: readonly number[];
   /** 추가를 마친 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
-  onSaved: (notice: string) => void;
+  onSaved: (notice: ToastMessage) => void;
   /** 저장하지 않고 대화상자를 닫는다. */
   onClose: () => void;
 }
@@ -191,19 +193,7 @@ export function CourseBatchForm({
       const savedSubjectName =
         subjects.find((subject) => String(subject.id) === payload.subjectId)
           ?.name ?? "";
-      if (payload.rows.length === 1) {
-        const first = payload.rows[0];
-        const title = courseName({
-          subjectName: savedSubjectName,
-          level: first.level.trim() || null,
-          section: first.section.trim() || null,
-        });
-        onSaved(`추가했습니다: ${title}`);
-      } else {
-        onSaved(
-          `${savedSubjectName} 강좌 ${payload.rows.length}개를 추가했습니다`,
-        );
-      }
+      onSaved(coursesBatchAddedToast(savedSubjectName, payload.rows));
     },
     onError: (error, payload) => {
       const next = courseBatchErrorsFrom(error, payload.rows.length);

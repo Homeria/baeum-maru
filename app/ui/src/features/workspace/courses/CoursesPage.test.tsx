@@ -9,6 +9,7 @@ import type { RoomResponse } from "../../../api/generated/RoomResponse";
 import type { SubjectResponse } from "../../../api/generated/SubjectResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { setSession, type Session } from "../../../api/session";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
 import { listInstructors } from "../instructors";
 import { listRooms } from "../rooms";
 import { listSubjects } from "../subjects";
@@ -121,7 +122,9 @@ function renderPage(role: Session["staff"]["role"] = "admin") {
   });
   return render(
     <QueryClientProvider client={client}>
-      <CoursesPage />
+      <ToastProvider>
+        <CoursesPage />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -210,7 +213,7 @@ test("강좌 추가 대화상자에서 요일 묶음·강의실 시간 확인·�
   });
   expect(createCourse).not.toHaveBeenCalled();
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "추가했습니다: 서예",
+    "강좌 추가 서예 · 월·수 10:00~11:00 · 정원 15명",
   );
 });
 
@@ -307,7 +310,7 @@ test("강좌 삭제 확인 대화상자가 동작한다", async () => {
 
   expect(deleteCourse).toHaveBeenCalledWith(100, expect.anything());
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "삭제했습니다: 서예 초급 1반",
+    "강좌 삭제 서예 초급 1반",
   );
 });
 
@@ -380,6 +383,9 @@ test("동명이인 강사를 휴대전화 뒷자리로 구분해 보이고 강�
       { weekday: 3, start: "14:00", end: "15:00", roomId: 20 },
     ],
   });
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "강좌 수정 서예 초급 1반 · 강사 김강사(9001) → 없음",
+  );
 });
 
 test("자유 수강 강좌는 신청 받음을 끄면 정원 칸을 숨기고 목록과 시간표에 제한 없음으로 보인다", async () => {
@@ -697,7 +703,7 @@ test("같은 과목의 여러 강좌를 이어받아 추가하고 줄 간 강의
     ],
   });
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "서예 강좌 2개를 추가했습니다",
+    "강좌 추가 서예 · 2개",
   );
 });
 

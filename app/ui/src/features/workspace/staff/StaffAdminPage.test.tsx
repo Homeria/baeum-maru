@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -55,7 +56,9 @@ function renderPage() {
   });
   return render(
     <QueryClientProvider client={client}>
-      <StaffAdminPage />
+      <ToastProvider>
+        <StaffAdminPage />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -122,7 +125,7 @@ test("직원 목록 검색·상태 배지·마지막 접속과 직원 등록 대
     pin: "1234",
   });
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "등록했습니다: 새직원",
+    "직원 등록 새직원(임시 직원)",
   );
 });
 
@@ -163,7 +166,7 @@ test("잠긴 직원 고치기에서 잠김 경고 배너와 PIN 초기화 모달
 
   expect(resetStaffPin).toHaveBeenCalledWith(2, "5678");
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "잠긴직원의 PIN을 새로 정했습니다",
+    "PIN 초기화 잠긴직원 · 잠금 풀림",
   );
 
   // 사용 중지 확인 대화상자
@@ -296,4 +299,7 @@ test("BR-K4 관리자가 아닌 직원을 관리자로 바꿀 때만 새 PIN과 
     disabled: false,
     pin: "123456",
   });
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "직원 수정 잠긴직원 · 역할 직원 → 관리자 · PIN 변경",
+  );
 });

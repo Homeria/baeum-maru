@@ -55,6 +55,7 @@ export function AudienceLotteryView({
   onExit,
   onClosed,
 }: AudienceLotteryViewProps) {
+  const title = courseName(course);
   const {
     lottery,
     shown,
@@ -62,14 +63,12 @@ export function AudienceLotteryView({
     switching,
     asking,
     setAsking,
-    error,
     lastDrawnAt,
     draw,
     close,
     start,
-  } = useLotteryBoard(termId, course.id);
+  } = useLotteryBoard(termId, course.id, title);
   const cancelAskRef = useRef<HTMLButtonElement>(null);
-  const title = courseName(course);
   const mutating = draw.isPending || close.isPending;
   const actionDisabled = mutating || switching;
   const data = lottery.data;
@@ -182,8 +181,6 @@ export function AudienceLotteryView({
           </div>
         </header>
 
-        {error && <NoticeBanner tone="error" message={error} />}
-
         {lottery.isError && !data ? (
           <NoticeBanner
             tone="error"
@@ -273,7 +270,7 @@ export function AudienceLotteryView({
                   busy={draw.isPending}
                   busyLabel="뽑는 중…"
                   disabled={switching}
-                  onClick={() => draw.mutate()}
+                  onClick={() => draw.mutate(course.id)}
                 >
                   멈춤
                 </Button>
@@ -407,7 +404,7 @@ export function AudienceLotteryView({
               busy={close.isPending}
               busyLabel="마감하는 중…"
               onClick={() =>
-                close.mutate(undefined, {
+                close.mutate(course.id, {
                   onSuccess: () => onClosed(),
                 })
               }

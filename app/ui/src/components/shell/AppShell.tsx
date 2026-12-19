@@ -1,6 +1,5 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import appIconUrl from "./appIcon.png";
-import { BottomAlertStack, type BottomAlertItem } from "./BottomAlertStack";
 import { OrganizationName } from "./OrganizationName";
 import styles from "./AppShell.module.css";
 
@@ -83,6 +82,8 @@ export interface AppShellProps<K extends string> {
   headerStatus?: ReactNode;
   /** 머리줄 오른쪽에 둘 주 버튼이나 작은 탭. */
   headerActions?: ReactNode;
+  /** 제목줄 바로 아래에 둘 한 줄 상태 띠(연결 끊김, 기기 승인 요청, 백업 실패 등). */
+  statusBands?: ReactNode;
   /** 왼쪽 메뉴 맨 위 브랜드 아래에 둘 기관 이름. 없으면 배움마루만 보여 준다. */
   organizationName?: string | null;
   /** 기관 이름 옆(또는 비었을 때 그 자리)에 둘 관리자 전용 동작 버튼. */
@@ -91,8 +92,6 @@ export interface AppShellProps<K extends string> {
   hostStatus?: ReactNode;
   /** 왼쪽 메뉴 맨 아래에 둘 로그인 직원·잠금·로그아웃 영역. */
   sidebarFooter?: ReactNode;
-  /** 화면 맨 아래에 쌓일 상태 알림 목록. */
-  alerts?: readonly BottomAlertItem[];
   /** 화면 잠금 여부. 참이면 뒤쪽 껍데기 전체를 `inert`로 막는다. */
   locked?: boolean;
   /** 초기 메뉴 접힘 여부(비제어). 기본값은 `false`. */
@@ -108,8 +107,7 @@ export interface AppShellProps<K extends string> {
  * 로그인 뒤 메인 화면의 공통 껍데기.
  *
  * 왼쪽 남색 메뉴는 접기/펼치기를 지원하며, 접으면 오른쪽 작업 영역이 가로 전체를 쓰고
- * 머리줄 맨 왼쪽에 "메뉴 열기" 버튼이 나타난다. 하단 알림 띠는 본문 아래에 고정되어
- * 작업 영역을 위로 밀어 주 버튼을 가리지 않는다.
+ * 머리줄 맨 왼쪽에 "메뉴 열기" 버튼이 나타난다.
  */
 export function AppShell<K extends string>({
   sections,
@@ -118,11 +116,11 @@ export function AppShell<K extends string>({
   pageTitle,
   headerStatus,
   headerActions,
+  statusBands,
   organizationName,
   organizationAction,
   hostStatus,
   sidebarFooter,
-  alerts = [],
   locked = false,
   defaultCollapsed = false,
   collapsed: controlledCollapsed,
@@ -275,7 +273,9 @@ export function AppShell<K extends string>({
                 <SidebarToggleIcon direction="expand" />
               </button>
             )}
-            <h1 className={styles.pageTitle}>{pageTitle}</h1>
+            <h1 className={styles.pageTitle} tabIndex={-1}>
+              {pageTitle}
+            </h1>
             {headerStatus && (
               <div className={styles.headerStatus}>{headerStatus}</div>
             )}
@@ -285,9 +285,9 @@ export function AppShell<K extends string>({
           )}
         </header>
 
-        <main className={styles.main}>{children}</main>
+        {statusBands}
 
-        <BottomAlertStack items={alerts} />
+        <main className={styles.main}>{children}</main>
       </div>
     </div>
   );

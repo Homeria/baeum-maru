@@ -6,6 +6,7 @@ export {
   EMPTY_MEMBER_FORM,
   MEMBER_FIELDS,
   firstErrorField,
+  memberAddedToast,
   memberFormErrorsFrom,
   toMemberRequest,
   type MemberField,

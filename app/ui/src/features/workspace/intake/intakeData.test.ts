@@ -7,8 +7,7 @@ import {
   findDuplicateMember,
   hasIntakeInput,
   intakeFormErrorsFrom,
-  intakeSubmittedNotice,
-  memberOnlyNotice,
+  splitIntakeSubmittedNotices,
   toIntakeRequest,
 } from "./intakeData";
 
@@ -144,13 +143,13 @@ test("입력 여부는 회원 칸이나 고른 강좌가 하나라도 있으면 
   expect(hasIntakeInput(EMPTY_MEMBER_FORM, [100])).toBe(true);
 });
 
-test("완료 요약은 새 회원 이름·번호와 일반·추가 신청 결과를 함께 만든다", () => {
+test("완료 요약은 새 회원 이름·번호와 일반·추가 신청 결과를 알약과 모달로 나눈다", () => {
   const previews = new Map<number, AdditionalOutcomeResponse>([
     [101, { kind: "selected" }],
   ]);
 
   expect(
-    intakeSubmittedNotice(
+    splitIntakeSubmittedNotices(
       "홍길동",
       "M015",
       [
@@ -164,20 +163,49 @@ test("완료 요약은 새 회원 이름·번호와 일반·추가 신청 결과
       previews,
       SAMPLE_COURSES,
     ),
-  ).toEqual([
-    "홍길동 (M015)님을 등록하고 1건 신청했습니다",
-    "요가: 자리가 방금 찼습니다. 대기 2번째로 받았습니다",
-  ]);
+  ).toEqual({
+    auto: null,
+    modal: {
+      tone: "info",
+      title: "대기로 접수",
+      subject: "홍길동(M015)",
+      items: [{ course: "요가", value: "대기 2번째" }],
+      note: "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요. 그 밖에 강좌 1개 신청.",
+    },
+  });
 
   expect(
-    intakeSubmittedNotice(
+    splitIntakeSubmittedNotices(
       "김영희",
       "M016",
       [{ id: 3, courseId: 101, additional: { kind: "selected" } }],
       previews,
       SAMPLE_COURSES,
     ),
-  ).toEqual(["김영희 (M016)님을 등록했습니다", "요가: 추가 신청, 바로 당첨"]);
+  ).toEqual({
+    auto: {
+      title: "신규 접수",
+      detail: "김영희(M016) · 요가 → 바로 당첨",
+    },
+    modal: null,
+  });
+
+  // 회원번호가 비어 있으면 이름만 subject로 쓴다
+  expect(
+    splitIntakeSubmittedNotices(
+      "김영희",
+      "",
+      [
+        {
+          id: 4,
+          courseId: 101,
+          additional: { kind: "waitlisted", waitlistNumber: 2 },
+        },
+      ],
+      previews,
+      SAMPLE_COURSES,
+    ).modal?.subject,
+  ).toBe("김영희");
 });
 
 test("기존 회원 중복 판별은 회원번호 일치와 이름·연락처(하이픈 무시) 일치를 모두 찾는다", () => {
@@ -215,8 +243,135 @@ test("기존 회원 중복 판별은 회원번호 일치와 이름·연락처(�
       phoneNumber: "010-8234-5678",
     }),
   ).toBeNull();
+});
 
-  expect(memberOnlyNotice("한소라", "26-00148")).toBe(
-    "한소라 (26-00148)님을 새 회원으로 등록했습니다",
-  );
+test("신규 접수에 동시 마감 대기 전환이 섞이면 알약 없이 모달 하나에 모두 담는다", () => {
+  const previews = new Map<number, AdditionalOutcomeResponse>([
+    [101, { kind: "selected" }],
+  ]);
+
+  expect(
+    splitIntakeSubmittedNotices(
+      "홍길동",
+      "M015",
+      [
+        { id: 1, courseId: 100, additional: null },
+        {
+          id: 2,
+          courseId: 101,
+          additional: { kind: "waitlisted", waitlistNumber: 1 },
+        },
+      ],
+      previews,
+      SAMPLE_COURSES,
+    ),
+  ).toEqual({
+    auto: null,
+    modal: {
+      tone: "info",
+      title: "대기로 접수",
+      subject: "홍길동(M015)",
+      items: [{ course: "요가", value: "대기 1번째" }],
+      note: "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요. 그 밖에 강좌 1개 신청.",
+    },
+  });
+});
+
+test("신규 접수에 예상 대기나 동시 마감 대기가 여러 개여도 알약 없이 모달 하나에 모은다", () => {
+  const waitlistedPreview = new Map<number, AdditionalOutcomeResponse>([
+    [101, { kind: "waitlisted", waitlistNumber: 3 }],
+  ]);
+
+  expect(
+    splitIntakeSubmittedNotices(
+      "홍길동",
+      "M015",
+      [
+        { id: 1, courseId: 100, additional: null },
+        {
+          id: 2,
+          courseId: 101,
+          additional: { kind: "waitlisted", waitlistNumber: 3 },
+        },
+      ],
+      waitlistedPreview,
+      SAMPLE_COURSES,
+    ),
+  ).toEqual({
+    auto: null,
+    modal: {
+      tone: "info",
+      title: "신규 접수 · 대기 순번",
+      subject: "홍길동(M015)",
+      items: [{ course: "요가", value: "대기 3번째" }],
+      note: "회원 등록과 접수를 마쳤습니다. 강좌별 대기 순번을 알려 주세요. 그 밖에 강좌 1개 신청.",
+    },
+  });
+
+  expect(
+    splitIntakeSubmittedNotices(
+      "김영희",
+      "M016",
+      [
+        {
+          id: 3,
+          courseId: 101,
+          additional: { kind: "waitlisted", waitlistNumber: 5 },
+        },
+      ],
+      waitlistedPreview,
+      SAMPLE_COURSES,
+    ),
+  ).toEqual({
+    auto: null,
+    modal: {
+      tone: "info",
+      title: "신규 접수 · 대기 순번",
+      subject: "김영희(M016)",
+      items: [{ course: "요가", value: "대기 5번째" }],
+      note: "회원 등록과 접수를 마쳤습니다. 강좌별 대기 순번을 알려 주세요.",
+    },
+  });
+
+  // 예상 대기와 동시 마감 대기가 함께 있으면 모달 하나에 모으고 동시 마감 항목에만 설명을 붙인다
+  const mixedPreviews = new Map<number, AdditionalOutcomeResponse>([
+    [100, { kind: "selected" }],
+    [101, { kind: "waitlisted", waitlistNumber: 4 }],
+  ]);
+  expect(
+    splitIntakeSubmittedNotices(
+      "이민수",
+      "M017",
+      [
+        {
+          id: 4,
+          courseId: 100,
+          additional: { kind: "waitlisted", waitlistNumber: 1 },
+        },
+        {
+          id: 5,
+          courseId: 101,
+          additional: { kind: "waitlisted", waitlistNumber: 4 },
+        },
+      ],
+      mixedPreviews,
+      SAMPLE_COURSES,
+    ),
+  ).toEqual({
+    auto: null,
+    modal: {
+      tone: "info",
+      title: "신규 접수 · 대기 순번",
+      subject: "이민수(M017)",
+      items: [
+        {
+          course: "서예 초급 1반",
+          value: "대기 1번째",
+          note: "자리가 방금 찼습니다",
+        },
+        { course: "요가", value: "대기 4번째" },
+      ],
+      note: "회원 등록과 접수를 마쳤습니다. 강좌별 대기 순번을 알려 주세요.",
+    },
+  });
 });

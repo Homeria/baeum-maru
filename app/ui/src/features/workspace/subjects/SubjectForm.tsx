@@ -6,14 +6,18 @@ import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { TextField } from "../../../components/ui/TextField";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { createSubject, deleteSubject, updateSubject } from "./api";
 import {
   EMPTY_SUBJECT_FORM,
   categoryNames,
   firstErrorField,
+  subjectCreatedToast,
+  subjectDeletedToast,
   subjectFormErrorsFrom,
   subjectFormValuesFrom,
   subjectNameLevelSectionHint,
+  subjectUpdatedToast,
   toSubjectRequest,
   type SubjectField,
   type SubjectFormErrors,
@@ -30,9 +34,9 @@ export interface SubjectFormProps {
   /** 고칠 과목. 없으면 새 과목 등록. */
   editing?: SubjectResponse;
   /** 저장이나 등록을 끝낸 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
-  onSaved: (notice: string) => void;
+  onSaved: (notice: ToastMessage) => void;
   /** 과목을 지운 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
-  onDeleted?: (notice: string) => void;
+  onDeleted?: (notice: ToastMessage) => void;
   /** 저장하지 않고 대화상자를 닫는다. */
   onClose: () => void;
 }
@@ -47,9 +51,9 @@ export function SubjectForm({
 }: SubjectFormProps) {
   const formId = useId();
   const queryClient = useQueryClient();
-  const initialValues = editing
-    ? subjectFormValuesFrom(editing)
-    : EMPTY_SUBJECT_FORM;
+  const [initialValues] = useState<SubjectFormValues>(() =>
+    editing ? subjectFormValuesFrom(editing) : EMPTY_SUBJECT_FORM,
+  );
   const [values, setValues] = useState<SubjectFormValues>(() => initialValues);
   const [errors, setErrors] = useState<SubjectFormErrors>(NO_FORM_ERRORS);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -76,13 +80,17 @@ export function SubjectForm({
     mutationFn: (nextValues: SubjectFormValues) => {
       const request = toSubjectRequest(nextValues);
       return editing
-        ? updateSubject(editing.id, request).then((subject) => subject.name)
-        : createSubject(request).then(() => request.name.trim());
+        ? updateSubject(editing.id, request).then(() => undefined)
+        : createSubject(request).then(() => undefined);
     },
-    onSuccess: (name) => {
+    onSuccess: (_, nextValues) => {
       void queryClient.invalidateQueries({ queryKey: ["subjects"] });
       setErrors(NO_FORM_ERRORS);
-      onSaved(editing ? `저장했습니다: ${name}` : `등록했습니다: ${name}`);
+      onSaved(
+        editing
+          ? subjectUpdatedToast(initialValues, nextValues)
+          : subjectCreatedToast(nextValues),
+      );
     },
     onError: showErrors,
   });
@@ -92,7 +100,9 @@ export function SubjectForm({
     onSuccess: () => {
       setConfirmingDelete(false);
       void queryClient.invalidateQueries({ queryKey: ["subjects"] });
-      (onDeleted ?? onSaved)(`지웠습니다: ${editing?.name ?? ""}`);
+      if (editing) {
+        (onDeleted ?? onSaved)(subjectDeletedToast(editing.name));
+      }
     },
     onError: (error) => {
       setConfirmingDelete(false);

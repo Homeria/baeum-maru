@@ -34,3 +34,9 @@ function join(digits: string, first: number, second: number): string {
     digits.slice(second),
   ].join("-");
 }
+
+/** 입력 문자열에서 숫자만 남기고 저장·표시용 하이픈 모양(`010-1234-5678`)으로 정리한다. */
+export function normalizePhoneForDisplay(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  return digits === "" ? raw.trim() : formatPhoneNumber(digits);
+}

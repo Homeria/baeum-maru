@@ -4,6 +4,7 @@ import type { RestoreOutcomeResponse } from "../../../api/generated/RestoreOutco
 import type { RestorePreviewResponse } from "../../../api/generated/RestorePreviewResponse";
 import type { SecondLocationResponse } from "../../../api/generated/SecondLocationResponse";
 import { formatHostDateTime } from "../../../lib/dates";
+import type { ToastMessage } from "../../../lib/toastMessage";
 
 /** 백업 종류의 화면 이름. 용어집의 "백업 종류". */
 export const BACKUP_KIND_LABELS: Record<BackupKindCode, string> = {
@@ -101,4 +102,19 @@ export function previewLines(preview: RestorePreviewResponse): string[] {
     `학기: ${terms}`,
     `회원 ${preview.memberCount}명, 신청 ${preview.applicationCount}건`,
   ];
+}
+
+/** 지금 백업 완료 토스트 문구. */
+export function backupCreatedToast(takenAt: string): ToastMessage {
+  return {
+    title: "백업 완료",
+    detail: formatHostDateTime(takenAt),
+  };
+}
+
+/** 두 번째 위치 변경·끄기 완료 토스트 문구(용어집: 두 번째 위치). */
+export function secondLocationToast(turnedOn: boolean): ToastMessage {
+  return {
+    title: turnedOn ? "두 번째 위치 변경" : "두 번째 위치 끔",
+  };
 }

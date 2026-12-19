@@ -49,6 +49,7 @@ export function LotteryBoard({
   onShufflingChange,
   onClosed,
 }: LotteryBoardProps) {
+  const title = courseName(course);
   const {
     lottery,
     shown,
@@ -56,13 +57,11 @@ export function LotteryBoard({
     switching,
     asking,
     setAsking,
-    error,
     draw,
     close,
     start,
-  } = useLotteryBoard(termId, course.id, onShufflingChange);
+  } = useLotteryBoard(termId, course.id, title, onShufflingChange);
   const cancelAskRef = useRef<HTMLButtonElement>(null);
-  const title = courseName(course);
   const busy = draw.isPending || close.isPending || switching;
 
   if (lottery.isPending) {
@@ -159,7 +158,7 @@ export function LotteryBoard({
                       busy={draw.isPending}
                       busyLabel="뽑는 중…"
                       disabled={switching}
-                      onClick={() => draw.mutate()}
+                      onClick={() => draw.mutate(course.id)}
                     >
                       멈춤
                     </Button>
@@ -229,12 +228,6 @@ export function LotteryBoard({
             </div>
           )}
         </div>
-
-        {error && (
-          <div className={styles.alertWrap}>
-            <NoticeBanner tone="error" message={error} />
-          </div>
-        )}
 
         {buttons === "overCapacity" && (
           <div className={styles.alertWrap}>
@@ -358,7 +351,7 @@ export function LotteryBoard({
               busy={close.isPending}
               busyLabel="마감하는 중…"
               onClick={() =>
-                close.mutate(undefined, {
+                close.mutate(course.id, {
                   onSuccess: () => onClosed?.(),
                 })
               }

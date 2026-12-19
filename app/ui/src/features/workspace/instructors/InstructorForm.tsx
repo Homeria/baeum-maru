@@ -6,13 +6,17 @@ import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { TextField } from "../../../components/ui/TextField";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { createInstructor, deleteInstructor, updateInstructor } from "./api";
 import {
   EMPTY_INSTRUCTOR_FORM,
   INSTRUCTOR_MEMO_MAX_LENGTH,
   firstErrorField,
+  instructorCreatedToast,
+  instructorDeletedToast,
   instructorFormErrorsFrom,
   instructorFormValuesFrom,
+  instructorUpdatedToast,
   toInstructorRequest,
   type InstructorField,
   type InstructorFormErrors,
@@ -25,9 +29,9 @@ export interface InstructorFormProps {
   /** 고칠 강사. 없으면 새 강사 등록. */
   editing?: InstructorResponse;
   /** 저장이나 등록을 끝낸 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
-  onSaved: (notice: string) => void;
+  onSaved: (notice: ToastMessage) => void;
   /** 강사를 지운 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
-  onDeleted?: (notice: string) => void;
+  onDeleted?: (notice: ToastMessage) => void;
   /** 저장하지 않고 대화상자를 닫는다. */
   onClose: () => void;
 }
@@ -42,9 +46,9 @@ export function InstructorForm({
   const formId = useId();
   const memoId = useId();
   const queryClient = useQueryClient();
-  const initialValues = editing
-    ? instructorFormValuesFrom(editing)
-    : EMPTY_INSTRUCTOR_FORM;
+  const [initialValues] = useState<InstructorFormValues>(() =>
+    editing ? instructorFormValuesFrom(editing) : EMPTY_INSTRUCTOR_FORM,
+  );
   const [values, setValues] = useState<InstructorFormValues>(
     () => initialValues,
   );
@@ -74,16 +78,20 @@ export function InstructorForm({
     mutationFn: (nextValues: InstructorFormValues) => {
       const request = toInstructorRequest(nextValues);
       return editing
-        ? updateInstructor(editing.id, request).then((saved) => saved.name)
-        : createInstructor(request).then(() => request.name.trim());
+        ? updateInstructor(editing.id, request).then(() => undefined)
+        : createInstructor(request).then(() => undefined);
     },
-    onSuccess: (name) => {
+    onSuccess: (_, nextValues) => {
       void queryClient.invalidateQueries({ queryKey: ["instructors"] });
       if (editing) {
         void queryClient.invalidateQueries({ queryKey: ["courses"] });
       }
       setErrors(NO_FORM_ERRORS);
-      onSaved(editing ? `저장했습니다: ${name}` : `등록했습니다: ${name}`);
+      onSaved(
+        editing
+          ? instructorUpdatedToast(initialValues, nextValues)
+          : instructorCreatedToast(nextValues),
+      );
     },
     onError: showErrors,
   });
@@ -94,7 +102,9 @@ export function InstructorForm({
       setConfirmingDelete(false);
       void queryClient.invalidateQueries({ queryKey: ["instructors"] });
       void queryClient.invalidateQueries({ queryKey: ["courses"] });
-      (onDeleted ?? onSaved)(`지웠습니다: ${editing?.name ?? ""}`);
+      if (editing) {
+        (onDeleted ?? onSaved)(instructorDeletedToast(editing.name));
+      }
     },
     onError: (error) => {
       setConfirmingDelete(false);

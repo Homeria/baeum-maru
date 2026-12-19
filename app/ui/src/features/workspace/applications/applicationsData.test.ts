@@ -5,7 +5,7 @@ import {
   additionalLabel,
   isTermEnded,
   priorityRequests,
-  submittedNotice,
+  splitSubmittedNotices,
   toggleChoice,
   toggleId,
   togglePriority,
@@ -140,8 +140,9 @@ describe("추가 신청 (BR-X1, BR-X2)", () => {
     expect(isTermEnded(term, "2027-07-01")).toBe(true);
   });
 
-  test("보통 신청은 건수, 추가 신청은 강좌마다 결과를 알린다", () => {
-    const lines = submittedNotice(
+  test("보통 신청은 건수, 추가 신청은 강좌마다 결과를 1번 문구로 묶어 알린다", () => {
+    const split = splitSubmittedNotices(
+      "홍길동",
       [
         { id: 10, courseId: 2, additional: null },
         { id: 11, courseId: 1, additional: waitlisted(4) },
@@ -150,18 +151,80 @@ describe("추가 신청 (BR-X1, BR-X2)", () => {
       courses,
     );
 
-    expect(lines).toEqual(["1건 신청했습니다", "요가: 추가 신청, 대기 4번째"]);
+    expect(split).toEqual({
+      auto: {
+        title: "신청",
+        detail: "홍길동 · 강좌 1개 · 요가 → 대기 4번째",
+      },
+      modal: null,
+    });
+
+    // 추가 신청만 있으면 제목이 '추가 신청'이다
+    expect(
+      splitSubmittedNotices(
+        "홍길동",
+        [{ id: 12, courseId: 1, additional: { kind: "selected" } }],
+        new Map([[1, { kind: "selected" } as const]]),
+        courses,
+      ),
+    ).toEqual({
+      auto: {
+        title: "추가 신청",
+        detail: "홍길동 · 요가 → 바로 당첨",
+      },
+      modal: null,
+    });
   });
 
-  test("바로 당첨으로 보았는데 대기로 받았으면 자리가 찼다고 알린다", () => {
-    const lines = submittedNotice(
-      [{ id: 11, courseId: 1, additional: waitlisted(1) }],
+  test("바로 당첨으로 보았는데 대기로 받았으면 여러 강좌라도 알림 모달 하나로 모은다", () => {
+    const split = splitSubmittedNotices(
+      "홍길동",
+      [
+        { id: 11, courseId: 1, additional: waitlisted(1) },
+        { id: 12, courseId: 2, additional: waitlisted(3) },
+      ],
+      new Map([
+        [1, { kind: "selected" } as const],
+        [2, { kind: "selected" } as const],
+      ]),
+      courses,
+    );
+
+    expect(split).toEqual({
+      auto: null,
+      modal: {
+        tone: "info",
+        title: "대기로 접수",
+        subject: "홍길동",
+        items: [
+          { course: "요가", value: "대기 1번째" },
+          { course: "한글교실", value: "대기 3번째" },
+        ],
+        note: "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요.",
+      },
+    });
+  });
+
+  test("보통 신청과 동시 마감 대기 전환이 섞이면 알약 없이 모달 하나에 모두 담는다", () => {
+    const split = splitSubmittedNotices(
+      "홍길동",
+      [
+        { id: 10, courseId: 2, additional: null },
+        { id: 11, courseId: 1, additional: waitlisted(2) },
+      ],
       new Map([[1, { kind: "selected" } as const]]),
       courses,
     );
 
-    expect(lines).toEqual([
-      "요가: 자리가 방금 찼습니다. 대기 1번째로 받았습니다",
-    ]);
+    expect(split).toEqual({
+      auto: null,
+      modal: {
+        tone: "info",
+        title: "대기로 접수",
+        subject: "홍길동",
+        items: [{ course: "요가", value: "대기 2번째" }],
+        note: "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요. 그 밖에 강좌 1개 신청.",
+      },
+    });
   });
 });

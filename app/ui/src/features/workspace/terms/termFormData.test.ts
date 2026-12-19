@@ -6,6 +6,8 @@ import {
   defaultConfirmationRequired,
   defaultTermSettings,
   matchesTermFilter,
+  termCreatedToast,
+  termDeletedToast,
   termFormErrorsFrom,
   termFormValuesFrom,
   termPeriodLabel,
@@ -13,6 +15,7 @@ import {
   termSettingsSummary,
   termShortPeriodLabel,
   termStatus,
+  termUpdatedToast,
   toTermRequest,
   validateMaxApplications,
 } from "./termFormData";
@@ -276,5 +279,38 @@ describe("termFormErrorsFrom", () => {
     const error = new HostError(409, message, "TERM_IN_USE", "BR-T5");
 
     expect(termFormErrorsFrom(error)).toEqual({ fields: {}, form: message });
+  });
+});
+
+describe("학기 토스트 문구", () => {
+  test("등록·수정·삭제 문구를 규칙대로 만든다", () => {
+    const base = {
+      name: "2027년 1학기",
+      startsOn: "2027-03-01",
+      endsOn: "2027-06-30",
+      confirmationRequired: false,
+      timeOverlapRule: true,
+      sameSubjectRule: true,
+      maxApplications: "",
+    };
+
+    expect(termCreatedToast(base)).toEqual({
+      title: "학기 등록",
+      detail: "2027년 1학기 · 2027-03-01 ~ 2027-06-30",
+    });
+    expect(
+      termUpdatedToast(base, {
+        ...base,
+        confirmationRequired: true,
+        maxApplications: "4",
+      }),
+    ).toEqual({
+      title: "학기 수정",
+      detail: "2027년 1학기 · 최대 신청 개수 제한 없음 → 4개 · 확정 받기 켬",
+    });
+    expect(termDeletedToast("2027년 1학기")).toEqual({
+      title: "학기 삭제",
+      detail: "2027년 1학기",
+    });
   });
 });

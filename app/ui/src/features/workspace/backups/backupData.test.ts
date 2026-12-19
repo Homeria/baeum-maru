@@ -1,10 +1,12 @@
 import { describe, expect, test } from "vitest";
 import type { SecondLocationResponse } from "../../../api/generated/SecondLocationResponse";
 import {
+  backupCreatedToast,
   formatSize,
   kindText,
   previewLines,
   restoreOutcomeText,
+  secondLocationToast,
   secondLocationWarning,
 } from "./backupData";
 
@@ -124,5 +126,16 @@ describe("restoreOutcomeText", () => {
     expect(
       restoreOutcomeText({ at: "2026-11-23T10:00:00", restored: false }),
     ).toContain("그 전 데이터를 그대로 쓰고 있습니다");
+  });
+});
+
+describe("백업 토스트 문구", () => {
+  test("백업 완료와 두 번째 위치 변경·끄기 문구를 규칙대로 만든다", () => {
+    expect(backupCreatedToast("2026-11-23T10:00:00")).toEqual({
+      title: "백업 완료",
+      detail: "2026-11-23 10:00",
+    });
+    expect(secondLocationToast(true)).toEqual({ title: "두 번째 위치 변경" });
+    expect(secondLocationToast(false)).toEqual({ title: "두 번째 위치 끔" });
   });
 });

@@ -8,12 +8,16 @@ import { Button } from "../../../components/ui/Button";
 import { Checkbox } from "../../../components/ui/Checkbox";
 import { DateField } from "../../../components/ui/DateField";
 import { TextField } from "../../../components/ui/TextField";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { createTerm, deleteTerm, updateTerm } from "./api";
 import {
   emptyTermForm,
   firstErrorField,
+  termCreatedToast,
+  termDeletedToast,
   termFormErrorsFrom,
   termFormValuesFrom,
+  termUpdatedToast,
   toTermRequest,
   type TermField,
   type TermFormErrors,
@@ -128,9 +132,9 @@ export interface TermFormProps {
   /** 새 학기를 만들 때 미리 채울 학기 설정. 보통 최근 학기 값을 넘긴다. */
   defaultSettings?: Partial<TermSettings>;
   /** 저장했다. `id`는 저장한 학기, `notice`는 보여 줄 알림. */
-  onSaved: (id: number, notice: string) => void;
+  onSaved: (id: number, notice: ToastMessage) => void;
   /** 지웠다. 고칠 때만 부른다. */
-  onDeleted?: (notice: string) => void;
+  onDeleted?: (notice: ToastMessage) => void;
   /** 그만둔다. 없으면 "취소"를 보여 주지 않는다 (학기가 하나도 없을 때). */
   onCancel?: () => void;
   /** 대화상자 안에서 열릴 때 처음 초점을 둘 이름 칸 참조. */
@@ -147,9 +151,10 @@ export function TermForm({
   nameInputRef,
 }: TermFormProps) {
   const queryClient = useQueryClient();
-  const [values, setValues] = useState<TermFormValues>(() =>
+  const [initialValues] = useState<TermFormValues>(() =>
     editing ? termFormValuesFrom(editing) : emptyTermForm(defaultSettings),
   );
+  const [values, setValues] = useState<TermFormValues>(() => initialValues);
   const [errors, setErrors] = useState<TermFormErrors>(NO_FORM_ERRORS);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const cancelDeleteRef = useRef<HTMLButtonElement>(null);
@@ -170,15 +175,17 @@ export function TermForm({
     mutationFn: (nextValues: TermFormValues) => {
       const request = toTermRequest(nextValues);
       return editing
-        ? updateTerm(editing.id, request)
-        : createTerm(request).then(({ id }) => ({
-            id,
-            name: request.name.trim(),
-          }));
+        ? updateTerm(editing.id, request).then((saved) => saved.id)
+        : createTerm(request).then(({ id }) => id);
     },
-    onSuccess: ({ id, name }) => {
+    onSuccess: (id, nextValues) => {
       void queryClient.invalidateQueries({ queryKey: ["terms"] });
-      onSaved(id, editing ? `저장했습니다: ${name}` : `등록했습니다: ${name}`);
+      onSaved(
+        id,
+        editing
+          ? termUpdatedToast(initialValues, nextValues)
+          : termCreatedToast(nextValues),
+      );
     },
     onError: showErrors,
   });
@@ -188,7 +195,9 @@ export function TermForm({
     onSuccess: () => {
       setConfirmingDelete(false);
       void queryClient.invalidateQueries({ queryKey: ["terms"] });
-      onDeleted?.(`지웠습니다: ${editing?.name ?? ""}`);
+      if (editing) {
+        onDeleted?.(termDeletedToast(editing.name));
+      }
     },
     onError: (error) => {
       setConfirmingDelete(false);

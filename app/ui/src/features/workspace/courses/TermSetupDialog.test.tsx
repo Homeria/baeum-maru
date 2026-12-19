@@ -5,6 +5,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { HostError } from "../../../api/client";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { createTermSetup, listCourses } from "./api";
 import { TermSetupDialog } from "./TermSetupDialog";
 
@@ -108,7 +109,7 @@ function renderDialog(
   options: {
     showBuilding?: boolean;
     instructorLabels?: ReadonlyMap<number, string>;
-    onCompleted?: (termId: number, notice: string) => void;
+    onCompleted?: (termId: number, notice: ToastMessage) => void;
     onCancel?: () => void;
   } = {},
 ) {
@@ -210,10 +211,10 @@ test("3단계를 거쳐 새 학기와 고른 지난 학기 강좌를 함께 저�
     fromTermId: TERM_RECENT.id,
     courseIds: [COURSE_A.id],
   });
-  expect(onCompleted).toHaveBeenCalledWith(
-    3,
-    "준비했습니다: 2027년 2학기 (강좌 1개 가져옴)",
-  );
+  expect(onCompleted).toHaveBeenCalledWith(3, {
+    title: "새 학기 준비",
+    detail: "2027년 2학기 · 강좌 1개 가져옴",
+  });
 });
 
 test("가져올 학기를 바꾸거나 가져오지 않기를 고를 수 있다", async () => {
@@ -305,7 +306,10 @@ test("지난 학기가 없으면 강좌 가져오기 단계를 건너뛴다", as
     fromTermId: null,
     courseIds: [],
   });
-  expect(onCompleted).toHaveBeenCalledWith(1, "등록했습니다: 2027년 1학기");
+  expect(onCompleted).toHaveBeenCalledWith(1, {
+    title: "학기 등록",
+    detail: "2027년 1학기 · 2027-03-02 ~ 2027-06-30",
+  });
 });
 
 test("1단계 선검증으로 빈 칸·기간 순서·이름 겹침을 바로 잡는다", async () => {

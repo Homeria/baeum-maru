@@ -4,7 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { setSession, type Session } from "../../../api/session";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
 import { createTerm, deleteTerm, listTerms, updateTerm } from "./api";
+import { TermBar } from "./TermBar";
 import { TermsPage } from "./TermsPage";
 
 vi.mock("./api", () => ({
@@ -63,7 +65,9 @@ function renderPage(
   });
   return render(
     <QueryClientProvider client={client}>
-      <TermsPage today="2026-07-15" onStartSetup={onStartSetup} />
+      <ToastProvider>
+        <TermsPage today="2026-07-15" onStartSetup={onStartSetup} />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -132,6 +136,16 @@ test("학기 고치기 대화상자에서 설정을 저장하고 강좌 없는 �
     sameSubjectRule: true,
     maxApplications: 4,
   });
+  const statusRegion = screen.getByRole("status");
+  expect(
+    await within(statusRegion).findByText("학기 수정"),
+  ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent(
+    "학기 수정 2026년 3학기 · 확정 받기 끔",
+  );
+  expect(
+    within(statusRegion).queryByRole("button", { name: "닫기" }),
+  ).not.toBeInTheDocument();
 
   await user.click(editButtons[2]);
   const deleteDialog = screen.getByRole("dialog", { name: "학기 고치기" });
@@ -143,6 +157,39 @@ test("학기 고치기 대화상자에서 설정을 저장하고 강좌 없는 �
   });
   await user.click(within(confirm).getByRole("button", { name: "삭제" }));
   expect(deleteTerm).toHaveBeenCalledWith(1, expect.anything());
+  expect(
+    await within(statusRegion).findByText("학기 삭제"),
+  ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent("학기 삭제 2026년 1학기");
+});
+
+test("TermBar에서 학기를 고치면 1번 완료 토스트를 띄운다", async () => {
+  const user = userEvent.setup();
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const onSelect = vi.fn();
+  render(
+    <QueryClientProvider client={client}>
+      <ToastProvider>
+        <TermBar terms={TERMS} current={TERMS[0]} onSelect={onSelect} canEdit />
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+
+  await user.click(screen.getByRole("button", { name: "학기 고치기" }));
+  const dialog = screen.getByRole("dialog", { name: "학기 고치기" });
+  await user.click(within(dialog).getByRole("button", { name: "학기 저장" }));
+
+  const statusRegion = screen.getByRole("status");
+  expect(
+    await within(statusRegion).findByText("학기 수정"),
+  ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent(
+    "학기 수정 2026년 3학기 · 바뀐 내용 없음",
+  );
+  expect(within(statusRegion).queryByRole("button")).not.toBeInTheDocument();
+  expect(onSelect).toHaveBeenCalledWith(3);
 });
 
 test("조회 전용 역할에게는 추가·고치기 버튼을 숨긴다", async () => {

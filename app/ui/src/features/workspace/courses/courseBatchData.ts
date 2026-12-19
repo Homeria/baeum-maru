@@ -4,6 +4,7 @@ import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { RoomResponse } from "../../../api/generated/RoomResponse";
 import type { ScheduleResponse } from "../../../api/generated/ScheduleResponse";
 import {
+  courseAddedToast,
   courseName,
   findRoomScheduleConflicts,
   toCourseRequest,
@@ -11,6 +12,7 @@ import {
   type RoomScheduleCheck,
   type ScheduleRowValues,
 } from "./courseFormData";
+import { joinToastParts, type ToastMessage } from "../../../lib/toastMessage";
 
 /** 한 번에 추가할 수 있는 최대 강좌 수. 서버 제한(1~50개)과 같다. */
 export const COURSE_BATCH_MAX = 50;
@@ -386,4 +388,18 @@ export function summarizeBatchErrors(
   }
 
   return { errorRowNumbers, totalFieldErrors };
+}
+
+/** 강좌 배치 추가 완료 토스트 문구. 1개면 단건 형식, 2개 이상이면 과목과 개수로 요약한다. */
+export function coursesBatchAddedToast(
+  subjectName: string,
+  rows: readonly CourseBatchRowValues[],
+): ToastMessage {
+  if (rows.length === 1) {
+    return courseAddedToast(subjectName, rows[0]);
+  }
+  return {
+    title: "강좌 추가",
+    detail: joinToastParts([subjectName, `${rows.length}개`]),
+  };
 }

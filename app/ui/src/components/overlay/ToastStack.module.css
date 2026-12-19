@@ -1,0 +1,52 @@
+/* 완료 알림: 창 아래 가운데 작은 알약. 클릭을 통과시켜 밑 버튼이 그대로 눌린다 */
+.pillViewport {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 20px;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  padding-inline: var(--space-5);
+  pointer-events: none;
+}
+
+.pillLifted {
+  inset-block-end: 88px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: fit-content;
+  max-inline-size: min(480px, calc(100vw - 40px));
+  padding: 10px var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--color-bar);
+  color: var(--color-bg);
+  box-shadow: 0 8px 24px rgba(26, 43, 69, 0.2);
+  pointer-events: none;
+}
+
+.pillIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--color-bar-ok);
+}
+
+.pillMessage {
+  margin: 0;
+  min-inline-size: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  line-height: 1.45;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.pillTitle {
+  font-weight: var(--font-weight-bold);
+}

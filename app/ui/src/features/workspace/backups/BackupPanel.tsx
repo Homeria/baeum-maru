@@ -4,6 +4,7 @@ import { pickBackupFile } from "../../../api/appCommands";
 import type { BackupResponse } from "../../../api/generated/BackupResponse";
 import type { RestorePreviewResponse } from "../../../api/generated/RestorePreviewResponse";
 import { pickFolder } from "../../../api/pickFolder";
+import { useToast } from "../../../components/overlay/useToast";
 import { Card } from "../../../components/surface/Card";
 import {
   DataTable,
@@ -14,6 +15,7 @@ import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { StatusPill } from "../../../components/ui/StatusPill";
 import { formatHostDateTime } from "../../../lib/dates";
+import { failureModal } from "../../../lib/toastMessage";
 import { HandoverDialog } from "../../gate/handover";
 import {
   createBackup,
@@ -24,9 +26,11 @@ import {
 } from "./api";
 import {
   BACKUP_KIND_LABELS,
+  backupCreatedToast,
   formatSize,
   kindText,
   restoreOutcomeText,
+  secondLocationToast,
   secondLocationWarning,
 } from "./backupData";
 import styles from "./BackupPanel.module.css";
@@ -40,8 +44,8 @@ const QUERY_KEY = ["backups"] as const;
  * 백업 목록·지금 백업·복원, 두 번째 위치 카드, 분리된 위험 영역(호스트 넘기기, BR-H1)으로 나눈다.
  */
 export function BackupPanel() {
+  const toast = useToast();
   const queryClient = useQueryClient();
-  const [notice, setNotice] = useState<string | null>(null);
   const [restoring, setRestoring] = useState<{
     source: RestoreSource;
     preview: RestorePreviewResponse;
@@ -57,8 +61,11 @@ export function BackupPanel() {
   const backupNow = useMutation({
     mutationFn: createBackup,
     onSuccess: async (created) => {
-      setNotice(`백업했습니다 (${formatHostDateTime(created.takenAt)})`);
+      toast.ok(backupCreatedToast(created.takenAt));
       await refresh();
+    },
+    onError: (failure) => {
+      toast.modal(failureModal("백업 실패", failure.message));
     },
   });
 
@@ -75,12 +82,11 @@ export function BackupPanel() {
       if (changed === null) {
         return;
       }
-      setNotice(
-        changed.path === null
-          ? "두 번째 위치를 껐습니다"
-          : "두 번째 위치를 바꿨습니다",
-      );
+      toast.ok(secondLocationToast(changed.path !== null));
       await refresh();
+    },
+    onError: (failure) => {
+      toast.modal(failureModal("두 번째 위치 변경 실패", failure.message));
     },
   });
 
@@ -101,6 +107,15 @@ export function BackupPanel() {
       if (found !== null) {
         setRestoring(found);
       }
+    },
+    onError: (failure, source) => {
+      const subject =
+        source === "pick"
+          ? undefined
+          : "fileName" in source
+            ? source.fileName
+            : source.path;
+      toast.modal(failureModal("백업 확인 실패", failure.message, { subject }));
     },
   });
 
@@ -124,7 +139,6 @@ export function BackupPanel() {
   const onHost = second.changeable;
   const busy =
     backupNow.isPending || changeSecond.isPending || preview.isPending;
-  const failure = backupNow.error ?? changeSecond.error ?? preview.error;
 
   const latestBackup = data.items[0] ?? null;
 
@@ -178,7 +192,6 @@ export function BackupPanel() {
           disabled={busy}
           aria-label={`${formatHostDateTime(item.takenAt)} ${kindText(item)} 백업으로 복원`}
           onClick={() => {
-            setNotice(null);
             preview.mutate({ fileName: item.fileName });
           }}
         >
@@ -205,10 +218,6 @@ export function BackupPanel() {
       {secondWarning !== null && (
         <NoticeBanner tone="error" message={secondWarning} />
       )}
-      {failure !== null && (
-        <NoticeBanner tone="error" message={failure.message} />
-      )}
-      {failure === null && notice !== null && <NoticeBanner message={notice} />}
 
       <Card padding="none">
         <div className={styles.toolbar}>
@@ -242,7 +251,6 @@ export function BackupPanel() {
                 variant="secondary"
                 disabled={busy}
                 onClick={() => {
-                  setNotice(null);
                   preview.mutate("pick");
                 }}
               >
@@ -255,7 +263,6 @@ export function BackupPanel() {
               busyLabel="백업하는 중…"
               disabled={changeSecond.isPending || preview.isPending}
               onClick={() => {
-                setNotice(null);
                 backupNow.mutate();
               }}
             >
@@ -353,7 +360,6 @@ export function BackupPanel() {
                 variant="danger"
                 disabled={busy}
                 onClick={() => {
-                  setNotice(null);
                   setHandingOver(true);
                 }}
               >

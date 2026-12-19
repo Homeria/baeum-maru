@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { NoticeBanner } from "../../../components/surface/NoticeBanner";
+import { useToast } from "../../../components/overlay/useToast";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { useCan } from "../../gate/auth";
 import { listInstructors } from "./api";
 import { InstructorForm } from "./InstructorForm";
@@ -27,12 +28,12 @@ export interface InstructorsPageProps {
 export function InstructorsPage({
   termCourseSummary,
 }: InstructorsPageProps = {}) {
+  const toast = useToast();
   const instructors = useQuery({
     queryKey: ["instructors"],
     queryFn: listInstructors,
   });
   const [drawer, setDrawer] = useState<InstructorDrawerState>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const canEdit = useCan("editReferenceData");
 
   const selectedId = drawer?.mode === "edit" ? drawer.id : null;
@@ -41,25 +42,22 @@ export function InstructorsPage({
       (instructor) => instructor.id === selectedId,
     ) ?? null;
 
-  const finish = (nextNotice: string) => {
-    setNotice(nextNotice);
+  const finish = (nextNotice: ToastMessage) => {
+    toast.ok(nextNotice);
     setDrawer(null);
   };
 
   return (
     <div className={styles.page}>
-      {notice && <NoticeBanner message={notice} />}
       <InstructorList
         instructors={instructors}
         selectedId={selectedId}
         canEdit={canEdit}
         termCourseSummary={termCourseSummary}
         onSelect={(id) => {
-          setNotice(null);
           setDrawer({ mode: "edit", id });
         }}
         onCreate={() => {
-          setNotice(null);
           setDrawer({ mode: "create" });
         }}
       />

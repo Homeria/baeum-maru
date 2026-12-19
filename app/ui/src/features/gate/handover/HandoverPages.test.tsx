@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { changeRunMode } from "../../../api/runMode";
@@ -37,7 +38,9 @@ function renderWithQuery(ui: React.ReactNode) {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+    <QueryClientProvider client={client}>
+      <ToastProvider>{ui}</ToastProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -56,14 +59,68 @@ test("HandingOverPage는 넘기기 파일 내용을 보여 주고 미저장 안�
   expect(await screen.findByText(/회원 50명/)).toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "넘기기 파일 저장" }));
-  expect(await screen.findByRole("status")).toHaveTextContent(
-    "저장하지 않았습니다",
-  );
+  const cancelModal = await screen.findByRole("alertdialog", {
+    name: "넘기기 파일 저장 취소",
+  });
+  expect(
+    within(cancelModal).getByText("저장하지 않았습니다."),
+  ).toBeInTheDocument();
+  expect(
+    within(cancelModal).getByText("다시 저장하거나 넘기지 않고 돌아가 주세요."),
+  ).toBeInTheDocument();
+  await user.click(within(cancelModal).getByRole("button", { name: "확인" }));
+  expect(
+    screen.queryByRole("alertdialog", { name: "넘기기 파일 저장 취소" }),
+  ).not.toBeInTheDocument();
 
   await user.click(
     screen.getByRole("button", { name: "넘기지 않고 돌아가기" }),
   );
   expect(abortHandover).toHaveBeenCalledTimes(1);
+});
+
+test("HandingOverPage의 저장·돌아가기 실패는 실패 모달로 띄우고 확인 뒤 재시도한다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(handoverFile).mockResolvedValue({
+    termNames: ["2026년 4분기"],
+    memberCount: 50,
+    applicationCount: 120,
+  });
+  vi.mocked(saveHandoverFile)
+    .mockRejectedValueOnce(new Error("USB에 쓸 수 없습니다"))
+    .mockResolvedValueOnce(true);
+  vi.mocked(abortHandover)
+    .mockRejectedValueOnce(new Error("돌아가지 못했습니다"))
+    .mockResolvedValueOnce(undefined);
+
+  renderWithQuery(<HandingOverPage />);
+  expect(await screen.findByText(/회원 50명/)).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "넘기기 파일 저장" }));
+  let errorModal = await screen.findByRole("alertdialog", {
+    name: "넘기기 파일 저장 실패",
+  });
+  expect(
+    within(errorModal).getByText("USB에 쓸 수 없습니다"),
+  ).toBeInTheDocument();
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
+  await user.click(screen.getByRole("button", { name: "넘기기 파일 저장" }));
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+
+  await user.click(
+    screen.getByRole("button", { name: "넘기지 않고 돌아가기" }),
+  );
+  errorModal = await screen.findByRole("alertdialog", {
+    name: "호스트 넘기기 취소 실패",
+  });
+  expect(
+    within(errorModal).getByText("돌아가지 못했습니다"),
+  ).toBeInTheDocument();
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
+  await user.click(
+    screen.getByRole("button", { name: "넘기지 않고 돌아가기" }),
+  );
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 });
 
 test("HandedOverPage는 넘기기 취소 대화상자와 접속 모드 전환 확인 창을 연다", async () => {

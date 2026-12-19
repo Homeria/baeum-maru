@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import type { TermResponse } from "../../../api/generated/TermResponse";
+import { useToast } from "../../../components/overlay/useToast";
 import { Card } from "../../../components/surface/Card";
-import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import {
   StatusPill,
@@ -32,9 +32,6 @@ export interface TermBarProps {
   current: TermResponse;
   /** 다른 학기를 골랐다. 새로 등록한 학기도 이것으로 고른다. */
   onSelect: (id: number) => void;
-  /** 보여 줄 알림. 예: "등록했습니다: 2027년 2학기" */
-  notice: string | null;
-  onNotice: (notice: string | null) => void;
   /** 학기를 바꿀 수 있는 역할인지 (BR-K3). 아니면 고치기·새 학기 버튼을 숨긴다. */
   canEdit: boolean;
   /** 새 학기 준비 마법사를 여는 동작. 넘기면 [새 학기] 대신 [새 학기 준비]를 보여 준다. */
@@ -56,8 +53,6 @@ export function TermBar({
   terms,
   current,
   onSelect,
-  notice,
-  onNotice,
   canEdit,
   onStartSetup,
   showActions = true,
@@ -65,11 +60,11 @@ export function TermBar({
   summary,
   actions,
 }: TermBarProps) {
+  const toast = useToast();
   const [dialog, setDialog] = useState<"new" | "edit" | null>(null);
   const selectId = useId();
 
   const open = (next: "new" | "edit") => {
-    onNotice(null);
     setDialog(next);
   };
 
@@ -95,7 +90,6 @@ export function TermBar({
               className={styles.select}
               value={current.id}
               onChange={(event) => {
-                onNotice(null);
                 onSelect(Number(event.target.value));
               }}
             >
@@ -147,7 +141,6 @@ export function TermBar({
                     variant="secondary"
                     onClick={() => {
                       if (onStartSetup) {
-                        onNotice(null);
                         onStartSetup();
                         return;
                       }
@@ -163,8 +156,6 @@ export function TermBar({
         </div>
       </Card>
 
-      {notice && <NoticeBanner message={notice} />}
-
       {showActions && dialog && (
         <TermDialog
           // 등록과 고치기를 오가면 칸을 새로 만듦
@@ -175,12 +166,12 @@ export function TermBar({
           }
           onSaved={(id, next) => {
             setDialog(null);
-            onNotice(next);
+            toast.ok(next);
             onSelect(id);
           }}
           onDeleted={(next) => {
             setDialog(null);
-            onNotice(next);
+            toast.ok(next);
           }}
           onCancel={() => setDialog(null)}
         />
