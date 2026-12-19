@@ -661,3 +661,55 @@ test("정원 이하 강좌에서 전원 당첨 요청 중 다른 강좌로 옮�
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(screen.getByRole("alert")).toBeEmptyDOMElement();
 });
+
+test("추첨과 선발 마감 실패는 재시도하거나 다른 강좌로 옮길 때 지워진다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(runLottery)
+    .mockRejectedValueOnce(new Error("추첨할 수 없습니다"))
+    .mockResolvedValueOnce(AFTER_DRAW);
+  vi.mocked(closeSelection)
+    .mockRejectedValueOnce(new Error("마감할 수 없습니다"))
+    .mockRejectedValueOnce(new Error("마감에 다시 실패했습니다"));
+
+  renderPage(true);
+  const alertRegion = screen.getByRole("alert");
+
+  // 추첨 실패 -> 같은 강좌에서 다시 추첨해 성공하면 앞 실패가 지워진다
+  await user.click(await screen.findByRole("button", { name: "추첨 시작" }));
+  await user.click(screen.getByRole("button", { name: "멈춤" }));
+  expect(
+    await within(alertRegion).findByText("추첨할 수 없습니다"),
+  ).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "추첨 시작" }));
+  expect(alertRegion).toBeEmptyDOMElement();
+  await user.click(screen.getByRole("button", { name: "멈춤" }));
+  expect(
+    await screen.findByRole("button", { name: "선발 마감" }),
+  ).toBeEnabled();
+
+  // 선발 마감 실패 -> 재시도 시 앞 실패가 새 실패로 교체되고, 다른 강좌로 옮기면 지워진다
+  await user.click(screen.getByRole("button", { name: "선발 마감" }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: "선발 마감",
+    }),
+  );
+  expect(
+    await within(alertRegion).findByText("마감할 수 없습니다"),
+  ).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "선발 마감" }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: "선발 마감",
+    }),
+  );
+  expect(
+    await within(alertRegion).findByText("마감에 다시 실패했습니다"),
+  ).toBeInTheDocument();
+  expect(alertRegion).not.toHaveTextContent("마감할 수 없습니다");
+
+  await user.click(screen.getByRole("tab", { name: "선발 마감 (1)" }));
+  expect(alertRegion).toBeEmptyDOMElement();
+});

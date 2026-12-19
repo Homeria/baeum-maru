@@ -403,3 +403,67 @@ test("임시 직원에게는 우선 배정 선택기를 숨기고 입력 비우�
     screen.getByRole("button", { name: /1번째 강좌 고르기/ }),
   ).toBeInTheDocument();
 });
+
+test("신규 접수 비회원 오류는 2번 오류 토스트로 띄우고 재시도 시 지우며, 자리 참 안내는 2번으로 분리한다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(submitIntake)
+    .mockRejectedValueOnce(
+      new HostError(422, "입력 값을 확인해 주세요", "INVALID_INPUT", null, [
+        { field: "courseIds", message: "신청할 수 없는 강좌가 있습니다" },
+      ]),
+    )
+    .mockResolvedValueOnce({
+      memberId: 20,
+      items: [
+        { id: 1, courseId: 100, additional: null },
+        {
+          id: 2,
+          courseId: 101,
+          additional: { kind: "waitlisted", waitlistNumber: 1 },
+        },
+      ],
+    });
+
+  renderPage("admin");
+  await user.type(await screen.findByLabelText(/회원번호/), "M040");
+  await user.type(screen.getByLabelText(/이름/), "최신규");
+  await user.type(screen.getByLabelText(/연락처/), "01011112222");
+  await user.click(
+    await screen.findByRole("button", { name: /1번째 강좌 고르기/ }),
+  );
+  await user.click(screen.getByRole("button", { name: /서예 초급 1반/ }));
+  await user.click(screen.getByRole("button", { name: /2번째 강좌 고르기/ }));
+  await user.click(screen.getByRole("button", { name: /요가/ }));
+
+  const toastRegion = screen.getByRole("region", { name: "알림" });
+  const alertRegion = within(toastRegion).getByRole("alert");
+  const statusRegion = within(toastRegion).getByRole("status");
+
+  await user.click(
+    screen.getByRole("button", { name: "회원 등록하고 신청하기" }),
+  );
+  expect(
+    await within(alertRegion).findByText("신청할 수 없는 강좌가 있습니다"),
+  ).toBeInTheDocument();
+
+  await user.click(
+    screen.getByRole("button", { name: "회원 등록하고 신청하기" }),
+  );
+  expect(
+    await within(statusRegion).findByText(
+      "최신규 (M040)님을 등록하고 1건 신청했습니다",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    within(statusRegion).getByText(
+      "요가: 자리가 방금 찼습니다. 대기 1번째로 받았습니다",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    within(statusRegion).getByRole("button", { name: "알림 닫기" }),
+  ).toBeInTheDocument();
+  expect(
+    within(statusRegion).getByRole("button", { name: "닫기" }),
+  ).toBeInTheDocument();
+  expect(alertRegion).toBeEmptyDOMElement();
+});

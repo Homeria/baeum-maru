@@ -736,8 +736,44 @@ test("확정 실패는 오류 토스트로 띄우고 다시 확정해 성공하�
 
   // 다시 확정을 시도해 성공하면 앞 실패 토스트가 지워지고 성공 토스트가 뜬다
   await user.click(confirmButton);
+  const statusRegion = screen.getByRole("status");
   expect(
-    await within(screen.getByRole("status")).findByText(/님을 확정했습니다/),
+    await within(statusRegion).findByText(/님을 확정했습니다/),
+  ).toBeInTheDocument();
+  expect(
+    within(statusRegion).getByRole("button", { name: "알림 닫기" }),
+  ).toBeInTheDocument();
+  expect(
+    within(statusRegion).queryByRole("button", { name: "닫기" }),
+  ).not.toBeInTheDocument();
+  expect(alertRegion).toBeEmptyDOMElement();
+});
+
+test("연락 결과 직접 버튼 실패는 2번 오류 토스트를 띄우고 다시 시도하면 앞 실패를 지운다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(recordContact)
+    .mockRejectedValueOnce(new Error("연락 결과를 저장하지 못했습니다"))
+    .mockResolvedValueOnce(undefined);
+
+  renderPage("admin");
+  const waitlisted = await screen.findByRole("region", { name: "대기자" });
+  const alertRegion = screen.getByRole("alert");
+  const statusRegion = screen.getByRole("status");
+
+  await user.click(
+    within(waitlisted).getByRole("button", { name: "연락 안 됨" }),
+  );
+  expect(
+    await within(alertRegion).findByText("연락 결과를 저장하지 못했습니다"),
+  ).toBeInTheDocument();
+
+  await user.click(
+    within(waitlisted).getByRole("button", { name: "연락 안 됨" }),
+  );
+  expect(
+    await within(statusRegion).findByText(
+      "이대기 님은 연락 안 됨으로 남겼습니다. 대기 그대로입니다.",
+    ),
   ).toBeInTheDocument();
   expect(alertRegion).toBeEmptyDOMElement();
 });

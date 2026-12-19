@@ -77,6 +77,13 @@ test("알림이 비어 있어도 alert·status 라이브 영역을 유지하고 
 
   fireEvent.click(screen.getByRole("button", { name: "성공 알림" }));
   expect(statusRegion).toHaveTextContent("저장했습니다");
+  // 1번 완료 토스트는 빠른 닫기(×)만 두고 수동 '닫기' 버튼은 두지 않는다
+  expect(
+    within(statusRegion).getByRole("button", { name: "알림 닫기" }),
+  ).toBeInTheDocument();
+  expect(
+    within(statusRegion).queryByRole("button", { name: "닫기" }),
+  ).not.toBeInTheDocument();
 
   act(() => {
     vi.advanceTimersByTime(TOAST_AUTO_DISMISS_MS - 100);
@@ -140,11 +147,11 @@ test("마우스 올림과 키보드 포커스 일시정지 이유를 따로 기�
   expect(statusRegion).toBeEmptyDOMElement();
 });
 
-test("마우스를 올린 채 ×로 닫아도 일시정지 기록이 남지 않아 다음 토스트가 정상 만료된다", () => {
+test("마우스와 포커스를 둔 채 ×로 닫아도 일시정지 기록이 지워져 같은 id의 다음 토스트가 정상 만료된다", () => {
   vi.useFakeTimers();
 
   render(
-    <ToastProvider>
+    <ToastProvider createId={() => "reused-id"}>
       <ToastTrigger />
     </ToastProvider>,
   );
@@ -156,12 +163,13 @@ test("마우스를 올린 채 ×로 닫아도 일시정지 기록이 남지 않�
   });
   const card = closeButton.closest("div[class]")?.parentElement as HTMLElement;
 
-  // mouseLeave 없이 바로 닫는다
+  // mouseLeave·blur 없이 바로 닫는다
   fireEvent.mouseEnter(card);
+  fireEvent.focus(closeButton);
   fireEvent.click(closeButton);
   expect(statusRegion).toBeEmptyDOMElement();
 
-  // 다시 띄우면 일시정지 없이 4초 뒤 닫힌다
+  // 같은 id로 다시 띄워도 이전 일시정지 기록이 남지 않아 4초 뒤 닫힌다
   fireEvent.click(screen.getByRole("button", { name: "성공 알림" }));
   expect(statusRegion).toHaveTextContent("저장했습니다");
   act(() => {
@@ -383,4 +391,51 @@ test("ToastScope는 canShow가 false일 때 범위 안의 새 토스트만 차�
 
   await user.click(screen.getByRole("button", { name: "외부 알림" }));
   expect(screen.getByRole("status")).toHaveTextContent("게이트 알림");
+});
+
+test("useToastLayout을 쓴 화면이 언마운트되면 참관 모드 위치와 배경 알림 숨김이 기본값으로 돌아간다", async () => {
+  const user = userEvent.setup();
+
+  function AudienceChild() {
+    useToastLayout({ liftForAudience: true, hideBackground: true });
+    return <p>공개 참관 중</p>;
+  }
+
+  function Harness() {
+    const [mounted, setMounted] = useState(true);
+    useGlobalToast({
+      id: "device-requests",
+      kind: "manual",
+      tone: "info",
+      badge: "기기 승인 요청",
+      category: "background",
+      message: "승인을 기다리는 기기가 1대 있습니다.",
+      onDismiss: () => undefined,
+    });
+    return (
+      <div>
+        {mounted && <AudienceChild />}
+        <button type="button" onClick={() => setMounted(false)}>
+          화면 종료
+        </button>
+      </div>
+    );
+  }
+
+  render(
+    <ToastProvider>
+      <Harness />
+    </ToastProvider>,
+  );
+
+  const region = screen.getByRole("region", { name: "알림" });
+  const statusRegion = screen.getByRole("status");
+  expect(region).toHaveAttribute("data-audience-lifted", "true");
+  expect(statusRegion).toBeEmptyDOMElement();
+
+  await user.click(screen.getByRole("button", { name: "화면 종료" }));
+  expect(region).not.toHaveAttribute("data-audience-lifted");
+  expect(statusRegion).toHaveTextContent(
+    "승인을 기다리는 기기가 1대 있습니다.",
+  );
 });

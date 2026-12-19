@@ -376,3 +376,26 @@ test("임시 직원에게는 강사 추가·고치기 버튼을 숨긴다", asyn
     screen.queryByRole("button", { name: "고치기" }),
   ).not.toBeInTheDocument();
 });
+
+test("우선 배정 사유를 등록하면 1번 완료 토스트를 띄운다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(createPriorityReason).mockResolvedValue({ id: 2 });
+  renderPage("admin");
+
+  await user.click(screen.getByRole("tab", { name: "우선 배정 사유" }));
+  await user.click(await screen.findByRole("button", { name: "+ 사유 추가" }));
+  const dialog = screen.getByRole("dialog", { name: "새 우선 배정 사유" });
+  await user.type(within(dialog).getByLabelText(/이름/), "기초생활수급자");
+  await user.click(within(dialog).getByRole("button", { name: "사유 등록" }));
+
+  const statusRegion = screen.getByRole("status");
+  expect(
+    await within(statusRegion).findByText("등록했습니다: 기초생활수급자"),
+  ).toBeInTheDocument();
+  expect(
+    within(statusRegion).getByRole("button", { name: "알림 닫기" }),
+  ).toBeInTheDocument();
+  expect(
+    within(statusRegion).queryByRole("button", { name: "닫기" }),
+  ).not.toBeInTheDocument();
+});

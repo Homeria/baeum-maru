@@ -180,3 +180,40 @@ test("RecoveryCodeNotice는 처음 설정에서는 5단계, PIN 복구에서는 
 
   printSpy.mockRestore();
 });
+
+test("RecoveryCodeNotice에서 복사가 실패하면 2번 오류 토스트를 띄우고 다시 복사해 성공하면 지운다", async () => {
+  const user = userEvent.setup();
+  const writeText = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("denied"))
+    .mockResolvedValueOnce(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText },
+    configurable: true,
+  });
+
+  render(
+    <ToastProvider>
+      <RecoveryCodeNotice code="K7QF-M2XA-9TRE-HW4C" onDone={() => undefined} />
+    </ToastProvider>,
+  );
+
+  const alertRegion = screen.getByRole("alert");
+  const statusRegion = screen.getByRole("status");
+
+  await user.click(screen.getByRole("button", { name: "복구 코드 복사" }));
+  expect(
+    await within(alertRegion).findByText(
+      "복사하지 못했습니다. 직접 적어 두거나 인쇄해 주세요.",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    within(alertRegion).getByRole("button", { name: "닫기" }),
+  ).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "복구 코드 복사" }));
+  expect(
+    await within(statusRegion).findByText("복구 코드를 복사했습니다."),
+  ).toBeInTheDocument();
+  expect(alertRegion).toBeEmptyDOMElement();
+});

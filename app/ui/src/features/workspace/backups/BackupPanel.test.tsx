@@ -173,3 +173,78 @@ test("백업 만들기 실패는 오류 토스트로 띄우고, 같은 작업을
   ).toBeInTheDocument();
   expect(alertRegion).toBeEmptyDOMElement();
 });
+
+test("두 번째 위치 변경과 복원 미리보기 실패도 2번 오류 토스트를 띄우고 재시도하면 지운다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listBackups).mockResolvedValue({
+    items: [
+      {
+        fileName: "manual-2026-06-01.db",
+        takenAt: "2026-06-01T10:00:00",
+        kind: "manual",
+        courseId: null,
+        courseName: null,
+        size: 1024 * 64,
+      },
+    ],
+    lastFailure: null,
+    lastRestore: null,
+    secondLocation: {
+      path: "D:\\backups",
+      reachable: true,
+      lastCopiedAt: "2026-06-01T10:00:00",
+      changeable: true,
+    },
+  });
+  vi.mocked(setSecondLocation)
+    .mockRejectedValueOnce(new Error("두 번째 위치를 바꾸지 못했습니다"))
+    .mockResolvedValueOnce({
+      path: null,
+      reachable: false,
+      lastCopiedAt: null,
+      changeable: true,
+    });
+  vi.mocked(previewRestore)
+    .mockRejectedValueOnce(new Error("백업 파일을 읽지 못했습니다"))
+    .mockResolvedValueOnce({
+      takenAt: "2026-06-01T10:00:00",
+      kind: "manual",
+      termNames: ["2026년 2학기"],
+      memberCount: 12,
+      applicationCount: 30,
+    });
+
+  renderWithQuery(<BackupPanel />);
+  expect(await screen.findByText("64.0 KB")).toBeInTheDocument();
+
+  const toastRegion = screen.getByRole("region", { name: "알림" });
+  const alertRegion = within(toastRegion).getByRole("alert");
+  const statusRegion = within(toastRegion).getByRole("status");
+
+  // 두 번째 위치 끄기 실패 -> 재시도 성공 시 앞 실패 지워짐
+  await user.click(screen.getByRole("button", { name: "끄기" }));
+  expect(
+    await within(alertRegion).findByText("두 번째 위치를 바꾸지 못했습니다"),
+  ).toBeInTheDocument();
+  expect(
+    within(alertRegion).getByRole("button", { name: "닫기" }),
+  ).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "끄기" }));
+  expect(
+    await within(statusRegion).findByText("두 번째 위치를 껐습니다"),
+  ).toBeInTheDocument();
+  expect(alertRegion).toBeEmptyDOMElement();
+
+  // 복원 미리보기 실패 -> 재시도 성공 시 앞 실패 지워짐
+  await user.click(screen.getByRole("button", { name: /백업으로 복원/ }));
+  expect(
+    await within(alertRegion).findByText("백업 파일을 읽지 못했습니다"),
+  ).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: /백업으로 복원/ }));
+  expect(
+    await screen.findByRole("dialog", { name: "이 백업으로 되돌릴까요?" }),
+  ).toBeInTheDocument();
+  expect(alertRegion).toBeEmptyDOMElement();
+});

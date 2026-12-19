@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "../../../components/overlay/ToastProvider";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { changeRunMode } from "../../../api/runMode";
@@ -59,14 +59,56 @@ test("HandingOverPage는 넘기기 파일 내용을 보여 주고 미저장 안�
   expect(await screen.findByText(/회원 50명/)).toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "넘기기 파일 저장" }));
-  expect(await screen.findByRole("status")).toHaveTextContent(
-    "저장하지 않았습니다",
-  );
+  const statusRegion = screen.getByRole("status");
+  expect(
+    await within(statusRegion).findByText(/저장하지 않았습니다/),
+  ).toBeInTheDocument();
+  expect(
+    within(statusRegion).getByRole("button", { name: "닫기" }),
+  ).toBeInTheDocument();
 
   await user.click(
     screen.getByRole("button", { name: "넘기지 않고 돌아가기" }),
   );
   expect(abortHandover).toHaveBeenCalledTimes(1);
+});
+
+test("HandingOverPage의 저장·돌아가기 실패는 2번 오류 토스트를 띄우고 재시도하면 앞 실패를 지운다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(handoverFile).mockResolvedValue({
+    termNames: ["2026년 4분기"],
+    memberCount: 50,
+    applicationCount: 120,
+  });
+  vi.mocked(saveHandoverFile)
+    .mockRejectedValueOnce(new Error("USB에 쓸 수 없습니다"))
+    .mockResolvedValueOnce(true);
+  vi.mocked(abortHandover)
+    .mockRejectedValueOnce(new Error("돌아가지 못했습니다"))
+    .mockResolvedValueOnce(undefined);
+
+  renderWithQuery(<HandingOverPage />);
+  expect(await screen.findByText(/회원 50명/)).toBeInTheDocument();
+
+  const alertRegion = screen.getByRole("alert");
+
+  await user.click(screen.getByRole("button", { name: "넘기기 파일 저장" }));
+  expect(
+    await within(alertRegion).findByText("USB에 쓸 수 없습니다"),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "넘기기 파일 저장" }));
+  expect(alertRegion).toBeEmptyDOMElement();
+
+  await user.click(
+    screen.getByRole("button", { name: "넘기지 않고 돌아가기" }),
+  );
+  expect(
+    await within(alertRegion).findByText("돌아가지 못했습니다"),
+  ).toBeInTheDocument();
+  await user.click(
+    screen.getByRole("button", { name: "넘기지 않고 돌아가기" }),
+  );
+  expect(alertRegion).toBeEmptyDOMElement();
 });
 
 test("HandedOverPage는 넘기기 취소 대화상자와 접속 모드 전환 확인 창을 연다", async () => {
