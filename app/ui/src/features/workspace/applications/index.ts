@@ -5,6 +5,7 @@ export { useTermApplicationData } from "./useTermApplicationData";
 export {
   additionalLabel,
   isTermEnded,
+  otherCoursesNote,
   priorityRequests,
   splitSubmittedNotices,
   toggleChoice,

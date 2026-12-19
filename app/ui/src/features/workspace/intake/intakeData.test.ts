@@ -164,13 +164,13 @@ test("완료 요약은 새 회원 이름·번호와 일반·추가 신청 결과
       SAMPLE_COURSES,
     ),
   ).toEqual({
-    auto: { title: "신규 접수", detail: "홍길동(M015) · 강좌 1개" },
+    auto: null,
     modal: {
       tone: "info",
       title: "대기로 접수",
       subject: "홍길동(M015)",
       items: [{ course: "요가", value: "대기 2번째" }],
-      note: "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요.",
+      note: "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요. 그 밖에 강좌 1개 신청.",
     },
   });
 
@@ -245,7 +245,7 @@ test("기존 회원 중복 판별은 회원번호 일치와 이름·연락처(�
   ).toBeNull();
 });
 
-test("신규 접수에 동시 마감 대기 전환이 섞이면 일반 요약은 알약으로, 자리 참 안내는 모달로 나눈다", () => {
+test("신규 접수에 동시 마감 대기 전환이 섞이면 알약 없이 모달 하나에 모두 담는다", () => {
   const previews = new Map<number, AdditionalOutcomeResponse>([
     [101, { kind: "selected" }],
   ]);
@@ -266,18 +266,18 @@ test("신규 접수에 동시 마감 대기 전환이 섞이면 일반 요약은
       SAMPLE_COURSES,
     ),
   ).toEqual({
-    auto: { title: "신규 접수", detail: "홍길동(M015) · 강좌 1개" },
+    auto: null,
     modal: {
       tone: "info",
       title: "대기로 접수",
       subject: "홍길동(M015)",
       items: [{ course: "요가", value: "대기 1번째" }],
-      note: "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요.",
+      note: "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요. 그 밖에 강좌 1개 신청.",
     },
   });
 });
 
-test("신규 접수에 예상 대기나 동시 마감 대기가 여러 개여도 모달 하나에 모은다", () => {
+test("신규 접수에 예상 대기나 동시 마감 대기가 여러 개여도 알약 없이 모달 하나에 모은다", () => {
   const waitlistedPreview = new Map<number, AdditionalOutcomeResponse>([
     [101, { kind: "waitlisted", waitlistNumber: 3 }],
   ]);
@@ -298,13 +298,13 @@ test("신규 접수에 예상 대기나 동시 마감 대기가 여러 개여도
       SAMPLE_COURSES,
     ),
   ).toEqual({
-    auto: { title: "신규 접수", detail: "홍길동(M015) · 강좌 1개" },
+    auto: null,
     modal: {
       tone: "info",
       title: "신규 접수 · 대기 순번",
       subject: "홍길동(M015)",
       items: [{ course: "요가", value: "대기 3번째" }],
-      note: "회원 등록과 접수를 마쳤습니다. 강좌별 대기 순번을 알려 주세요.",
+      note: "회원 등록과 접수를 마쳤습니다. 강좌별 대기 순번을 알려 주세요. 그 밖에 강좌 1개 신청.",
     },
   });
 

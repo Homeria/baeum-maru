@@ -205,7 +205,7 @@ describe("추가 신청 (BR-X1, BR-X2)", () => {
     });
   });
 
-  test("보통 신청과 동시 마감 대기 전환이 섞이면 알약과 알림 모달로 나눈다", () => {
+  test("보통 신청과 동시 마감 대기 전환이 섞이면 알약 없이 모달 하나에 모두 담는다", () => {
     const split = splitSubmittedNotices(
       "홍길동",
       [
@@ -217,13 +217,13 @@ describe("추가 신청 (BR-X1, BR-X2)", () => {
     );
 
     expect(split).toEqual({
-      auto: { title: "신청", detail: "홍길동 · 강좌 1개" },
+      auto: null,
       modal: {
         tone: "info",
         title: "대기로 접수",
         subject: "홍길동",
         items: [{ course: "요가", value: "대기 2번째" }],
-        note: "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요.",
+        note: "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요. 그 밖에 강좌 1개 신청.",
       },
     });
   });

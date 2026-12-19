@@ -707,3 +707,52 @@ test("신청·우선 배정 저장 중 다른 회원을 골라도 보낸 시점�
     "우선 배정 수정 홍길동 · 서예 초급 1반",
   );
 });
+
+test("신청 실패 모달은 서버 거부와 연결 끊김을 구분해 안내하고, 응답을 못 받았으면 신청 목록을 다시 받는다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(submitApplications)
+    .mockRejectedValueOnce(
+      new HostError(
+        409,
+        "자유 수강 강좌는 신청을 받지 않습니다",
+        "COURSE_TAKES_NO_APPLICATIONS",
+      ),
+    )
+    .mockRejectedValueOnce(
+      new HostError(0, "호스트에 연결하지 못했습니다. 연결을 확인해 주세요"),
+    );
+
+  renderPage("admin");
+  await user.click(await screen.findByText("홍길동"));
+
+  await user.click(
+    await screen.findByRole("button", { name: /1번째 강좌 고르기/ }),
+  );
+  await user.click(screen.getByRole("button", { name: /요가/ }));
+
+  const callsBeforeReject = vi.mocked(listApplications).mock.calls.length;
+  await user.click(
+    screen.getByRole("button", { name: "선택한 강좌 신청하기" }),
+  );
+  let modal = await screen.findByRole("alertdialog", { name: "신청 실패" });
+  expect(
+    within(modal).getByText("신청은 저장되지 않았습니다."),
+  ).toBeInTheDocument();
+  expect(vi.mocked(listApplications).mock.calls.length).toBe(callsBeforeReject);
+  await user.click(within(modal).getByRole("button", { name: "확인" }));
+
+  const callsBeforeNetworkError = vi.mocked(listApplications).mock.calls.length;
+  await user.click(
+    screen.getByRole("button", { name: "선택한 강좌 신청하기" }),
+  );
+  modal = await screen.findByRole("alertdialog", { name: "신청 실패" });
+  expect(
+    within(modal).getByText(
+      "저장됐는지 확인하지 못했습니다. 신청 목록을 확인한 뒤 다시 해 주세요.",
+    ),
+  ).toBeInTheDocument();
+  expect(vi.mocked(listApplications).mock.calls.length).toBeGreaterThan(
+    callsBeforeNetworkError,
+  );
+  await user.click(within(modal).getByRole("button", { name: "확인" }));
+});

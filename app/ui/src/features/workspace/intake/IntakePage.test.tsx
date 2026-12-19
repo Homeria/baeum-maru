@@ -413,7 +413,7 @@ test("임시 직원에게는 우선 배정 선택기를 숨기고 입력 비우�
   ).toBeInTheDocument();
 });
 
-test("신규 접수 비회원 오류는 실패 모달로 띄우고, 자리 참 안내는 알약과 대기 모달로 나눈다", async () => {
+test("신규 접수 비회원 오류는 실패 모달로 띄우고, 일반 신청과 자리 참이 섞이면 알약 없이 모달 하나에 담는다", async () => {
   const user = userEvent.setup();
   vi.mocked(submitIntake)
     .mockRejectedValueOnce(
@@ -462,10 +462,6 @@ test("신규 접수 비회원 오류는 실패 모달로 띄우고, 자리 참 �
   await user.click(
     screen.getByRole("button", { name: "회원 등록하고 신청하기" }),
   );
-  expect(
-    await within(statusRegion).findByText("신규 접수"),
-  ).toBeInTheDocument();
-  expect(statusRegion).toHaveTextContent("신규 접수 최신규(M040) · 강좌 1개");
   const waitModal = await screen.findByRole("alertdialog", {
     name: "대기로 접수",
   });
@@ -474,9 +470,10 @@ test("신규 접수 비회원 오류는 실패 모달로 띄우고, 자리 참 �
   expect(within(waitModal).getByText("대기 1번째")).toBeInTheDocument();
   expect(
     within(waitModal).getByText(
-      "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요.",
+      "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요. 그 밖에 강좌 1개 신청.",
     ),
   ).toBeInTheDocument();
+  expect(statusRegion).toBeEmptyDOMElement();
   await user.click(within(waitModal).getByRole("button", { name: "확인" }));
   expect(
     screen.queryByRole("alertdialog", { name: "대기로 접수" }),

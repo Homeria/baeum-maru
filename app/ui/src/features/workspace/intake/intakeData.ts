@@ -8,10 +8,10 @@ import {
   joinToastParts,
   withParen,
   type NoticeWaitlistItem,
-  type ToastMessage,
 } from "../../../lib/toastMessage";
 import {
   additionalLabel,
+  otherCoursesNote,
   priorityRequests,
   type ChosenPriorities,
   type SubmissionNotices,
@@ -104,9 +104,8 @@ export function hasIntakeInput(
 /**
  * 신규 접수 결과를 완료 알약(`auto`)과 가운데 알림 모달(`modal`)로 나눈다.
  *
- * 대기가 없는 접수는 알약으로 알리고, 예상된 대기나 동시 마감 대기 전환이 있으면
- * 모든 대기 강좌를 모달 하나에 모아 보여 준다. 일반·바로 당첨 강좌가 함께 있으면
- * 그 요약은 완료 알약으로 함께 알린다.
+ * 대기가 없는 접수는 알약으로 알리고, 예상된 대기나 동시 마감 대기 전환이 하나라도 있으면
+ * 알약 없이 모달 하나에 모든 대기 순번과 나머지 신청 요약을 함께 담는다.
  */
 export function splitIntakeSubmittedNotices(
   memberName: string,
@@ -146,22 +145,17 @@ export function splitIntakeSubmittedNotices(
   }
 
   const subject = withParen(memberName, memberNo);
-  const hasAuto =
-    regular > 0 || additionalParts.length > 0 || waitlistEntries.length === 0;
-  const autoSummary: ToastMessage | null = hasAuto
-    ? {
+
+  if (waitlistEntries.length === 0) {
+    return {
+      auto: {
         title: "신규 접수",
         detail: joinToastParts([
           subject,
           regular > 0 ? `강좌 ${regular}개` : "",
           ...additionalParts,
         ]),
-      }
-    : null;
-
-  if (waitlistEntries.length === 0) {
-    return {
-      auto: autoSummary,
+      },
       modal: null,
     };
   }
@@ -179,16 +173,19 @@ export function splitIntakeSubmittedNotices(
       : { course: entry.course, value: entry.value },
   );
 
+  const baseNote = allSuddenFull
+    ? "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요."
+    : "회원 등록과 접수를 마쳤습니다. 강좌별 대기 순번을 알려 주세요.";
+  const other = otherCoursesNote(regular, additionalParts);
+
   return {
-    auto: autoSummary,
+    auto: null,
     modal: {
       tone: "info",
       title: allSuddenFull ? "대기로 접수" : "신규 접수 · 대기 순번",
       subject,
       items: modalItems,
-      note: allSuddenFull
-        ? "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요."
-        : "회원 등록과 접수를 마쳤습니다. 강좌별 대기 순번을 알려 주세요.",
+      note: other ? `${baseNote} ${other}` : baseNote,
     },
   };
 }

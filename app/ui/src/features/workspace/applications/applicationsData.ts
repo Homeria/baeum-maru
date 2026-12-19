@@ -123,11 +123,27 @@ export interface SubmissionNotices {
   modal: NoticeModalItem | null;
 }
 
+/** 모달에 담지 않은 나머지 신청 강좌를 설명 줄 문장으로 요약한다. */
+export function otherCoursesNote(
+  regular: number,
+  additionalParts: readonly string[],
+): string {
+  const parts = [
+    regular > 0 ? `강좌 ${regular}개 신청` : "",
+    ...additionalParts,
+  ].filter((part) => part !== "");
+  if (parts.length === 0) {
+    return "";
+  }
+  return `그 밖에 ${parts.join(" · ")}.`;
+}
+
 /**
  * 신청 결과를 완료 알약(`auto`)과 가운데 알림 모달(`modal`)로 나눈다.
  *
- * 보통 신청과 예상대로 처리된 추가 신청은 한 알약으로 묶어 보내고,
- * 바로 당첨으로 미리 보았으나 그사이 자리가 차 대기로 받은 강좌는 모두 모아 모달 하나로 알린다.
+ * 동시 마감으로 대기로 바뀐 강좌가 없으면 보통 신청과 예상대로 처리된 추가 신청을
+ * 한 알약으로 묶어 보낸다. 동시 마감 강좌가 하나라도 있으면 알약 없이 모달 하나에
+ * 대기 순번과 나머지 신청 요약을 함께 담는다.
  */
 export function splitSubmittedNotices(
   memberName: string,
@@ -158,6 +174,20 @@ export function splitSubmittedNotices(
       additionalParts.push(`${name} → ${additionalLabel(outcome)}`);
     }
   }
+  if (suddenFullItems.length > 0) {
+    const baseNote = "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요.";
+    const other = otherCoursesNote(regular, additionalParts);
+    return {
+      auto: null,
+      modal: {
+        tone: "info",
+        title: "대기로 접수",
+        subject: memberName,
+        items: suddenFullItems,
+        note: other ? `${baseNote} ${other}` : baseNote,
+      },
+    };
+  }
   const hasAuto = regular > 0 || additionalParts.length > 0;
   return {
     auto: hasAuto
@@ -170,16 +200,7 @@ export function splitSubmittedNotices(
           ]),
         }
       : null,
-    modal:
-      suddenFullItems.length > 0
-        ? {
-            tone: "info",
-            title: "대기로 접수",
-            subject: memberName,
-            items: suddenFullItems,
-            note: "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요.",
-          }
-        : null,
+    modal: null,
   };
 }
 

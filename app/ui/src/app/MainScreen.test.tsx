@@ -337,7 +337,9 @@ test("공개 참관 모드에서는 기기 승인 요청·백업 실패 띠를 �
   ).toBeInTheDocument();
   await waitFor(() =>
     expect(
-      screen.getByText(/최근 하루 한 번에 실패했습니다/),
+      screen.getByText(
+        "최근 백업을 하지 못했습니다. 백업 상태를 확인해 주세요.",
+      ),
     ).toBeInTheDocument(),
   );
 
@@ -352,7 +354,7 @@ test("공개 참관 모드에서는 기기 승인 요청·백업 실패 띠를 �
     screen.queryByText(/승인을 기다리는 기기가 1대 있습니다/),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByText(/최근 하루 한 번에 실패했습니다/),
+    screen.queryByText(/최근 백업을 하지 못했습니다/),
   ).not.toBeInTheDocument();
   expect(screen.getByText(/그동안 다른 PC가 바꾼 내용은/)).toBeInTheDocument();
 

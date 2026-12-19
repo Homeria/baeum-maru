@@ -20,7 +20,7 @@ import {
 } from "../features/gate/auth";
 import { useIsHostPc } from "../features/gate/run-mode";
 import { ApplicationsPage } from "../features/workspace/applications";
-import { listBackups, BACKUP_KIND_LABELS } from "../features/workspace/backups";
+import { listBackups } from "../features/workspace/backups";
 import { useChangeNotices } from "./changes/useChangeNotices";
 import {
   CoursesPage,
@@ -207,7 +207,7 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
       id: "backup-failure",
       tone: "error",
       label: "백업 실패",
-      message: `최근 ${BACKUP_KIND_LABELS[lastFailure.kind]}에 실패했습니다. 백업 상태를 확인해 주세요.`,
+      message: "최근 백업을 하지 못했습니다. 백업 상태를 확인해 주세요.",
       actionLabel: "확인하기",
       onAction: () => {
         setMenu("system");

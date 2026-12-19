@@ -203,12 +203,26 @@ export function ApplicationsPage() {
         if (sameTarget) {
           setViolations(null);
         }
+        const rejectedByServer =
+          failure instanceof HostError &&
+          failure.status >= 400 &&
+          failure.status < 500;
         toast.modal(
           failureModal("신청 실패", failure.message, {
             subject: payload.memberName,
-            note: "신청은 저장되지 않았습니다.",
+            note: rejectedByServer
+              ? "신청은 저장되지 않았습니다."
+              : "저장됐는지 확인하지 못했습니다. 신청 목록을 확인한 뒤 다시 해 주세요.",
           }),
         );
+        if (!rejectedByServer) {
+          void queryClient.invalidateQueries({
+            queryKey: ["applications", payload.termId, payload.memberId],
+          });
+          void queryClient.invalidateQueries({
+            queryKey: ["course-statuses", payload.termId],
+          });
+        }
       }
     },
   });
