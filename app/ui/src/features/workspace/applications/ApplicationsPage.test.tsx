@@ -546,9 +546,6 @@ test("신청 제출·삭제·우선 배정 실패는 2번 오류 토스트를 �
   expect(
     within(statusRegion).getByRole("button", { name: "닫기" }),
   ).toBeInTheDocument();
-  expect(
-    within(statusRegion).queryByRole("button", { name: "알림 닫기" }),
-  ).not.toBeInTheDocument();
   await user.click(within(statusRegion).getByRole("button", { name: "닫기" }));
 
   // 3) 신청 삭제 실패 -> 재시도 시 앞 실패 지우고 1번 완료 토스트 표시

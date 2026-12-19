@@ -1,39 +1,29 @@
 import { createContext, useContext, useEffect, useRef } from "react";
-import {
-  DEFAULT_TOAST_LAYOUT,
-  type ToastCategory,
-  type ToastInput,
-  type ToastItem,
-  type ToastLayout,
-  type ToastTone,
+import type {
+  CardToastInput,
+  CardToastKind,
+  CardToastTone,
+  ToastCategory,
+  ToastItem,
 } from "./toastStore";
 
-/** 단축 알림 함수에 넘길 선택 옵션. */
-export type ToastOptions = Omit<ToastInput, "kind" | "tone" | "message">;
+/** 오류 토스트 단축 함수에 넘길 선택 옵션. */
+export type ToastOptions = Omit<CardToastInput, "kind" | "tone" | "message">;
 
 /** 직접 닫는 토스트 단축 함수에 넘길 선택 옵션. */
-export interface ManualToastOptions extends Omit<
-  ToastInput,
-  "kind" | "tone" | "message"
-> {
-  tone?: "info" | "error";
+export interface ManualToastOptions extends ToastOptions {
+  tone?: CardToastTone;
 }
 
 /** 화면에서 토스트를 띄우고 닫는 동작 모음. */
 export interface ToastActions {
-  /** 새 토스트를 띄운다. 무시된 경우 빈 문자열을 돌려준다. */
-  show: (input: ToastInput) => string;
-  /** 4초 뒤 저절로 닫히는 성공 토스트를 띄운다. */
-  ok: (message: string, options?: ToastOptions) => string;
-  /** 4초 뒤 저절로 닫히는 안내 토스트를 띄운다. */
-  info: (message: string, options?: ToastOptions) => string;
-  /** 닫기 버튼을 누를 때까지 남는 토스트를 띄운다. 기본 성격은 `info`. */
-  manual: (message: string, options?: ManualToastOptions) => string;
-  /** 닫기 버튼을 누를 때까지 남는 오류 토스트를 띄운다. */
-  error: (message: string, options?: ToastOptions) => string;
-  /** id로 토스트 하나를 닫는다. */
-  dismiss: (id: string) => void;
-  /** `dedupeKey`로 일치하는 토스트를 닫는다. */
+  /** 4초 뒤 저절로 닫히는 완료 알약 토스트를 띄운다. */
+  ok: (message: string) => void;
+  /** 닫기 버튼을 누를 때까지 남는 카드 토스트를 띄운다. 기본 성격은 `info`. */
+  manual: (message: string, options?: ManualToastOptions) => void;
+  /** 닫기 버튼을 누를 때까지 남는 오류 카드 토스트를 띄운다. */
+  error: (message: string, options?: ToastOptions) => void;
+  /** `dedupeKey`로 일치하는 닫는 토스트를 닫는다. */
   dismissByKey: (dedupeKey: string) => void;
   /** `prefix`로 시작하는 `dedupeKey` 토스트를 닫는다. `exceptKey`와 일치하면 남긴다. */
   dismissByKeyPrefix: (prefix: string, exceptKey?: string) => void;
@@ -45,22 +35,21 @@ export interface ToastActions {
 export interface ToastContextValue extends ToastActions {
   upsertGlobal: (item: ToastItem) => void;
   removeGlobal: (id: string) => void;
-  setLayout: (layout: ToastLayout) => void;
+  setAudienceMode: (active: boolean) => void;
+  setSidebarOpen: (open: boolean) => void;
 }
 
 const NOOP_TOAST: ToastContextValue = {
-  show: () => "",
-  ok: () => "",
-  info: () => "",
-  manual: () => "",
-  error: () => "",
-  dismiss: () => undefined,
+  ok: () => undefined,
+  manual: () => undefined,
+  error: () => undefined,
   dismissByKey: () => undefined,
   dismissByKeyPrefix: () => undefined,
   clearAll: () => undefined,
   upsertGlobal: () => undefined,
   removeGlobal: () => undefined,
-  setLayout: () => undefined,
+  setAudienceMode: () => undefined,
+  setSidebarOpen: () => undefined,
 };
 
 /** 토스트 컨텍스트. {@link ToastProvider}와 {@link ToastScope}가 공급한다. */
@@ -74,14 +63,13 @@ export function useToast(): ToastActions {
 /** 선언형 전역 상태 알림 입력. */
 export interface GlobalToastInput {
   id: string;
-  kind: "manual" | "persistent";
-  tone: ToastTone;
+  kind: CardToastKind;
+  tone: CardToastTone;
   message: string;
   badge?: string;
   category?: ToastCategory;
   actionLabel?: string;
   onAction?: () => void;
-  dismissLabel?: string;
   onDismiss?: () => void;
 }
 
@@ -112,7 +100,6 @@ export function useGlobalToast(item: GlobalToastInput | null): void {
   const badge = item?.badge;
   const category = item?.category ?? "default";
   const actionLabel = item?.actionLabel;
-  const dismissLabel = item?.dismissLabel;
   const hasAction = Boolean(item?.onAction);
   const hasDismiss = Boolean(item?.onDismiss);
 
@@ -128,11 +115,8 @@ export function useGlobalToast(item: GlobalToastInput | null): void {
       badge,
       dedupeKey: `global:${id}`,
       category,
-      repeatCount: 1,
-      revision: 1,
       actionLabel,
       onAction: hasAction ? () => callbacksRef.current.onAction?.() : undefined,
-      dismissLabel,
       onDismiss: hasDismiss
         ? () => callbacksRef.current.onDismiss?.()
         : undefined,
@@ -150,25 +134,31 @@ export function useGlobalToast(item: GlobalToastInput | null): void {
     badge,
     category,
     actionLabel,
-    dismissLabel,
     hasAction,
     hasDismiss,
   ]);
 }
 
-/**
- * 토스트 층의 위치·배경 알림 숨김 설정을 선언적으로 연결한다.
- *
- * 부품이 언마운트되면 기본 설정으로 되돌린다.
- */
-export function useToastLayout(layout: ToastLayout): void {
-  const { setLayout } = useContext(ToastContext);
-  const { liftForAudience, hideBackground } = layout;
+/** 공개 참관 모드 여부를 토스트 층에 알린다. 언마운트되면 기본값(`false`)으로 되돌린다. */
+export function useToastAudience(active: boolean): void {
+  const { setAudienceMode } = useContext(ToastContext);
 
   useEffect(() => {
-    setLayout({ liftForAudience, hideBackground });
+    setAudienceMode(active);
     return () => {
-      setLayout(DEFAULT_TOAST_LAYOUT);
+      setAudienceMode(false);
     };
-  }, [setLayout, liftForAudience, hideBackground]);
+  }, [setAudienceMode, active]);
+}
+
+/** 왼쪽 주 메뉴 펼침 여부를 토스트 층에 알린다. 언마운트되면 기본값(`false`)으로 되돌린다. */
+export function useToastSidebar(open: boolean): void {
+  const { setSidebarOpen } = useContext(ToastContext);
+
+  useEffect(() => {
+    setSidebarOpen(open);
+    return () => {
+      setSidebarOpen(false);
+    };
+  }, [setSidebarOpen, open]);
 }

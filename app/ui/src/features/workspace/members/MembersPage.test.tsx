@@ -92,12 +92,7 @@ test("회원 추가 대화상자에서 입력 중 닫기를 누르면 확인하�
   });
   const statusRegion = await screen.findByRole("status");
   expect(statusRegion).toHaveTextContent("김영희님을 추가했습니다");
-  expect(
-    within(statusRegion).getByRole("button", { name: "알림 닫기" }),
-  ).toBeInTheDocument();
-  expect(
-    within(statusRegion).queryByRole("button", { name: "닫기" }),
-  ).not.toBeInTheDocument();
+  expect(within(statusRegion).queryByRole("button")).not.toBeInTheDocument();
 });
 
 test("회원 고치기 대화상자에서 삭제를 누르면 확인 대화상자 뒤에 삭제한다", async () => {

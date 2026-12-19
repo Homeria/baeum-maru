@@ -392,10 +392,5 @@ test("우선 배정 사유를 등록하면 1번 완료 토스트를 띄운다", 
   expect(
     await within(statusRegion).findByText("등록했습니다: 기초생활수급자"),
   ).toBeInTheDocument();
-  expect(
-    within(statusRegion).getByRole("button", { name: "알림 닫기" }),
-  ).toBeInTheDocument();
-  expect(
-    within(statusRegion).queryByRole("button", { name: "닫기" }),
-  ).not.toBeInTheDocument();
+  expect(within(statusRegion).queryByRole("button")).not.toBeInTheDocument();
 });

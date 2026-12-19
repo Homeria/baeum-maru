@@ -460,10 +460,7 @@ test("신규 접수 비회원 오류는 2번 오류 토스트로 띄우고 재�
     ),
   ).toBeInTheDocument();
   expect(
-    within(statusRegion).getByRole("button", { name: "알림 닫기" }),
-  ).toBeInTheDocument();
-  expect(
-    within(statusRegion).getByRole("button", { name: "닫기" }),
-  ).toBeInTheDocument();
+    within(statusRegion).getAllByRole("button", { name: "닫기" }),
+  ).toHaveLength(1);
   expect(alertRegion).toBeEmptyDOMElement();
 });

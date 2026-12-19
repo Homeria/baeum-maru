@@ -4,7 +4,7 @@ import type { Session } from "../api/session";
 import {
   useGlobalToast,
   useToast,
-  useToastLayout,
+  useToastAudience,
 } from "../components/overlay/useToast";
 import {
   AppShell,
@@ -88,7 +88,7 @@ export interface MainScreenProps {
   organizationName?: string | null;
 }
 
-/** 로그인한 뒤의 메인 화면: 왼쪽 남색 메뉴, 작업 영역, 오른쪽 아래 토스트 알림. */
+/** 로그인한 뒤의 메인 화면: 왼쪽 남색 메뉴, 작업 영역, 토스트 알림. */
 export function MainScreen({ session, organizationName }: MainScreenProps) {
   const toast = useToast();
   const [menu, setMenu] = useState<MenuKey>("members");
@@ -221,10 +221,7 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
       : null,
   );
 
-  useToastLayout({
-    liftForAudience: audienceMode,
-    hideBackground: audienceMode,
-  });
+  useToastAudience(audienceMode);
 
   const editAction = MENU_EDIT_ACTION[menu];
   const isViewOnly = editAction !== undefined && !can(role, editAction);

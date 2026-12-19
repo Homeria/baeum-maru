@@ -307,6 +307,14 @@ test("공개 참관 모드에서는 배경 관리 알림을 숨기고 토스트 
   const { rerender, client } = renderMain(session, "배움 문화센터");
 
   const region = screen.getByRole("region", { name: "알림" });
+  expect(region).toHaveAttribute("data-sidebar-open", "true");
+
+  // 왼쪽 메뉴를 접고 펼칠 때 닫는 알림의 본문 가운데 기준이 따라 바뀐다
+  await user.click(screen.getByRole("button", { name: "메뉴 접기" }));
+  expect(region).not.toHaveAttribute("data-sidebar-open");
+  await user.click(screen.getByRole("button", { name: "메뉴 열기" }));
+  expect(region).toHaveAttribute("data-sidebar-open", "true");
+
   expect(screen.getByRole("status")).toHaveTextContent(
     "승인을 기다리는 기기가 1대 있습니다.",
   );

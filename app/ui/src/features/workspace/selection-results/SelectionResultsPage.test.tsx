@@ -369,9 +369,13 @@ test("명단·출석부 내보내기 창은 조회 전용에게 원본 명단과
   );
   expect(exportRoster).toHaveBeenCalledTimes(1);
   expect(saveFile).toHaveBeenCalledTimes(1);
+  const statusRegion = screen.getByRole("status");
   expect(
-    await screen.findByText("저장했습니다: /tmp/roster.xlsx"),
+    await within(statusRegion).findByText("저장했습니다: /tmp/roster.xlsx"),
   ).toBeInTheDocument();
+  // 명단 저장 경로는 직원이 천천히 읽도록 닫는 알림으로 띄운다
+  await user.click(within(statusRegion).getByRole("button", { name: "닫기" }));
+  expect(statusRegion).toBeEmptyDOMElement();
 });
 
 test("기록·바로잡기 권한이 없으면 포기·승격·연락 안 됨·연락·포기·바로잡기 버튼을 숨긴다", async () => {
@@ -740,12 +744,7 @@ test("확정 실패는 오류 토스트로 띄우고 다시 확정해 성공하�
   expect(
     await within(statusRegion).findByText(/님을 확정했습니다/),
   ).toBeInTheDocument();
-  expect(
-    within(statusRegion).getByRole("button", { name: "알림 닫기" }),
-  ).toBeInTheDocument();
-  expect(
-    within(statusRegion).queryByRole("button", { name: "닫기" }),
-  ).not.toBeInTheDocument();
+  expect(within(statusRegion).queryByRole("button")).not.toBeInTheDocument();
   expect(alertRegion).toBeEmptyDOMElement();
 });
 

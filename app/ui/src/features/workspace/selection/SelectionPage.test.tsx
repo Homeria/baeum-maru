@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "../../../components/overlay/ToastProvider";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { CourseLotteryResponse } from "../../../api/generated/CourseLotteryResponse";
@@ -711,5 +711,40 @@ test("추첨과 선발 마감 실패는 재시도하거나 다른 강좌로 옮�
   expect(alertRegion).not.toHaveTextContent("마감할 수 없습니다");
 
   await user.click(screen.getByRole("tab", { name: "선발 마감 (1)" }));
+  expect(alertRegion).toBeEmptyDOMElement();
+});
+
+test("선발 마감을 다시 시도해 성공하면 앞 실패 토스트가 지워진다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(runLottery).mockResolvedValueOnce(AFTER_DRAW);
+  vi.mocked(closeSelection)
+    .mockRejectedValueOnce(new Error("마감할 수 없습니다"))
+    .mockResolvedValueOnce(undefined);
+
+  renderPage(true);
+  const alertRegion = screen.getByRole("alert");
+
+  await user.click(await screen.findByRole("button", { name: "추첨 시작" }));
+  await user.click(screen.getByRole("button", { name: "멈춤" }));
+
+  // 첫 번째 선발 마감은 실패해 빨간 토스트가 뜬다
+  await user.click(await screen.findByRole("button", { name: "선발 마감" }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: "선발 마감",
+    }),
+  );
+  expect(
+    await within(alertRegion).findByText("마감할 수 없습니다"),
+  ).toBeInTheDocument();
+
+  // 다시 시도해 성공하면 앞 실패 토스트가 지워진다
+  await user.click(screen.getByRole("button", { name: "선발 마감" }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: "선발 마감",
+    }),
+  );
+  await waitFor(() => expect(closeSelection).toHaveBeenCalledTimes(2));
   expect(alertRegion).toBeEmptyDOMElement();
 });

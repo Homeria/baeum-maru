@@ -181,12 +181,7 @@ test("TermBar에서 학기를 고치면 1번 완료 토스트를 띄운다", asy
   expect(
     await within(statusRegion).findByText("저장했습니다: 2026년 3학기"),
   ).toBeInTheDocument();
-  expect(
-    within(statusRegion).getByRole("button", { name: "알림 닫기" }),
-  ).toBeInTheDocument();
-  expect(
-    within(statusRegion).queryByRole("button", { name: "닫기" }),
-  ).not.toBeInTheDocument();
+  expect(within(statusRegion).queryByRole("button")).not.toBeInTheDocument();
   expect(onSelect).toHaveBeenCalledWith(3);
 });
 

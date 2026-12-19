@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type ReactNode } from "react";
+import { useToastSidebar } from "../overlay/useToast";
 import appIconUrl from "./appIcon.png";
 import { OrganizationName } from "./OrganizationName";
 import styles from "./AppShell.module.css";
@@ -131,6 +132,7 @@ export function AppShell<K extends string>({
   const expandButtonRef = useRef<HTMLButtonElement>(null);
 
   const isCollapsed = controlledCollapsed ?? uncontrolledCollapsed;
+  useToastSidebar(!isCollapsed);
 
   function setCollapsed(next: boolean) {
     if (controlledCollapsed === undefined) {

@@ -11,7 +11,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { TOAST_AUTO_DISMISS_MS } from "./toastStore";
 import { ToastProvider, ToastScope } from "./ToastProvider";
-import { useGlobalToast, useToast, useToastLayout } from "./useToast";
+import {
+  useGlobalToast,
+  useToast,
+  useToastAudience,
+  useToastSidebar,
+} from "./useToast";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -36,12 +41,6 @@ function ToastTrigger() {
       <button type="button" onClick={() => toast.ok("두 번째")}>
         두 번째
       </button>
-      <button type="button" onClick={() => toast.ok("세 번째")}>
-        세 번째
-      </button>
-      <button type="button" onClick={() => toast.ok("네 번째")}>
-        네 번째
-      </button>
       <button
         type="button"
         onClick={() =>
@@ -49,6 +48,14 @@ function ToastTrigger() {
         }
       >
         오류 알림
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          toast.error("수정하지 못했습니다", { dedupeKey: "save-err" })
+        }
+      >
+        같은 키 오류
       </button>
       <button type="button" onClick={() => toast.dismissByKey("save-err")}>
         오류 키 닫기
@@ -60,7 +67,7 @@ function ToastTrigger() {
   );
 }
 
-test("알림이 비어 있어도 alert·status 라이브 영역을 유지하고 1번 알림은 4초 뒤 자동으로 닫힌다", () => {
+test("빈 라이브 영역을 유지하고 완료 알림은 닫기 버튼 없이 4초 뒤 자동으로 닫힌다", () => {
   vi.useFakeTimers();
 
   render(
@@ -77,13 +84,8 @@ test("알림이 비어 있어도 alert·status 라이브 영역을 유지하고 
 
   fireEvent.click(screen.getByRole("button", { name: "성공 알림" }));
   expect(statusRegion).toHaveTextContent("저장했습니다");
-  // 1번 완료 토스트는 빠른 닫기(×)만 두고 수동 '닫기' 버튼은 두지 않는다
-  expect(
-    within(statusRegion).getByRole("button", { name: "알림 닫기" }),
-  ).toBeInTheDocument();
-  expect(
-    within(statusRegion).queryByRole("button", { name: "닫기" }),
-  ).not.toBeInTheDocument();
+  // 완료 알림은 아래 가운데 알약이라 버튼이 없다
+  expect(within(statusRegion).queryByRole("button")).not.toBeInTheDocument();
 
   act(() => {
     vi.advanceTimersByTime(TOAST_AUTO_DISMISS_MS - 100);
@@ -96,89 +98,7 @@ test("알림이 비어 있어도 alert·status 라이브 영역을 유지하고 
   expect(statusRegion).toBeEmptyDOMElement();
 });
 
-test("마우스 올림과 키보드 포커스 일시정지 이유를 따로 기억해 한쪽만 풀려도 계속 멈춘다", () => {
-  vi.useFakeTimers();
-
-  render(
-    <ToastProvider>
-      <ToastTrigger />
-    </ToastProvider>,
-  );
-
-  fireEvent.click(screen.getByRole("button", { name: "성공 알림" }));
-  const statusRegion = screen.getByRole("status");
-  const closeButton = within(statusRegion).getByRole("button", {
-    name: "알림 닫기",
-  });
-  const card = closeButton.closest("div[class]")?.parentElement as HTMLElement;
-
-  // 1초 경과 후(남은 시간 3초) 마우스와 포커스를 모두 진입시킨다
-  act(() => {
-    vi.advanceTimersByTime(1000);
-  });
-  fireEvent.mouseEnter(card);
-  fireEvent.focus(closeButton);
-
-  // 마우스만 나가도 포커스가 남아 있으므로 5초가 지나도 닫히지 않는다
-  fireEvent.mouseLeave(card);
-  act(() => {
-    vi.advanceTimersByTime(5000);
-  });
-  expect(statusRegion).toHaveTextContent("저장했습니다");
-
-  // 다시 마우스를 올린 뒤 포커스만 빼도 마우스가 남아 있으므로 닫히지 않는다
-  fireEvent.mouseEnter(card);
-  fireEvent.blur(closeButton, { relatedTarget: document.body });
-  act(() => {
-    vi.advanceTimersByTime(5000);
-  });
-  expect(statusRegion).toHaveTextContent("저장했습니다");
-
-  // 마우스까지 떼면 남은 3초 뒤에 닫힌다
-  fireEvent.mouseLeave(card);
-  act(() => {
-    vi.advanceTimersByTime(2900);
-  });
-  expect(statusRegion).toHaveTextContent("저장했습니다");
-
-  act(() => {
-    vi.advanceTimersByTime(100);
-  });
-  expect(statusRegion).toBeEmptyDOMElement();
-});
-
-test("마우스와 포커스를 둔 채 ×로 닫아도 일시정지 기록이 지워져 같은 id의 다음 토스트가 정상 만료된다", () => {
-  vi.useFakeTimers();
-
-  render(
-    <ToastProvider createId={() => "reused-id"}>
-      <ToastTrigger />
-    </ToastProvider>,
-  );
-
-  const statusRegion = screen.getByRole("status");
-  fireEvent.click(screen.getByRole("button", { name: "성공 알림" }));
-  const closeButton = within(statusRegion).getByRole("button", {
-    name: "알림 닫기",
-  });
-  const card = closeButton.closest("div[class]")?.parentElement as HTMLElement;
-
-  // mouseLeave·blur 없이 바로 닫는다
-  fireEvent.mouseEnter(card);
-  fireEvent.focus(closeButton);
-  fireEvent.click(closeButton);
-  expect(statusRegion).toBeEmptyDOMElement();
-
-  // 같은 id로 다시 띄워도 이전 일시정지 기록이 남지 않아 4초 뒤 닫힌다
-  fireEvent.click(screen.getByRole("button", { name: "성공 알림" }));
-  expect(statusRegion).toHaveTextContent("저장했습니다");
-  act(() => {
-    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_MS);
-  });
-  expect(statusRegion).toBeEmptyDOMElement();
-});
-
-test("같은 알림이 반복되면 ×2로 합치고 타이머를 초기화하며, 1번은 3개까지만 쌓인다", () => {
+test("완료 알림은 한 번에 하나만 뜨고, 같은 문구가 다시 와도 타이머를 초기화하며 DOM을 갱신한다", () => {
   vi.useFakeTimers();
 
   render(
@@ -188,48 +108,79 @@ test("같은 알림이 반복되면 ×2로 합치고 타이머를 초기화하�
   );
 
   const statusRegion = screen.getByRole("status");
-  const alertRegion = screen.getByRole("alert");
 
-  fireEvent.click(screen.getByRole("button", { name: "복사 알림" }));
+  // 다른 완료 알림이 오면 앞의 완료 알림을 즉시 바꾼다
+  fireEvent.click(screen.getByRole("button", { name: "첫 번째" }));
+  expect(statusRegion).toHaveTextContent("첫 번째");
   act(() => {
     vi.advanceTimersByTime(2500);
   });
-  fireEvent.click(screen.getByRole("button", { name: "복사 알림" }));
 
-  expect(statusRegion).toHaveTextContent("복구 코드를 복사했습니다.");
-  expect(statusRegion).toHaveTextContent("×2");
+  fireEvent.click(screen.getByRole("button", { name: "두 번째" }));
+  expect(statusRegion).not.toHaveTextContent("첫 번째");
+  expect(statusRegion).toHaveTextContent("두 번째");
 
-  // 2.5초 더 지나도(처음 기준 5초) 초기화됐으므로 남아 있다
+  // 2.5초 더 지나도 타이머가 초기화되어 유지된다
   act(() => {
     vi.advanceTimersByTime(2500);
   });
-  expect(statusRegion).toHaveTextContent("×2");
+  expect(statusRegion).toHaveTextContent("두 번째");
 
-  // 나머지 1.5초가 지나면 닫힌다
   act(() => {
     vi.advanceTimersByTime(1500);
   });
   expect(statusRegion).toBeEmptyDOMElement();
 
-  // 2번 오류가 떠 있어도 1번 4개 입력 시 가장 오래된 1번만 밀려난다
+  // 같은 문구가 다시 와도 노드가 새로 마운트되고 라이브 영역 텍스트가 바뀌어 다시 읽힌다
+  fireEvent.click(screen.getByRole("button", { name: "복사 알림" }));
+  const firstNode = statusRegion.firstElementChild?.firstElementChild;
+  const firstText = statusRegion.textContent;
+  expect(firstNode).not.toBeNull();
+
+  act(() => {
+    vi.advanceTimersByTime(2500);
+  });
+  fireEvent.click(screen.getByRole("button", { name: "복사 알림" }));
+  const secondNode = statusRegion.firstElementChild?.firstElementChild;
+  expect(secondNode).not.toBe(firstNode);
+  expect(statusRegion.textContent).not.toBe(firstText);
+  expect(statusRegion).toHaveTextContent("복구 코드를 복사했습니다.");
+
+  // 2.5초 더 지나도 남아 있고, 나머지 1.5초가 지나면 닫힌다
+  act(() => {
+    vi.advanceTimersByTime(2500);
+  });
+  expect(statusRegion).toHaveTextContent("복구 코드를 복사했습니다.");
+
+  act(() => {
+    vi.advanceTimersByTime(1500);
+  });
+  expect(statusRegion).toBeEmptyDOMElement();
+});
+
+test("닫는 알림은 같은 키를 제자리에서 바꾸고 키나 닫기 버튼으로 지울 수 있다", () => {
+  render(
+    <ToastProvider>
+      <ToastTrigger />
+    </ToastProvider>,
+  );
+
+  const alertRegion = screen.getByRole("alert");
+
   fireEvent.click(screen.getByRole("button", { name: "오류 알림" }));
-  fireEvent.click(screen.getByRole("button", { name: "첫 번째" }));
-  fireEvent.click(screen.getByRole("button", { name: "두 번째" }));
-  fireEvent.click(screen.getByRole("button", { name: "세 번째" }));
-  fireEvent.click(screen.getByRole("button", { name: "네 번째" }));
+  fireEvent.click(screen.getByRole("button", { name: "같은 키 오류" }));
 
-  expect(alertRegion).toHaveTextContent("저장하지 못했습니다");
-  expect(statusRegion).not.toHaveTextContent("첫 번째");
-  expect(statusRegion).toHaveTextContent("두 번째");
-  expect(statusRegion).toHaveTextContent("세 번째");
-  expect(statusRegion).toHaveTextContent("네 번째");
+  expect(alertRegion).not.toHaveTextContent("저장하지 못했습니다");
+  expect(alertRegion).toHaveTextContent("수정하지 못했습니다");
+  expect(
+    within(alertRegion).getAllByRole("button", { name: "닫기" }),
+  ).toHaveLength(1);
 
-  // 키로 2번 오류만 지울 수 있다
   fireEvent.click(screen.getByRole("button", { name: "오류 키 닫기" }));
   expect(alertRegion).toBeEmptyDOMElement();
 });
 
-test("키보드로 2번 토스트를 닫으면 인접 토스트 버튼으로 포커스가 이동한다", async () => {
+test("키보드로 닫는 알림을 닫으면 인접 카드의 버튼으로 포커스가 이동한다", async () => {
   const user = userEvent.setup();
 
   function ManualTriggers() {
@@ -264,12 +215,13 @@ test("키보드로 2번 토스트를 닫으면 인접 토스트 버튼으로 포
   await waitFor(() => expect(remaining).toHaveFocus());
 });
 
-test("전역 선언 알림은 무한 렌더 없이 최신 콜백을 부르고, 참관 모드에서는 배경 알림을 숨기고 위치를 올린다", async () => {
+test("전역 알림과 왼쪽 메뉴·참관 모드 배치가 연동되고 참관 중에는 배경 알림만 숨긴다", async () => {
   const user = userEvent.setup();
   const onAction = vi.fn();
 
   function GlobalHarness() {
     const [count, setCount] = useState(2);
+    const [sidebarOpen, setSidebarOpen] = useState(true);
     const [audience, setAudience] = useState(false);
     const [dismissed, setDismissed] = useState<number | null>(null);
     const toast = useToast();
@@ -296,12 +248,16 @@ test("전역 선언 알림은 무한 렌더 없이 최신 콜백을 부르고, �
           }
         : null,
     );
-    useToastLayout({ liftForAudience: audience, hideBackground: audience });
+    useToastSidebar(sidebarOpen);
+    useToastAudience(audience);
 
     return (
       <div>
         <button type="button" onClick={() => setCount(3)}>
           대수 늘리기
+        </button>
+        <button type="button" onClick={() => setSidebarOpen((prev) => !prev)}>
+          메뉴 전환
         </button>
         <button type="button" onClick={() => setAudience((prev) => !prev)}>
           참관 전환
@@ -323,14 +279,20 @@ test("전역 선언 알림은 무한 렌더 없이 최신 콜백을 부르고, �
   const alertRegion = screen.getByRole("alert");
   const statusRegion = screen.getByRole("status");
 
+  expect(region).toHaveAttribute("data-sidebar-open", "true");
   expect(alertRegion).toHaveTextContent("호스트와 연결이 끊겼습니다.");
-  // 지속 알림에는 닫기 버튼이 없다
   expect(
     within(alertRegion).queryByRole("button", { name: "닫기" }),
   ).not.toBeInTheDocument();
   expect(statusRegion).toHaveTextContent(
     "승인을 기다리는 기기가 2대 있습니다.",
   );
+
+  // 왼쪽 메뉴를 접으면 본문 전체 기준으로 가운데를 다시 맞춘다
+  await user.click(screen.getByRole("button", { name: "메뉴 전환" }));
+  expect(region).not.toHaveAttribute("data-sidebar-open");
+  await user.click(screen.getByRole("button", { name: "메뉴 전환" }));
+  expect(region).toHaveAttribute("data-sidebar-open", "true");
 
   await user.click(screen.getByRole("button", { name: "대수 늘리기" }));
   expect(statusRegion).toHaveTextContent(
@@ -340,16 +302,18 @@ test("전역 선언 알림은 무한 렌더 없이 최신 콜백을 부르고, �
   await user.click(screen.getByRole("button", { name: "확인하기" }));
   expect(onAction).toHaveBeenCalledWith(3);
 
-  // 참관 모드로 전환하면 배경 관리 알림만 숨기고 위치가 올라간다
+  // 참관 모드로 전환하면 배경 관리 알림만 숨기고 오른쪽 아래 88px로 옮긴다
   await user.click(screen.getByRole("button", { name: "추첨 오류" }));
   await user.click(screen.getByRole("button", { name: "참관 전환" }));
   expect(region).toHaveAttribute("data-audience-lifted", "true");
+  expect(region).not.toHaveAttribute("data-sidebar-open");
   expect(statusRegion).not.toHaveTextContent("승인을 기다리는 기기");
   expect(alertRegion).toHaveTextContent("추첨 오류");
 
   // 참관 모드를 끄고 닫기를 누르면 사라진다
   await user.click(screen.getByRole("button", { name: "참관 전환" }));
   expect(region).not.toHaveAttribute("data-audience-lifted");
+  expect(region).toHaveAttribute("data-sidebar-open", "true");
   await user.click(within(statusRegion).getByRole("button", { name: "닫기" }));
   expect(statusRegion).toBeEmptyDOMElement();
 });
@@ -393,11 +357,12 @@ test("ToastScope는 canShow가 false일 때 범위 안의 새 토스트만 차�
   expect(screen.getByRole("status")).toHaveTextContent("게이트 알림");
 });
 
-test("useToastLayout을 쓴 화면이 언마운트되면 참관 모드 위치와 배경 알림 숨김이 기본값으로 돌아간다", async () => {
+test("useToastAudience와 useToastSidebar를 쓴 화면이 언마운트되면 기본 배치로 돌아간다", async () => {
   const user = userEvent.setup();
 
   function AudienceChild() {
-    useToastLayout({ liftForAudience: true, hideBackground: true });
+    useToastSidebar(true);
+    useToastAudience(true);
     return <p>공개 참관 중</p>;
   }
 
@@ -435,6 +400,7 @@ test("useToastLayout을 쓴 화면이 언마운트되면 참관 모드 위치와
 
   await user.click(screen.getByRole("button", { name: "화면 종료" }));
   expect(region).not.toHaveAttribute("data-audience-lifted");
+  expect(region).not.toHaveAttribute("data-sidebar-open");
   expect(statusRegion).toHaveTextContent(
     "승인을 기다리는 기기가 1대 있습니다.",
   );

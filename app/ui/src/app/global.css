@@ -81,6 +81,7 @@
   --radius-pill: 9999px;
   --control-min-height: 44px;
   --row-action-height: 32px;
+  --sidebar-width: 224px;
 }
 
 /* 낮은 노트북 화면(1280×640~1366×768, 1920×1080 150% 배율 등)에서 한 화면에 안 잘리게 여백·높이를 줄인다 */
@@ -91,6 +92,14 @@
     --space-7: 24px;
     --control-min-height: 40px;
     --row-action-height: 30px;
+    --sidebar-width: 204px;
+  }
+}
+
+/* 반분할 창(1024px 안팎)에서도 본문 폭을 확보한다 */
+@media (max-width: 1120px) {
+  :root {
+    --sidebar-width: 196px;
   }
 }
 
@@ -108,6 +117,7 @@
     --space-7: 36px;
     --control-min-height: 48px;
     --row-action-height: 36px;
+    --sidebar-width: 248px;
   }
 }
 

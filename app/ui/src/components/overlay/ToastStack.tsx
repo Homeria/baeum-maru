@@ -1,19 +1,22 @@
 import { useRef, type MouseEvent } from "react";
 import { Button } from "../ui/Button";
-import type { ToastItem, ToastLayout, ToastTone } from "./toastStore";
+import type {
+  AutoToastItem,
+  CardToastTone,
+  ToastItem,
+  ToastLayout,
+} from "./toastStore";
 import styles from "./ToastStack.module.css";
 
 /** {@link ToastStack}의 속성. */
 export interface ToastStackProps {
+  autoToast: AutoToastItem | null;
   items: readonly ToastItem[];
   layout: ToastLayout;
-  pausedIds: ReadonlySet<string>;
   onDismiss: (item: ToastItem) => void;
-  onPause: (id: string, reason: "hover" | "focus") => void;
-  onResume: (id: string, reason: "hover" | "focus") => void;
 }
 
-function ToneIcon({ tone }: { tone: ToastTone }) {
+function ToneIcon({ tone }: { tone: "ok" | CardToastTone }) {
   if (tone === "ok") {
     return (
       <svg
@@ -72,17 +75,17 @@ function ToneIcon({ tone }: { tone: ToastTone }) {
 }
 
 /**
- * 화면 배치를 밀지 않고 오른쪽 아래 고정 층(`z-index: 50`)에 쌓이는 토스트 묶음.
+ * 화면 배치를 밀지 않는 고정 층(`z-index: 50`)의 토스트 묶음.
  *
- * 화면 읽기 프로그램이 새 알림을 놓치지 않도록 빈 상태에서도 `alert`와 `status` 라이브 영역을 유지한다.
+ * - 닫는 알림·지속 상태: 일반 화면은 본문 영역 위쪽 가운데(12px), 공개 참관 중에는 오른쪽 아래(88px).
+ * - 완료 알림: 창 아래 가운데 작은 알약(`pointer-events: none`, 공개 참관 중 88px).
+ * - 화면 읽기 프로그램이 새 알림을 놓치지 않도록 빈 상태에서도 `alert`·`status` 라이브 영역을 유지한다.
  */
 export function ToastStack({
+  autoToast,
   items,
   layout,
-  pausedIds,
   onDismiss,
-  onPause,
-  onResume,
 }: ToastStackProps) {
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const urgentItems = items.filter((item) => item.tone === "error");
@@ -126,8 +129,6 @@ export function ToastStack({
   };
 
   const renderCard = (item: ToastItem) => {
-    const paused = pausedIds.has(item.id);
-    const isAuto = item.kind === "auto";
     const isManual = item.kind === "manual";
 
     return (
@@ -141,30 +142,6 @@ export function ToastStack({
           }
         }}
         className={[styles.card, styles[item.tone]].join(" ")}
-        onMouseEnter={() => {
-          if (isAuto) {
-            onPause(item.id, "hover");
-          }
-        }}
-        onMouseLeave={() => {
-          if (isAuto) {
-            onResume(item.id, "hover");
-          }
-        }}
-        onFocus={() => {
-          if (isAuto) {
-            onPause(item.id, "focus");
-          }
-        }}
-        onBlur={(event) => {
-          if (!isAuto) {
-            return;
-          }
-          const nextTarget = event.relatedTarget as Node | null;
-          if (!event.currentTarget.contains(nextTarget)) {
-            onResume(item.id, "focus");
-          }
-        }}
       >
         <div className={styles.body}>
           <span
@@ -186,14 +163,6 @@ export function ToastStack({
                 </span>
               )}
               <p className={styles.message}>{item.message}</p>
-              {item.repeatCount > 1 && (
-                <span
-                  className={styles.repeat}
-                  aria-label={`${item.repeatCount}번 반복`}
-                >
-                  {`×${item.repeatCount}`}
-                </span>
-              )}
             </div>
 
             {isManual && (
@@ -212,39 +181,12 @@ export function ToastStack({
                   variant="secondary"
                   onClick={(event) => dismissWithFocus(item, event)}
                 >
-                  {item.dismissLabel ?? "닫기"}
+                  닫기
                 </Button>
               </div>
             )}
           </div>
-
-          {isAuto && (
-            <button
-              type="button"
-              className={styles.closeIconButton}
-              aria-label={item.dismissLabel ?? "알림 닫기"}
-              title="닫기"
-              onClick={(event) => dismissWithFocus(item, event)}
-            >
-              ×
-            </button>
-          )}
         </div>
-
-        {isAuto && (
-          <div className={styles.progressTrack} aria-hidden="true">
-            <div
-              key={item.revision}
-              className={[
-                styles.progressBar,
-                styles[`${item.tone}Progress`],
-                paused ? styles.progressPaused : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-            />
-          </div>
-        )}
       </div>
     );
   };
@@ -253,8 +195,18 @@ export function ToastStack({
     <div
       role="region"
       aria-label="알림"
-      data-audience-lifted={layout.liftForAudience ? "true" : undefined}
-      className={[styles.viewport, layout.liftForAudience ? styles.lifted : ""]
+      data-audience-lifted={layout.audienceMode ? "true" : undefined}
+      data-sidebar-open={
+        !layout.audienceMode && layout.sidebarOpen ? "true" : undefined
+      }
+      className={[
+        styles.cardViewport,
+        layout.audienceMode
+          ? styles.audienceCorner
+          : layout.sidebarOpen
+            ? styles.withSidebar
+            : "",
+      ]
         .filter(Boolean)
         .join(" ")}
     >
@@ -263,6 +215,26 @@ export function ToastStack({
       </div>
       <div role="status" aria-atomic="false" className={styles.group}>
         {politeItems.map(renderCard)}
+        {autoToast && (
+          <div
+            className={[
+              styles.pillViewport,
+              layout.audienceMode ? styles.pillLifted : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+          >
+            <div key={autoToast.revision} className={styles.pill}>
+              <span className={styles.pillIcon} aria-hidden="true">
+                <ToneIcon tone="ok" />
+              </span>
+              <p className={styles.pillMessage}>{autoToast.message}</p>
+              {autoToast.revision % 2 === 0 && (
+                <span className="visually-hidden">{"\u00A0"}</span>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

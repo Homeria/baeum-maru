@@ -145,7 +145,7 @@ export function SelectionResultsPage() {
           confirmationRequired={current.confirmationRequired}
           onSaved={(path) => {
             setExporting(false);
-            toast.ok(`저장했습니다: ${path}`);
+            toast.manual(`저장했습니다: ${path}`, { tone: "info" });
           }}
           onCancel={() => setExporting(false)}
         />
