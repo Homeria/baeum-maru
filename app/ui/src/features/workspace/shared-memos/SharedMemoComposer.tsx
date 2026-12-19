@@ -18,8 +18,8 @@ import styles from "./SharedMemosPage.module.css";
 
 /** 부모 화면이 저장 결과에 따라 입력 칸을 비우거나 오류를 표시할 때 쓰는 핸들. */
 export interface SharedMemoComposerHandle {
-  resetAndFocus: () => void;
-  showErrorAndFocus: (message: string) => void;
+  reset: () => void;
+  showError: (message: string) => void;
 }
 
 /** {@link SharedMemoComposer}의 속성. */
@@ -49,14 +49,12 @@ export function SharedMemoComposer({
   const [error, setError] = useState<string | null>(null);
 
   useImperativeHandle(ref, () => ({
-    resetAndFocus() {
+    reset() {
       setContent("");
       setError(null);
-      textareaRef.current?.focus();
     },
-    showErrorAndFocus(message: string) {
+    showError(message: string) {
       setError(message);
-      textareaRef.current?.focus();
     },
   }));
 
@@ -70,6 +68,8 @@ export function SharedMemoComposer({
     if (pending) {
       return;
     }
+    // 저장 중 readOnly로 잠가 초점을 유지하고, 성공·422·실패 모달 닫기 뒤에도 이어 쓸 수 있게 한다
+    textareaRef.current?.focus();
     onSubmit(content);
   };
 
@@ -104,13 +104,17 @@ export function SharedMemoComposer({
           ref={textareaRef}
           id={inputId}
           rows={3}
-          disabled={pending}
+          readOnly={pending}
+          aria-busy={pending || undefined}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={styles.textarea}
           placeholder="다른 직원에게 전할 말을 적어 주세요."
           value={content}
           onChange={(event) => {
+            if (pending) {
+              return;
+            }
             setContent(event.target.value);
             if (error !== null) {
               setError(null);

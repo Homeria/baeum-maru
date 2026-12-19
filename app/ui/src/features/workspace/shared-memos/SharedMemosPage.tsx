@@ -29,6 +29,8 @@ export function SharedMemosPage() {
   const canWrite = useCan("writeSharedMemos");
   const composerRef = useRef<SharedMemoComposerHandle>(null);
   const mountedRef = useRef(true);
+  const submittingRef = useRef(false);
+  const deletingRef = useRef(false);
   const [deleting, setDeleting] = useState<SharedMemoResponse | null>(null);
 
   useEffect(() => {
@@ -49,13 +51,13 @@ export function SharedMemosPage() {
       void queryClient.invalidateQueries({ queryKey: ["shared-memos"] });
       toast.ok(sharedMemoCreatedToast());
       if (mountedRef.current) {
-        composerRef.current?.resetAndFocus();
+        composerRef.current?.reset();
       }
     },
     onError: (error) => {
       const fieldError = sharedMemoFormErrorFrom(error);
       if (fieldError !== null && mountedRef.current) {
-        composerRef.current?.showErrorAndFocus(fieldError);
+        composerRef.current?.showError(fieldError);
         return;
       }
       const { modal, shouldRefetch } = sharedMemoCreateFailedModal(error);
@@ -63,6 +65,9 @@ export function SharedMemosPage() {
       if (shouldRefetch) {
         void queryClient.invalidateQueries({ queryKey: ["shared-memos"] });
       }
+    },
+    onSettled: () => {
+      submittingRef.current = false;
     },
   });
 
@@ -85,6 +90,9 @@ export function SharedMemosPage() {
         void queryClient.invalidateQueries({ queryKey: ["shared-memos"] });
       }
     },
+    onSettled: () => {
+      deletingRef.current = false;
+    },
   });
 
   const items = memos.data?.items ?? [];
@@ -96,7 +104,8 @@ export function SharedMemosPage() {
           ref={composerRef}
           pending={createMutation.isPending}
           onSubmit={(content) => {
-            if (!createMutation.isPending) {
+            if (!submittingRef.current && !createMutation.isPending) {
+              submittingRef.current = true;
               createMutation.mutate(content);
             }
           }}
@@ -129,12 +138,13 @@ export function SharedMemosPage() {
           memo={deleting}
           deleting={deleteMutation.isPending}
           onConfirm={() => {
-            if (!deleteMutation.isPending) {
+            if (!deletingRef.current && !deleteMutation.isPending) {
+              deletingRef.current = true;
               deleteMutation.mutate(deleting);
             }
           }}
           onCancel={() => {
-            if (!deleteMutation.isPending) {
+            if (!deletingRef.current && !deleteMutation.isPending) {
               setDeleting(null);
             }
           }}

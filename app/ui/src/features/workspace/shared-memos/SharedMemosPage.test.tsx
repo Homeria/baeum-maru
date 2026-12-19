@@ -255,7 +255,10 @@ test("저장 중 중복 제출을 막고 화면을 이동한 뒤 도착한 완�
   await user.type(textarea, "이동 전 작성");
   await user.click(screen.getByRole("button", { name: "등록" }));
 
-  expect(textarea).toBeDisabled();
+  expect(textarea).toHaveAttribute("readonly");
+  expect(screen.getByRole("button", { name: "등록하는 중…" })).toBeDisabled();
+  await user.type(textarea, "추가");
+  expect(textarea).toHaveValue("이동 전 작성");
   fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
   expect(createSharedMemo).toHaveBeenCalledTimes(1);
 
@@ -509,4 +512,151 @@ test("공개 참관·화면 잠금 중에는 공용 메모 알약과 모달이 �
     within(screen.getByRole("region", { name: "알림" })).getByRole("status"),
   ).toBeEmptyDOMElement();
   expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+function createDeferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+test("응답이 늦어도 등록 성공·422·실패 모달 닫기 뒤에 입력 칸에서 바로 이어 쓸 수 있고 저장 중 입력과 중복 저장을 막는다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listSharedMemos).mockResolvedValue({ items: SAMPLE_MEMOS });
+
+  const deferreds = [
+    createDeferred<{ id: number }>(),
+    createDeferred<{ id: number }>(),
+    createDeferred<{ id: number }>(),
+    createDeferred<{ id: number }>(),
+    createDeferred<{ id: number }>(),
+    createDeferred<{ id: number }>(),
+  ];
+  let callIndex = 0;
+  vi.mocked(createSharedMemo).mockImplementation(
+    () => deferreds[callIndex++].promise,
+  );
+
+  renderPage();
+  const textarea = await screen.findByLabelText("새 메모");
+  const submitBtn = screen.getByRole("button", { name: "등록" });
+
+  // 1) 버튼 클릭 -> 지연 201 성공
+  await user.type(textarea, "첫 메모");
+  await user.click(submitBtn);
+  await user.type(textarea, "수정시도");
+  expect(textarea).toHaveValue("첫 메모");
+  fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+  expect(createSharedMemo).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    deferreds[0].resolve({ id: 101 });
+  });
+  await waitFor(() => expect(textarea).toHaveValue(""));
+  expect(textarea).toHaveFocus();
+
+  // 2) Ctrl+Enter -> 지연 201 성공
+  await user.type(textarea, "둘째 메모");
+  fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+  await act(async () => {
+    deferreds[1].resolve({ id: 102 });
+  });
+  await waitFor(() => expect(textarea).toHaveValue(""));
+  expect(textarea).toHaveFocus();
+
+  // 3) 버튼 클릭 -> 지연 422 content
+  await user.type(textarea, "세번째 메모");
+  await user.click(submitBtn);
+  await act(async () => {
+    deferreds[2].reject(
+      new HostError(422, "입력 오류", "INVALID_INPUT", null, [
+        { field: "content", message: "메모는 500자까지 씁니다" },
+      ]),
+    );
+  });
+  expect(
+    await screen.findByText("메모는 500자까지 씁니다"),
+  ).toBeInTheDocument();
+  expect(textarea).toHaveValue("세번째 메모");
+  expect(textarea).toHaveFocus();
+
+  // 4) Ctrl+Enter -> 지연 422 content
+  fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+  await act(async () => {
+    deferreds[3].reject(
+      new HostError(422, "입력 오류", "INVALID_INPUT", null, [
+        { field: "content", message: "메모는 500자까지 씁니다" },
+      ]),
+    );
+  });
+  expect(
+    await screen.findByText("메모는 500자까지 씁니다"),
+  ).toBeInTheDocument();
+  expect(textarea).toHaveFocus();
+
+  // 5) 버튼 클릭 -> 지연 500 실패 모달 닫기
+  await user.click(submitBtn);
+  await act(async () => {
+    deferreds[4].reject(new HostError(500, "서버 오류", "INTERNAL"));
+  });
+  const modal1 = await screen.findByRole("alertdialog");
+  await user.click(within(modal1).getByRole("button", { name: "확인" }));
+  expect(textarea).toHaveFocus();
+
+  // 6) Ctrl+Enter -> 지연 500 실패 모달 닫기
+  fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+  await act(async () => {
+    deferreds[5].reject(new HostError(500, "서버 오류", "INTERNAL"));
+  });
+  const modal2 = await screen.findByRole("alertdialog");
+  await user.click(within(modal2).getByRole("button", { name: "확인" }));
+  expect(textarea).toHaveFocus();
+});
+
+test("저장 중 사용자가 다른 곳으로 초점을 옮기면 응답이 와도 초점을 빼앗지 않는다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listSharedMemos).mockResolvedValue({ items: SAMPLE_MEMOS });
+
+  const first = createDeferred<{ id: number }>();
+  const second = createDeferred<{ id: number }>();
+  vi.mocked(createSharedMemo)
+    .mockImplementationOnce(() => first.promise)
+    .mockImplementationOnce(() => second.promise);
+
+  renderPage();
+  const textarea = await screen.findByLabelText("새 메모");
+  const deleteButtons = await screen.findAllByRole("button", { name: "삭제" });
+
+  // 지연 201 성공 중 삭제 버튼으로 이동
+  await user.type(textarea, "이동 테스트1");
+  await user.click(screen.getByRole("button", { name: "등록" }));
+  deleteButtons[0].focus();
+  expect(deleteButtons[0]).toHaveFocus();
+
+  await act(async () => {
+    first.resolve({ id: 201 });
+  });
+  await waitFor(() => expect(textarea).toHaveValue(""));
+  expect(deleteButtons[0]).toHaveFocus();
+
+  // 지연 422 실패 중 삭제 버튼으로 이동
+  await user.type(textarea, "이동 테스트2");
+  fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+  deleteButtons[0].focus();
+  expect(deleteButtons[0]).toHaveFocus();
+
+  await act(async () => {
+    second.reject(
+      new HostError(422, "입력 오류", "INVALID_INPUT", null, [
+        { field: "content", message: "메모는 500자까지 씁니다" },
+      ]),
+    );
+  });
+  expect(
+    await screen.findByText("메모는 500자까지 씁니다"),
+  ).toBeInTheDocument();
+  expect(deleteButtons[0]).toHaveFocus();
 });

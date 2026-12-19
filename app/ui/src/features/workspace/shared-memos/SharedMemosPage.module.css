@@ -55,7 +55,8 @@
   border-color: var(--color-bad);
 }
 
-.textarea:disabled {
+.textarea:disabled,
+.textarea:read-only {
   background: var(--color-disabled-bg);
   border-color: var(--color-disabled-border);
   color: var(--color-disabled-text);
