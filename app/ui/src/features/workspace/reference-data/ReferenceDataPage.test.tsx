@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { HostError } from "../../../api/client";
 import { setSession, type Session } from "../../../api/session";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
 import { listCourses } from "../courses";
 import {
   createInstructor,
@@ -73,7 +74,9 @@ function renderPage(role: Session["staff"]["role"] = "admin") {
   });
   return render(
     <QueryClientProvider client={client}>
-      <ReferenceDataPage />
+      <ToastProvider>
+        <ReferenceDataPage />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }

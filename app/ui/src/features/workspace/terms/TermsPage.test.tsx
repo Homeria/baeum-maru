@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { setSession, type Session } from "../../../api/session";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
 import { createTerm, deleteTerm, listTerms, updateTerm } from "./api";
 import { TermsPage } from "./TermsPage";
 
@@ -63,7 +64,9 @@ function renderPage(
   });
   return render(
     <QueryClientProvider client={client}>
-      <TermsPage today="2026-07-15" onStartSetup={onStartSetup} />
+      <ToastProvider>
+        <TermsPage today="2026-07-15" onStartSetup={onStartSetup} />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }

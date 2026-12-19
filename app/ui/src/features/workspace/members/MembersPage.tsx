@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { MemberListItem } from "../../../api/generated/MemberListItem";
-import { NoticeBanner } from "../../../components/surface/NoticeBanner";
+import { useToast } from "../../../components/overlay/useToast";
 import { useCan } from "../../gate/auth";
 import { MemberForm } from "./MemberForm";
 import { MemberList } from "./MemberList";
@@ -15,12 +15,11 @@ type MemberDialogState =
  * 회원을 바꿀 수 없는 역할(BR-K3)에게는 추가·고치기 동작을 숨긴다.
  */
 export function MembersPage() {
+  const toast = useToast();
   const [dialog, setDialog] = useState<MemberDialogState>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const canEdit = useCan("editMembers");
 
   const openCreate = () => {
-    setNotice(null);
     setDialog({ mode: "create" });
   };
 
@@ -28,12 +27,11 @@ export function MembersPage() {
     if (!canEdit) {
       return;
     }
-    setNotice(null);
     setDialog({ mode: "edit", member });
   };
 
   const finish = (nextNotice: string) => {
-    setNotice(nextNotice);
+    toast.ok(nextNotice);
     setDialog(null);
   };
 
@@ -45,7 +43,6 @@ export function MembersPage() {
 
   return (
     <div className={styles.page}>
-      {notice && <NoticeBanner message={notice} />}
       <MemberList
         selectedId={selectedId}
         canEdit={canEdit}

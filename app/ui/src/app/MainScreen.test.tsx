@@ -42,17 +42,8 @@ vi.mock("../features/workspace/members/MembersPage", () => ({
   MembersPage: () => <p>회원 화면</p>,
 }));
 vi.mock("../features/workspace/courses/CoursesPage", () => ({
-  CoursesPage: ({
-    initialTermId,
-    initialNotice,
-  }: {
-    initialTermId?: number | null;
-    initialNotice?: string | null;
-  }) => (
-    <p>
-      강좌 화면{initialTermId ? `: ${initialTermId}` : ""}
-      {initialNotice ? ` (${initialNotice})` : ""}
-    </p>
+  CoursesPage: ({ initialTermId }: { initialTermId?: number | null }) => (
+    <p>강좌 화면{initialTermId ? `: ${initialTermId}` : ""}</p>
   ),
 }));
 vi.mock("./TermsScreen", () => ({
@@ -173,9 +164,10 @@ test("관리자 메뉴·기관 이름·연결 끊김·기기 승인 요청 하�
   await user.click(within(nav).getByRole("button", { name: "학기" }));
   expect(screen.getByText("학기 화면")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "새 학기 완료" }));
-  expect(
-    screen.getByText("강좌 화면: 9 (준비했습니다: 2027년 1학기)"),
-  ).toBeInTheDocument();
+  expect(screen.getByText("강좌 화면: 9")).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "준비했습니다: 2027년 1학기",
+  );
 
   await user.click(screen.getByRole("button", { name: "확인하기" }));
   expect(screen.getByText("기기·백업 화면: devices")).toBeInTheDocument();

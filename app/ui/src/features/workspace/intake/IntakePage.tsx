@@ -189,8 +189,6 @@ export function IntakePage() {
           setErrors((prev) => ({ ...prev, form: null }));
           submit.clearNotice();
         }}
-        notice={null}
-        onNotice={() => undefined}
         canEdit={false}
         showActions={false}
         compactMeta

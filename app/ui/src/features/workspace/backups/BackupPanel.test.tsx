@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -35,7 +36,9 @@ function renderWithQuery(ui: React.ReactElement) {
     defaultOptions: { queries: { retry: false } },
   });
   return render(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+    <QueryClientProvider client={client}>
+      <ToastProvider>{ui}</ToastProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -130,4 +133,43 @@ test("백업 탭에서 지금 백업 만들기, 복원 확인 대화상자, 호�
   );
   expect(startHandover).toHaveBeenCalledWith("123456");
   expect(restartApp).toHaveBeenCalledTimes(1);
+});
+
+test("백업 만들기 실패는 오류 토스트로 띄우고, 같은 작업을 다시 시도하면 앞 실패 토스트를 지운다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(createBackup)
+    .mockRejectedValueOnce(new Error("디스크 공간이 부족합니다"))
+    .mockResolvedValueOnce({
+      fileName: "manual-2026-06-02.db",
+      takenAt: "2026-06-02T11:00:00",
+      kind: "manual",
+      courseId: null,
+      courseName: null,
+      size: 1024 * 64,
+    });
+
+  renderWithQuery(<BackupPanel />);
+  expect(await screen.findByText("64.0 KB")).toBeInTheDocument();
+
+  const alertRegion = screen.getByRole("alert");
+  await user.click(screen.getByRole("button", { name: "지금 백업 만들기" }));
+  expect(
+    await within(alertRegion).findByText("디스크 공간이 부족합니다"),
+  ).toBeInTheDocument();
+
+  // 호스트 넘기기 창을 열기만 해서는 앞 백업 실패 토스트가 사라지지 않는다
+  await user.click(screen.getByRole("button", { name: "호스트 넘기기" }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: "그만두기",
+    }),
+  );
+  expect(alertRegion).toHaveTextContent("디스크 공간이 부족합니다");
+
+  // 같은 작업(지금 백업 만들기)을 다시 시도하면 앞 실패가 지워지고 성공 토스트가 뜬다
+  await user.click(screen.getByRole("button", { name: "지금 백업 만들기" }));
+  expect(
+    await within(screen.getByRole("status")).findByText(/백업했습니다/),
+  ).toBeInTheDocument();
+  expect(alertRegion).toBeEmptyDOMElement();
 });

@@ -324,8 +324,6 @@ export function ApplicationsPage() {
           setNotice(null);
           setError(null);
         }}
-        notice={null}
-        onNotice={() => undefined}
         canEdit={false}
         showActions={false}
         compactMeta

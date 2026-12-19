@@ -9,6 +9,7 @@ import type { RoomResponse } from "../../../api/generated/RoomResponse";
 import type { SubjectResponse } from "../../../api/generated/SubjectResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { setSession, type Session } from "../../../api/session";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
 import { listInstructors } from "../instructors";
 import { listRooms } from "../rooms";
 import { listSubjects } from "../subjects";
@@ -121,7 +122,9 @@ function renderPage(role: Session["staff"]["role"] = "admin") {
   });
   return render(
     <QueryClientProvider client={client}>
-      <CoursesPage />
+      <ToastProvider>
+        <CoursesPage />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }

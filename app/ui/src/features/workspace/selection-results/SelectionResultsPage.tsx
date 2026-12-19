@@ -112,8 +112,6 @@ export function SelectionResultsPage() {
           setCourseId(null);
           setNotice(null);
         }}
-        notice={null}
-        onNotice={() => undefined}
         canEdit={false}
         showActions={false}
         compactMeta

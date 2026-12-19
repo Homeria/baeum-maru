@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { NoticeBanner } from "../../../components/surface/NoticeBanner";
+import { useToast } from "../../../components/overlay/useToast";
 import { useCan } from "../../gate/auth";
 import { listRooms } from "./api";
 import { RoomForm } from "./RoomForm";
@@ -24,9 +24,9 @@ export interface RoomsPageProps {
  * 기초 정보를 바꿀 수 없는 역할(BR-K3)에게는 추가·고치기 버튼을 숨긴다.
  */
 export function RoomsPage({ termCourseSummary }: RoomsPageProps = {}) {
+  const toast = useToast();
   const rooms = useQuery({ queryKey: ["rooms"], queryFn: listRooms });
   const [drawer, setDrawer] = useState<RoomDrawerState>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const canEdit = useCan("editReferenceData");
 
   const selectedId = drawer?.mode === "edit" ? drawer.id : null;
@@ -34,24 +34,21 @@ export function RoomsPage({ termCourseSummary }: RoomsPageProps = {}) {
     rooms.data?.items.find((room) => room.id === selectedId) ?? null;
 
   const finish = (nextNotice: string) => {
-    setNotice(nextNotice);
+    toast.ok(nextNotice);
     setDrawer(null);
   };
 
   return (
     <div className={styles.page}>
-      {notice && <NoticeBanner message={notice} />}
       <RoomList
         rooms={rooms}
         selectedId={selectedId}
         canEdit={canEdit}
         termCourseSummary={termCourseSummary}
         onSelect={(id) => {
-          setNotice(null);
           setDrawer({ mode: "edit", id });
         }}
         onCreate={() => {
-          setNotice(null);
           setDrawer({ mode: "create" });
         }}
       />

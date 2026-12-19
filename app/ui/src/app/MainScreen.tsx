@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Session } from "../api/session";
-import { useGlobalToast, useToastLayout } from "../components/overlay/useToast";
+import {
+  useGlobalToast,
+  useToast,
+  useToastLayout,
+} from "../components/overlay/useToast";
 import {
   AppShell,
   type AppShellNavSection,
@@ -86,11 +90,11 @@ export interface MainScreenProps {
 
 /** 로그인한 뒤의 메인 화면: 왼쪽 남색 메뉴, 작업 영역, 오른쪽 아래 토스트 알림. */
 export function MainScreen({ session, organizationName }: MainScreenProps) {
+  const toast = useToast();
   const [menu, setMenu] = useState<MenuKey>("members");
-  const [courseLanding, setCourseLanding] = useState<{
-    termId: number;
-    notice: string;
-  } | null>(null);
+  const [courseLandingTermId, setCourseLandingTermId] = useState<number | null>(
+    null,
+  );
   const [courseView, setCourseView] = useState<CourseView>("list");
   const [audienceMode, setAudienceMode] = useState(false);
   const [staffTab, setStaffTab] = useState<StaffAdminTab>("staff");
@@ -232,7 +236,7 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
         selected={menu}
         onSelect={(next) => {
           if (next !== "courses") {
-            setCourseLanding(null);
+            setCourseLandingTermId(null);
           }
           if (next !== "selection") {
             setAudienceMode(false);
@@ -278,9 +282,12 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
           <MembersPage />
         ) : menu === "courses" ? (
           <CoursesPage
-            key={courseLanding ? `term-${courseLanding.termId}` : "courses"}
-            initialTermId={courseLanding?.termId ?? null}
-            initialNotice={courseLanding?.notice ?? null}
+            key={
+              courseLandingTermId !== null
+                ? `term-${courseLandingTermId}`
+                : "courses"
+            }
+            initialTermId={courseLandingTermId}
             view={courseView}
             onViewChange={setCourseView}
           />
@@ -300,7 +307,8 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
         ) : menu === "terms" ? (
           <TermsScreen
             onTermCreated={(termId, notice) => {
-              setCourseLanding({ termId, notice });
+              toast.ok(notice);
+              setCourseLandingTermId(termId);
               setMenu("courses");
             }}
           />

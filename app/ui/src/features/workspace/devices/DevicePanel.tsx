@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { DeviceResponse } from "../../../api/generated/DeviceResponse";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
+import { useToast } from "../../../components/overlay/useToast";
 import { Card } from "../../../components/surface/Card";
 import {
   DataTable,
@@ -24,22 +25,22 @@ import { useOpenRequestCount } from "./useOpenRequestCount";
  * 어느 PC에서나 한다.
  */
 export function DevicePanel() {
+  const toast = useToast();
   const host = useIsHostPc();
   const openCount = useOpenRequestCount(host);
-  const [notice, setNotice] = useState<string | null>(null);
+  const notifyDone = (message: string) => toast.ok(message);
 
   return (
     <div className={styles.panel}>
-      {notice && <NoticeBanner message={notice} />}
       {host ? (
         <>
           <HostAddress />
-          <DeviceRequestList openCount={openCount} onDone={setNotice} />
+          <DeviceRequestList openCount={openCount} onDone={notifyDone} />
         </>
       ) : (
         <NoticeBanner message="새 기기 승인은 호스트 PC에서 합니다." />
       )}
-      <ApprovedDevices onDone={setNotice} />
+      <ApprovedDevices onDone={notifyDone} />
     </div>
   );
 }

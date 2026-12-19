@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -55,7 +56,9 @@ function renderPage() {
   });
   return render(
     <QueryClientProvider client={client}>
-      <StaffAdminPage />
+      <ToastProvider>
+        <StaffAdminPage />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
