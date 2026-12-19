@@ -98,3 +98,14 @@ pub async fn delete(conn: &mut SqliteConnection, id: i64) -> Result<bool, sqlx::
         .await?;
     Ok(result.rows_affected() > 0)
 }
+
+/// `now`에 쓴 지 30일이 지난 메모를 DB에서 지우고 지운 개수를 돌려준다(BR-N3).
+///
+/// 읽을 때 이미 걸러져 보이지 않으니, 이 함수는 자리를 비우는 일만 한다.
+pub async fn delete_expired(pool: &SqlitePool, now: OffsetDateTime) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query("DELETE FROM shared_memos WHERE created_at <= ?")
+        .bind(visible_after(now))
+        .execute(pool)
+        .await?;
+    Ok(result.rows_affected())
+}

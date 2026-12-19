@@ -6,15 +6,20 @@ mod tls;
 
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::path::Path;
+use std::time::Duration;
 
 use axum::serve::ListenerExt;
 use axum::{Router, middleware};
 use sqlx::SqlitePool;
 use time::OffsetDateTime;
 use tokio::net::TcpListener;
+use tokio::time::{MissedTickBehavior, interval};
 
 use self::tls::TlsListener;
 use crate::features::backups::service::Backups;
+use crate::features::handover::service::run_mode::{self, RunMode};
+use crate::features::shared_memos::repository as shared_memos;
 use crate::http::local_site::require_local_site;
 use crate::infra::host_certificate::{self, HostCertificate};
 use crate::infra::version::Version;
@@ -35,8 +40,14 @@ const HTTP_ADDR: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), P
 /// 받지 않는다(BR-K14, [`crate::features::auth::middleware::require_device`]).
 const TLS_ADDR: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), TLS_PORT);
 
+/// 쓴 지 30일이 지난 공용 메모를 지우는 간격(BR-N3). 읽을 때 이미 걸러서 보이지 않으니 서두르지 않는다.
+const MEMO_PURGE_EVERY: Duration = Duration::from_secs(10 * 60);
+
 /// 서버를 띄워 끝날 때까지 돈다. 포트를 열지 못하면 로그만 남긴다.
+///
+/// 30일 지난 공용 메모 지우기도 서버와 함께 돈다. 서버가 뜨는 때는 이 PC가 호스트로 켜진 때뿐이다.
 pub async fn serve(host: Version, db: SqlitePool, backups: Backups) {
+    let data_dir = backups.data_dir().to_owned();
     // 두 포트가 같은 변경 알림을 쓰도록 라우터는 하나만 만든다
     let app = router(AppState::new(host, db.clone(), backups));
     let http = async {
@@ -49,7 +60,43 @@ pub async fn serve(host: Version, db: SqlitePool, backups: Backups) {
             tracing::error!(%error, "다른 PC의 접속을 받지 못합니다 (포트 {TLS_PORT})");
         }
     };
-    tokio::join!(http, tls);
+    tokio::join!(http, tls, purge_memos_forever(&db, &data_dir));
+}
+
+/// 켤 때 한 번, 그 뒤 [`MEMO_PURGE_EVERY`]마다 30일 지난 공용 메모를 지운다. 끝나지 않는다.
+async fn purge_memos_forever(db: &SqlitePool, data_dir: &Path) {
+    let mut ticks = interval(MEMO_PURGE_EVERY);
+    // 절전에서 깨어났을 때 밀린 만큼 몰아서 하지 않는다
+    ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    loop {
+        // 첫 tick은 바로 온다: 켤 때 지우기
+        ticks.tick().await;
+        purge_memos_once(db, data_dir, OffsetDateTime::now_utc()).await;
+    }
+}
+
+/// 쓴 지 30일이 지난 공용 메모를 한 번 지우고 지운 개수를 돌려준다. 실패하면 로그만 남기고 0.
+///
+/// 이 PC가 호스트로 켜져 있을 때만 DB를 고친다. 호스트 넘기기를 시작한 뒤 다시 켜기 전
+/// (BR-H1)에도 서버는 아직 떠 있어서, 실행 모드를 매번 다시 읽어 넘기는 중이면 건드리지 않는다.
+/// 로그에는 개수만 남기고 메모 내용은 남기지 않는다.
+async fn purge_memos_once(db: &SqlitePool, data_dir: &Path, now: OffsetDateTime) -> u64 {
+    if run_mode::resolve(data_dir) != Some(RunMode::Host) {
+        return 0;
+    }
+    match shared_memos::delete_expired(db, now).await {
+        Ok(deleted) => {
+            if deleted > 0 {
+                tracing::info!(deleted, "30일 지난 공용 메모를 지웠습니다");
+            }
+            deleted
+        }
+        Err(error) => {
+            // 다음 차례에 다시 한다
+            tracing::warn!(%error, "30일 지난 공용 메모를 지우지 못했습니다");
+            0
+        }
+    }
 }
 
 async fn listen(app: Router) -> io::Result<()> {
