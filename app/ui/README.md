@@ -56,6 +56,7 @@ flowchart TB
 | `intake`            | 신규 접수(새 회원 등록 + 신청 한 번에 저장)                             |
 | `selection`         | 추첨 탭, 섞기·추첨·선발 마감                                            |
 | `selection-results` | 선발 결과 탭(포기·대기자 연락·확정·바로잡기), 결과 명단·출석부 내보내기 |
+| `shared-memos`      | 직원 공용 메모 목록·등록·삭제                                           |
 | `reference-data`    | 기초 정보 탭(과목·강의실·강사·우선 배정 사유 하위 탭 묶기)              |
 | `subjects`          | 과목 관리                                                               |
 | `rooms`             | 강의실 관리                                                             |
