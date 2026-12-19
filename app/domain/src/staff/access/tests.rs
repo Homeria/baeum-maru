@@ -22,6 +22,8 @@ fn br_k3_role_table() {
         ManageStaff,
         ViewAccessLog,
         ManageBackups,
+        WriteSharedMemos,
+        DeleteAnySharedMemo,
     ];
     let allowed = |role: Role| -> Vec<Action> {
         all.into_iter().filter(|action| role.can(*action)).collect()
@@ -42,12 +44,13 @@ fn br_k3_role_table() {
             RunLottery,
             RecordWithdrawals,
             ExportRawRoster,
-            ExportAttendanceSheet
+            ExportAttendanceSheet,
+            WriteSharedMemos
         ]
     );
     assert_eq!(
         allowed(Role::TempStaff),
-        [View, EditMembers, TakeApplications]
+        [View, EditMembers, TakeApplications, WriteSharedMemos]
     );
     assert_eq!(allowed(Role::ReadOnly), [View]);
 }
