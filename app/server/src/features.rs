@@ -19,6 +19,7 @@ pub(crate) mod rooms;
 pub(crate) mod rosters;
 pub(crate) mod selection_results;
 pub(crate) mod setup;
+pub(crate) mod shared_memos;
 pub(crate) mod staff;
 pub(crate) mod subjects;
 pub(crate) mod terms;

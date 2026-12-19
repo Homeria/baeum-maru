@@ -33,3 +33,130 @@ async fn http_port_refuses_requests_for_other_sites() {
     assert!(own.contains("200"), "{own}");
     assert!(other.contains("421"), "{other}");
 }
+
+mod purge_memos {
+    use baeum_domain::SharedMemoContent;
+    use time::Duration;
+    use time::macros::datetime;
+
+    use super::*;
+    use crate::features::shared_memos::repository::{self as memos, LIFETIME};
+    use crate::infra::db::open_temp;
+    use crate::test_support::data::insert_staff;
+
+    fn now() -> OffsetDateTime {
+        datetime!(2026-12-19 03:04:05 UTC)
+    }
+
+    /// 쓴 지 31일 된 메모 하나와 하루 된 메모 하나를 넣고 남은 개수를 돌려주는 준비물.
+    async fn with_old_and_new() -> (tempfile::TempDir, SqlitePool) {
+        let (dir, pool) = open_temp().await;
+        let staff_id = insert_staff(&pool, "작성자", "staff", None).await.unwrap();
+        let content = SharedMemoContent::parse("메모").unwrap();
+        memos::insert(&pool, staff_id, &content, now() - Duration::days(31))
+            .await
+            .unwrap();
+        memos::insert(&pool, staff_id, &content, now() - Duration::days(1))
+            .await
+            .unwrap();
+        (dir, pool)
+    }
+
+    async fn count(pool: &SqlitePool) -> i64 {
+        sqlx::query_scalar("SELECT count(*) FROM shared_memos")
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn br_n3_host_deletes_only_memos_older_than_30_days() {
+        let (dir, pool) = with_old_and_new().await;
+        run_mode::save(dir.path(), RunMode::Host).unwrap();
+
+        let deleted = purge_memos_once(&pool, dir.path(), &ChangeNotices::new(), now()).await;
+
+        assert_eq!(deleted, 1);
+        assert_eq!(count(&pool).await, 1);
+    }
+
+    #[tokio::test]
+    async fn br_n3_memo_is_deleted_exactly_at_30_days() {
+        let (dir, pool) = open_temp().await;
+        let staff_id = insert_staff(&pool, "작성자", "staff", None).await.unwrap();
+        let content = SharedMemoContent::parse("메모").unwrap();
+        let almost = Duration::milliseconds(1);
+        memos::insert(&pool, staff_id, &content, now() - LIFETIME)
+            .await
+            .unwrap();
+        memos::insert(&pool, staff_id, &content, now() - LIFETIME + almost)
+            .await
+            .unwrap();
+        run_mode::save(dir.path(), RunMode::Host).unwrap();
+
+        let deleted = purge_memos_once(&pool, dir.path(), &ChangeNotices::new(), now()).await;
+
+        assert_eq!((deleted, count(&pool).await), (1, 1));
+    }
+
+    #[tokio::test]
+    async fn br_h1_does_not_touch_db_while_handing_over_or_handed_over() {
+        for mode in [RunMode::HandingOver, RunMode::HandedOver, RunMode::Remote] {
+            let (dir, pool) = with_old_and_new().await;
+            run_mode::save(dir.path(), mode).unwrap();
+
+            let deleted = purge_memos_once(&pool, dir.path(), &ChangeNotices::new(), now()).await;
+
+            assert_eq!((deleted, count(&pool).await), (0, 2), "{mode:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn deletes_again_when_handover_is_cancelled() {
+        let (dir, pool) = with_old_and_new().await;
+        run_mode::save(dir.path(), RunMode::HandingOver).unwrap();
+        purge_memos_once(&pool, dir.path(), &ChangeNotices::new(), now()).await;
+        run_mode::save(dir.path(), RunMode::Host).unwrap();
+
+        let deleted = purge_memos_once(&pool, dir.path(), &ChangeNotices::new(), now()).await;
+
+        assert_eq!(deleted, 1);
+    }
+
+    #[tokio::test]
+    async fn failure_is_logged_and_returns_zero() {
+        let (dir, pool) = with_old_and_new().await;
+        run_mode::save(dir.path(), RunMode::Host).unwrap();
+        pool.close().await;
+
+        let deleted = purge_memos_once(&pool, dir.path(), &ChangeNotices::new(), now()).await;
+
+        assert_eq!(deleted, 0);
+    }
+
+    #[tokio::test]
+    async fn br_n3_purge_announces_change_only_when_something_was_deleted() {
+        let (dir, pool) = with_old_and_new().await;
+        run_mode::save(dir.path(), RunMode::Host).unwrap();
+        let notices = ChangeNotices::new();
+        let mut receiver = notices.subscribe();
+
+        purge_memos_once(&pool, dir.path(), &notices, now()).await;
+        purge_memos_once(&pool, dir.path(), &notices, now()).await;
+
+        assert_eq!(receiver.try_recv().unwrap(), ChangeKind::SharedMemo);
+        assert!(receiver.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn br_h1_purge_while_handing_over_announces_nothing() {
+        let (dir, pool) = with_old_and_new().await;
+        run_mode::save(dir.path(), RunMode::HandingOver).unwrap();
+        let notices = ChangeNotices::new();
+        let mut receiver = notices.subscribe();
+
+        purge_memos_once(&pool, dir.path(), &notices, now()).await;
+
+        assert!(receiver.try_recv().is_err());
+    }
+}

@@ -22,10 +22,11 @@ export const CHANGE_KEYS: Record<ChangeKind, readonly string[]> = {
     "selection-result",
   ],
   selection: ["course-statuses", "lottery", "selection-result", "applications"],
-  staff: ["staff", "loginStaff"],
+  staff: ["staff", "loginStaff", "shared-memos"],
   device: ["devices", "deviceRequests"],
   backup: ["backups"],
   organization: ["setupStatus"],
+  shared_memo: ["shared-memos"],
 };
 
 /**

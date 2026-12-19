@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   formatHostDateTime,
+  formatLocalDateMinute,
   formatLocalDateTime,
   formatRelativeDateTime,
   todayText,
@@ -18,6 +19,15 @@ describe("formatLocalDateTime", () => {
     const iso = new Date(2026, 10, 15, 9, 5, 3).toISOString();
 
     expect(formatLocalDateTime(iso)).toBe("2026-11-15 09:05:03");
+  });
+});
+
+describe("formatLocalDateMinute", () => {
+  test("초를 빼고 이 PC의 시각으로 보여 주며 잘못된 값은 -로 돌려준다", () => {
+    const iso = new Date(2026, 10, 15, 9, 5, 42).toISOString();
+
+    expect(formatLocalDateMinute(iso)).toBe("2026-11-15 09:05");
+    expect(formatLocalDateMinute("not-a-date")).toBe("-");
   });
 });
 

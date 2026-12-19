@@ -58,6 +58,10 @@ pub enum Action {
     ManageDevices,
     /// 호스트 넘기기(BR-H1). 호스트 PC에서만 한다는 것은 앱이 따로 확인한다.
     HandOverHost,
+    /// 공용 메모 쓰기, 그리고 자기가 쓴 메모 지우기(BR-N1, BR-N2).
+    WriteSharedMemos,
+    /// 남이 쓴 공용 메모 지우기(BR-N2).
+    DeleteAnySharedMemo,
 }
 
 impl Role {
@@ -92,10 +96,14 @@ impl Role {
                 | Action::ViewAccessLog
                 | Action::ManageBackups
                 | Action::ManageDevices
-                | Action::HandOverHost,
+                | Action::HandOverHost
+                | Action::DeleteAnySharedMemo,
             ) => false,
             (Role::Staff, _) => true,
-            (Role::TempStaff, Action::EditMembers | Action::TakeApplications) => true,
+            (
+                Role::TempStaff,
+                Action::EditMembers | Action::TakeApplications | Action::WriteSharedMemos,
+            ) => true,
             (Role::TempStaff | Role::ReadOnly, _) => false,
         }
     }

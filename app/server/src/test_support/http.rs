@@ -40,26 +40,41 @@ pub async fn app() -> (tempfile::TempDir, SqlitePool, Router) {
 /// 직원과 세션을 DB에 바로 넣어서 PIN 해시를 만들지 않는다. 접속 기록에 로그인이 한 줄 남는다.
 pub async fn app_as(role: &str) -> (tempfile::TempDir, SqlitePool, Router) {
     let (dir, db, router) = app_without_staff().await;
-    let valid_until = (role == "temp_staff").then_some("2999-12-31");
-    let staff_id = insert_staff(&db, "시험직원", role, valid_until)
-        .await
-        .unwrap();
-    let token = SessionToken::new().unwrap();
-    sessions::start(
-        &db,
-        staff_id,
-        None,
-        &token.hash(),
-        OffsetDateTime::now_utc(),
-    )
-    .await
-    .unwrap();
-    let bearer = HeaderValue::from_str(&format!("Bearer {}", token.to_hex())).unwrap();
+    let (bearer, _) = sign_in_new_staff(&db, "시험직원", role).await;
     let router = router.layer(SetRequestHeaderLayer::if_not_present(
         header::AUTHORIZATION,
         bearer,
     ));
     (dir, db, router)
+}
+
+/// 이름과 역할이 `name`, `role`인 직원을 하나 더 만들고, 그 직원으로 로그인한 라우터와 직원 id를 돌려준다.
+///
+/// 이미 로그인해 있는 라우터를 감싸도 이 직원의 증표가 먼저 쓰인다.
+pub async fn as_new_staff(
+    db: &SqlitePool,
+    router: Router,
+    name: &str,
+    role: &str,
+) -> (Router, i64) {
+    let (bearer, staff_id) = sign_in_new_staff(db, name, role).await;
+    let router = router.layer(SetRequestHeaderLayer::overriding(
+        header::AUTHORIZATION,
+        bearer,
+    ));
+    (router, staff_id)
+}
+
+/// 직원을 만들고 세션을 시작해 `Authorization` 머리글 값과 직원 id를 돌려준다.
+async fn sign_in_new_staff(db: &SqlitePool, name: &str, role: &str) -> (HeaderValue, i64) {
+    let valid_until = (role == "temp_staff").then_some("2999-12-31");
+    let staff_id = insert_staff(db, name, role, valid_until).await.unwrap();
+    let token = SessionToken::new().unwrap();
+    sessions::start(db, staff_id, None, &token.hash(), OffsetDateTime::now_utc())
+        .await
+        .unwrap();
+    let bearer = HeaderValue::from_str(&format!("Bearer {}", token.to_hex())).unwrap();
+    (bearer, staff_id)
 }
 
 /// 직원이 하나도 없는 새 DB로 라우터를 만든다. 로그인하지 않은 상태다.

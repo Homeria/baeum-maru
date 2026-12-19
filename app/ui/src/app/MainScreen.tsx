@@ -34,6 +34,7 @@ import { MembersPage } from "../features/workspace/members";
 import { ReferenceDataPage } from "../features/workspace/reference-data";
 import { SelectionResultsPage } from "../features/workspace/selection-results";
 import { SelectionPage } from "../features/workspace/selection";
+import { SharedMemosPage } from "../features/workspace/shared-memos";
 import {
   StaffAdminPage,
   type StaffAdminTab,
@@ -52,6 +53,7 @@ type MenuKey =
   | "intake"
   | "selection"
   | "selectionResults"
+  | "sharedMemos"
   | "terms"
   | "referenceData"
   | "staff"
@@ -64,6 +66,7 @@ const MENU_TITLES: Record<MenuKey, string> = {
   intake: "신규 접수",
   selection: "추첨",
   selectionResults: "선발 결과",
+  sharedMemos: "공용 메모",
   terms: "학기",
   referenceData: "기초 정보",
   staff: "직원 관리",
@@ -77,6 +80,7 @@ const MENU_EDIT_ACTION: Partial<Record<MenuKey, Action>> = {
   applications: "takeApplications",
   selection: "runLottery",
   selectionResults: "recordWithdrawals",
+  sharedMemos: "writeSharedMemos",
   terms: "editCourses",
   referenceData: "editReferenceData",
 };
@@ -144,6 +148,7 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
     {
       label: "기관 운영",
       items: [
+        { key: "sharedMemos", label: "공용 메모" },
         { key: "terms", label: "학기" },
         { key: "referenceData", label: "기초 정보" },
         ...(manageStaff ? [{ key: "staff" as const, label: "직원 관리" }] : []),
@@ -300,6 +305,8 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
           />
         ) : menu === "selectionResults" ? (
           <SelectionResultsPage />
+        ) : menu === "sharedMemos" ? (
+          <SharedMemosPage />
         ) : menu === "terms" ? (
           <TermsScreen
             onTermCreated={(termId, notice) => {

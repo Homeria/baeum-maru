@@ -19,6 +19,7 @@ mod recovery_code;
 mod room;
 mod roster;
 mod shared;
+mod shared_memo;
 mod staff;
 mod subject;
 mod term;
@@ -53,6 +54,7 @@ pub use roster::{
     mask_name, mask_phone_number, masked_birth_date,
 };
 pub use shared::{InvalidPhoneNumber, Personal, PhoneNumber, format_phone_number};
+pub use shared_memo::{SharedMemoContent, SharedMemoError};
 pub use staff::{
     ACCOUNT_LOCK, Action, FailedPin, MAX_FAILED_PINS, NewStaff, Pin, PinRefusal, Role, SCREEN_LOCK,
     StaffError, StaffInput, StaffName, StaffProfile, is_account_locked, is_screen_locked,

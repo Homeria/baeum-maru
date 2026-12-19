@@ -46,6 +46,8 @@ pub enum ApiError {
     PriorityReasonInUse,
     /// BR-R2: 수업 시간이 쓰는 강의실은 지울 수 없다.
     RoomInUse,
+    /// 주소의 id인 공용 메모가 없거나 쓴 지 30일이 지나 보이지 않는다(BR-N3).
+    SharedMemoNotFound,
     /// 주소의 id인 강사가 없다.
     InstructorNotFound,
     /// BR-I2: 강좌가 쓰는 강사는 지울 수 없다.
@@ -195,6 +197,7 @@ pub enum ErrorCode {
     PriorityReasonNotFound,
     PriorityReasonInUse,
     RoomInUse,
+    SharedMemoNotFound,
     InstructorNotFound,
     InstructorInUse,
     DuplicateTermName,
@@ -370,6 +373,13 @@ impl IntoResponse for ApiError {
                 ErrorCode::RoomInUse,
                 "강좌의 수업 시간이 쓰는 강의실은 지울 수 없습니다. 지난 학기 강좌도 이 강의실을 씁니다",
                 Some("BR-R2"),
+                Vec::new(),
+            ),
+            ApiError::SharedMemoNotFound => (
+                StatusCode::NOT_FOUND,
+                ErrorCode::SharedMemoNotFound,
+                "메모를 찾지 못했습니다. 지워졌거나 쓴 지 30일이 지났을 수 있습니다",
+                Some("BR-N3"),
                 Vec::new(),
             ),
             ApiError::InstructorNotFound => (

@@ -19,6 +19,18 @@ export function formatLocalDateTime(iso: string): string {
   return `${date} ${clock}`;
 }
 
+/** 호스트의 UTC 시각을 이 PC의 시각 `YYYY-MM-DD HH:mm`으로. 잘못된 값이면 `-`. */
+export function formatLocalDateMinute(iso: string): string {
+  const time = new Date(iso);
+  if (Number.isNaN(time.getTime())) {
+    return "-";
+  }
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const date = `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())}`;
+  const clock = `${pad(time.getHours())}:${pad(time.getMinutes())}`;
+  return `${date} ${clock}`;
+}
+
 /** 호스트 지역 시각 `2026-11-23T09:05:00`을 `2026-11-23 09:05`로. */
 export function formatHostDateTime(local: string): string {
   return local.replace("T", " ").slice(0, 16);

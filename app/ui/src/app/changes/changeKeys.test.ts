@@ -23,6 +23,11 @@ describe("CHANGE_KEYS", () => {
   it("기관 이름 변경 알림은 설정 상태를 다시 받는다", () => {
     expect(CHANGE_KEYS.organization).toContain("setupStatus");
   });
+
+  it("공용 메모와 직원 변경 알림은 공용 메모 목록을 다시 받는다", () => {
+    expect(CHANGE_KEYS.shared_memo).toContain("shared-memos");
+    expect(CHANGE_KEYS.staff).toContain("shared-memos");
+  });
 });
 
 describe("configureLiveQueryCache", () => {
@@ -37,6 +42,9 @@ describe("configureLiveQueryCache", () => {
       Infinity,
     );
     expect(queryClient.getQueryDefaults(["terms"]).staleTime).toBe(Infinity);
+    expect(queryClient.getQueryDefaults(["shared-memos"]).staleTime).toBe(
+      Infinity,
+    );
   });
 
   it("로그인·접속 기록·설정 상태 조회는 매번 다시 받도록 제외한다", () => {

@@ -36,7 +36,9 @@ export type Action =
   | "manageStaff"
   | "viewAccessLog"
   | "manageBackups"
-  | "manageDevices";
+  | "manageDevices"
+  | "writeSharedMemos"
+  | "deleteAnySharedMemo";
 
 /**
  * BR-K3: `role`인 직원이 `action`을 할 수 있는지. 호스트의 `Role::can`과 같은 표다.
@@ -55,13 +57,15 @@ export function can(role: RoleCode, action: Action): boolean {
         action !== "manageStaff" &&
         action !== "viewAccessLog" &&
         action !== "manageBackups" &&
-        action !== "manageDevices"
+        action !== "manageDevices" &&
+        action !== "deleteAnySharedMemo"
       );
     case "temp_staff":
       return (
         action === "view" ||
         action === "editMembers" ||
-        action === "takeApplications"
+        action === "takeApplications" ||
+        action === "writeSharedMemos"
       );
     case "read_only":
       return action === "view";

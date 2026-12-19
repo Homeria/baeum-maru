@@ -1504,6 +1504,171 @@
         }
       }
     },
+    "/api/shared-memos": {
+      "get": {
+        "tags": [
+          "shared-memos"
+        ],
+        "summary": "쓴 지 30일이 안 된 공용 메모를 모두 보여 준다. 새 메모가 위. BR-N3, BR-N4.",
+        "operationId": "list_shared_memos",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedMemoListResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "shared-memos"
+        ],
+        "summary": "새 공용 메모를 저장한다. 성공하면 201과 새 id를 돌려준다. BR-N1.",
+        "operationId": "create_shared_memo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedMemoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "저장함",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateSharedMemoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "입력 칸이 틀림 (fields)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shared-memos/{id}": {
+      "delete": {
+        "tags": [
+          "shared-memos"
+        ],
+        "summary": "`id`인 공용 메모를 지운다. 성공하면 204(본문 없음). BR-N2: 남의 메모는 관리자만 지운다.",
+        "operationId": "delete_shared_memo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "공용 메모 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "지움"
+          },
+          "400": {
+            "description": "본문이나 주소의 모양이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "쓴 사람도 관리자도 아님 (BR-N2)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "공용 메모가 없거나 30일이 지남",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/priority-reasons": {
       "get": {
         "tags": [
@@ -6465,7 +6630,8 @@
           "staff",
           "device",
           "backup",
-          "organization"
+          "organization",
+          "shared_memo"
         ]
       },
       "ContactRequest": {
@@ -6954,6 +7120,20 @@
           }
         }
       },
+      "CreateSharedMemoResponse": {
+        "type": "object",
+        "description": "`POST /api/shared-memos` 응답.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "새 메모의 DB id."
+          }
+        }
+      },
       "CreateStaffRequest": {
         "type": "object",
         "description": "`POST /api/staff` 본문. 확인 전이라 글자 그대로다.",
@@ -7165,6 +7345,7 @@
           "PRIORITY_REASON_NOT_FOUND",
           "PRIORITY_REASON_IN_USE",
           "ROOM_IN_USE",
+          "SHARED_MEMO_NOT_FOUND",
           "INSTRUCTOR_NOT_FOUND",
           "INSTRUCTOR_IN_USE",
           "DUPLICATE_TERM_NAME",
@@ -8412,6 +8593,67 @@
           }
         }
       },
+      "SharedMemoListResponse": {
+        "type": "object",
+        "description": "`GET /api/shared-memos` 응답. 쓴 지 30일이 안 된 메모만 있어 쪽을 나누지 않는다.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedMemoResponse"
+            },
+            "description": "새 메모가 위. 같은 시각이면 id가 큰 쪽이 위."
+          }
+        }
+      },
+      "SharedMemoRequest": {
+        "type": "object",
+        "description": "`POST /api/shared-memos` 본문. 확인 전이다.",
+        "required": [
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "1~500자(글자 수). 앞뒤 공백은 지우고 줄바꿈은 둔다."
+          }
+        }
+      },
+      "SharedMemoResponse": {
+        "type": "object",
+        "description": "공용 메모 하나. 목록의 한 줄이다.",
+        "required": [
+          "id",
+          "authorName",
+          "content",
+          "createdAt",
+          "canDelete"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "authorName": {
+            "type": "string",
+            "description": "쓴 직원의 이름. 사용 중지한 직원이어도 나온다."
+          },
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "쓴 시각. UTC, ISO 8601."
+          },
+          "canDelete": {
+            "type": "boolean",
+            "description": "지금 로그인한 직원이 지울 수 있는지(BR-N2)."
+          }
+        }
+      },
       "SignedInStaffResponse": {
         "type": "object",
         "description": "로그인한 직원.",
@@ -9078,6 +9320,10 @@
     {
       "name": "instructors",
       "description": "강사 (BR-I1~I3)"
+    },
+    {
+      "name": "shared-memos",
+      "description": "공용 메모 (BR-N1~N4)"
     },
     {
       "name": "priority-reasons",
