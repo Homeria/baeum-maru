@@ -5,6 +5,7 @@ import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { StatusPill } from "../../../components/ui/StatusPill";
 import { TextField } from "../../../components/ui/TextField";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { approveDevice, listDeviceRequests, rejectDevice } from "./api";
 import styles from "./devices.module.css";
 
@@ -20,8 +21,8 @@ function formatApprovalCode(code: string): string {
 export interface DeviceRequestListProps {
   /** 앱이 알려 준 기다리는 요청 수. 바뀌면 목록을 다시 받는다. */
   openCount: number;
-  /** 승인하거나 거절했다. 예: "접수 노트북을 승인했습니다" */
-  onDone: (message: string) => void;
+  /** 승인하거나 거절했다. */
+  onDone: (notice: ToastMessage) => void;
 }
 
 /**
@@ -77,7 +78,7 @@ function DeviceRequestItem({
 }: {
   request: DeviceRequestResponse;
   totalCount: number;
-  onDone: (message: string) => void;
+  onDone: (notice: ToastMessage) => void;
 }) {
   const queryClient = useQueryClient();
   const [pin, setPin] = useState("");
@@ -93,7 +94,7 @@ function DeviceRequestItem({
   const approve = useMutation({
     mutationFn: () => approveDevice(request.id, pin),
     onSuccess: async () => {
-      onDone(`${request.name}을(를) 승인했습니다`);
+      onDone({ title: "기기 승인", detail: request.name });
       await refresh();
     },
     // 틀린 PIN은 지우고 다시 넣게
@@ -102,7 +103,7 @@ function DeviceRequestItem({
   const reject = useMutation({
     mutationFn: () => rejectDevice(request.id),
     onSuccess: async () => {
-      onDone(`${request.name}을(를) 거절했습니다`);
+      onDone({ title: "기기 거절", detail: request.name });
       await refresh();
     },
   });

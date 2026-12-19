@@ -26,25 +26,31 @@ function ToastTrigger() {
   const toast = useToast();
   return (
     <div>
-      <button type="button" onClick={() => toast.ok("저장했습니다")}>
+      <button
+        type="button"
+        onClick={() => toast.ok({ title: "회원 수정", detail: "홍길동" })}
+      >
         성공 알림
       </button>
       <button
         type="button"
-        onClick={() => toast.ok("복구 코드를 복사했습니다.")}
+        onClick={() => toast.ok({ title: "복구 코드 복사 완료" })}
       >
         복사 알림
       </button>
-      <button type="button" onClick={() => toast.ok("첫 번째")}>
+      <button type="button" onClick={() => toast.ok({ detail: "첫 번째" })}>
         첫 번째
       </button>
-      <button type="button" onClick={() => toast.ok("두 번째")}>
+      <button type="button" onClick={() => toast.ok({ detail: "두 번째" })}>
         두 번째
       </button>
       <button
         type="button"
         onClick={() =>
-          toast.error("저장하지 못했습니다", { dedupeKey: "save-err" })
+          toast.error(
+            { title: "저장 실패", detail: "저장하지 못했습니다" },
+            { dedupeKey: "save-err" },
+          )
         }
       >
         오류 알림
@@ -52,7 +58,10 @@ function ToastTrigger() {
       <button
         type="button"
         onClick={() =>
-          toast.error("수정하지 못했습니다", { dedupeKey: "save-err" })
+          toast.error(
+            { title: "수정 실패", detail: "수정하지 못했습니다" },
+            { dedupeKey: "save-err" },
+          )
         }
       >
         같은 키 오류
@@ -149,14 +158,14 @@ test("빈 라이브 영역을 유지하고 완료 알림은 닫기 버튼 없이
   expect(statusRegion).toBeEmptyDOMElement();
 
   fireEvent.click(screen.getByRole("button", { name: "성공 알림" }));
-  expect(statusRegion).toHaveTextContent("저장했습니다");
+  expect(statusRegion).toHaveTextContent("회원 수정 홍길동");
   // 완료 알림은 아래 가운데 알약이라 버튼이 없다
   expect(within(statusRegion).queryByRole("button")).not.toBeInTheDocument();
 
   act(() => {
     vi.advanceTimersByTime(TOAST_AUTO_DISMISS_MS - 100);
   });
-  expect(statusRegion).toHaveTextContent("저장했습니다");
+  expect(statusRegion).toHaveTextContent("회원 수정 홍길동");
 
   act(() => {
     vi.advanceTimersByTime(100);
@@ -210,13 +219,13 @@ test("완료 알림은 한 번에 하나만 뜨고, 같은 문구가 다시 와�
   const secondNode = statusRegion.firstElementChild?.firstElementChild;
   expect(secondNode).not.toBe(firstNode);
   expect(statusRegion.textContent).not.toBe(firstText);
-  expect(statusRegion).toHaveTextContent("복구 코드를 복사했습니다.");
+  expect(statusRegion).toHaveTextContent("복구 코드 복사 완료");
 
   // 2.5초 더 지나도 남아 있고, 나머지 1.5초가 지나면 닫힌다
   act(() => {
     vi.advanceTimersByTime(2500);
   });
-  expect(statusRegion).toHaveTextContent("복구 코드를 복사했습니다.");
+  expect(statusRegion).toHaveTextContent("복구 코드 복사 완료");
 
   act(() => {
     vi.advanceTimersByTime(1500);
@@ -270,8 +279,8 @@ test("키보드로 닫는 알림을 닫으면 인접 카드의 버튼으로 포�
       <button
         type="button"
         onClick={() => {
-          toast.error("첫 번째 오류");
-          toast.error("두 번째 오류");
+          toast.error({ title: "저장 실패", detail: "첫 번째 오류" });
+          toast.error({ title: "저장 실패", detail: "두 번째 오류" });
         }}
       >
         오류 둘 띄우기
@@ -347,7 +356,12 @@ test("전역 알림과 왼쪽 메뉴·참관 모드 배치가 연동되고 참�
         <button type="button" onClick={() => setAudience((prev) => !prev)}>
           참관 전환
         </button>
-        <button type="button" onClick={() => toast.error("추첨 오류")}>
+        <button
+          type="button"
+          onClick={() =>
+            toast.error({ title: "추첨 실패", detail: "추첨 오류" })
+          }
+        >
           추첨 오류
         </button>
       </div>
@@ -419,7 +433,12 @@ test("ToastScope는 canShow가 false일 때 범위 안의 새 토스트만 차�
   function Inner() {
     const toast = useToast();
     return (
-      <button type="button" onClick={() => toast.error("작업 화면 오류")}>
+      <button
+        type="button"
+        onClick={() =>
+          toast.error({ title: "저장 실패", detail: "작업 화면 오류" })
+        }
+      >
         내부 알림
       </button>
     );
@@ -428,7 +447,7 @@ test("ToastScope는 canShow가 false일 때 범위 안의 새 토스트만 차�
   function Outer() {
     const toast = useToast();
     return (
-      <button type="button" onClick={() => toast.ok("게이트 알림")}>
+      <button type="button" onClick={() => toast.ok({ title: "게이트 알림" })}>
         외부 알림
       </button>
     );

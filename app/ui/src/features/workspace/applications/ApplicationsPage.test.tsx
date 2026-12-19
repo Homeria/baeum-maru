@@ -227,7 +227,9 @@ test("회원을 고르고 단계형 슬롯에서 강좌와 우선 배정 사유�
     overrideReason: null,
     priorities: [{ courseId: 100, reasonIds: [7] }],
   });
-  expect(await screen.findByText("1건 신청했습니다")).toBeInTheDocument();
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "신청 홍길동 · 강좌 1개",
+  );
 });
 
 test("앞 칸 강좌를 바꾸면 뒤 칸 선택이 비워지고 전부 비우기로 초기화된다", async () => {
@@ -509,18 +511,18 @@ test("신청 제출·삭제·우선 배정 실패는 2번 오류 토스트를 �
   await user.click(
     screen.getByRole("button", { name: "선택한 강좌 신청하기" }),
   );
-  expect(
-    await within(alertRegion).findByText("신청을 저장하지 못했습니다"),
-  ).toBeInTheDocument();
+  expect(await within(alertRegion).findByText("신청 실패")).toBeInTheDocument();
+  expect(alertRegion).toHaveTextContent("신청 실패 신청을 저장하지 못했습니다");
 
   await user.click(
     screen.getByRole("button", { name: "선택한 강좌 신청하기" }),
   );
   expect(
-    await within(statusRegion).findByText(
-      "요가: 자리가 방금 찼습니다. 대기 1번째로 받았습니다",
-    ),
+    await within(statusRegion).findByText("대기로 접수"),
   ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent(
+    "대기로 접수 홍길동 · 요가 → 대기 1번째 · 자리가 방금 찼습니다",
+  );
   expect(alertRegion).toBeEmptyDOMElement();
   // 동시 마감 전환 안내는 직접 닫는 2번 토스트다
   await user.click(within(statusRegion).getByRole("button", { name: "닫기" }));
@@ -532,15 +534,19 @@ test("신청 제출·삭제·우선 배정 실패는 2번 오류 토스트를 �
   );
   await user.click(screen.getByRole("checkbox", { name: "지난 학기 반장" }));
   expect(
-    await within(alertRegion).findByText("우선 배정을 바꾸지 못했습니다"),
+    await within(alertRegion).findByText("우선 배정 수정 실패"),
   ).toBeInTheDocument();
+  expect(alertRegion).toHaveTextContent(
+    "우선 배정 수정 실패 우선 배정을 바꾸지 못했습니다",
+  );
 
   await user.click(screen.getByRole("checkbox", { name: "지난 학기 반장" }));
   expect(
-    await within(statusRegion).findByText(
-      /우선 배정을 바꿔 추첨이 취소되었습니다/,
-    ),
+    await within(statusRegion).findByText("추첨 취소"),
   ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent(
+    "추첨 취소 서예 초급 1반 · 우선 배정이 바뀌었습니다. 추첨 탭에서 다시 추첨해 주세요",
+  );
   expect(alertRegion).toBeEmptyDOMElement();
   // 추첨 취소 안내는 직접 닫는 2번 토스트다
   expect(
@@ -556,8 +562,11 @@ test("신청 제출·삭제·우선 배정 실패는 2번 오류 토스트를 �
     }),
   );
   expect(
-    await within(alertRegion).findByText("신청을 지우지 못했습니다"),
+    await within(alertRegion).findByText("신청 삭제 실패"),
   ).toBeInTheDocument();
+  expect(alertRegion).toHaveTextContent(
+    "신청 삭제 실패 신청을 지우지 못했습니다",
+  );
 
   await user.click(screen.getByRole("button", { name: "신청 삭제" }));
   await user.click(
@@ -566,7 +575,8 @@ test("신청 제출·삭제·우선 배정 실패는 2번 오류 토스트를 �
     }),
   );
   expect(
-    await within(statusRegion).findByText("삭제했습니다: 서예 초급 1반"),
+    await within(statusRegion).findByText("신청 삭제"),
   ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent("신청 삭제 홍길동 · 서예 초급 1반");
   expect(alertRegion).toBeEmptyDOMElement();
 });

@@ -158,9 +158,10 @@ export function useLotteryBoard(
           shown: null,
           asking: null,
         }));
-        toast.error(failure.message, {
-          dedupeKey: drawErrorKey(targetCourseId),
-        });
+        toast.error(
+          { title: "추첨 실패", detail: failure.message },
+          { dedupeKey: drawErrorKey(targetCourseId) },
+        );
       }
       void queryClient.invalidateQueries({
         queryKey: ["lottery", targetCourseId],
@@ -187,9 +188,10 @@ export function useLotteryBoard(
         updateState(() => ({
           asking: null,
         }));
-        toast.error(failure.message, {
-          dedupeKey: closeErrorKey(targetCourseId),
-        });
+        toast.error(
+          { title: "선발 마감 실패", detail: failure.message },
+          { dedupeKey: closeErrorKey(targetCourseId) },
+        );
       }
     },
   });

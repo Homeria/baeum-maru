@@ -12,6 +12,7 @@ import listStyles from "../../../components/surface/ListCard.module.css";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { formatLocalDateTime } from "../../../lib/dates";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { useIsHostPc } from "../../gate/run-mode";
 import { hostAddress, listDevices, revokeDevice } from "./api";
 import { DeviceRequestList } from "./DeviceRequestList";
@@ -28,7 +29,7 @@ export function DevicePanel() {
   const toast = useToast();
   const host = useIsHostPc();
   const openCount = useOpenRequestCount(host);
-  const notifyDone = (message: string) => toast.ok(message);
+  const notifyDone = (notice: ToastMessage) => toast.ok(notice);
 
   return (
     <div className={styles.panel}>
@@ -103,7 +104,11 @@ function HostAddress() {
   );
 }
 
-function ApprovedDevices({ onDone }: { onDone: (message: string) => void }) {
+function ApprovedDevices({
+  onDone,
+}: {
+  onDone: (notice: ToastMessage) => void;
+}) {
   const queryClient = useQueryClient();
   const [revoking, setRevoking] = useState<DeviceResponse | null>(null);
   const cancelRevokeRef = useRef<HTMLButtonElement>(null);
@@ -115,7 +120,7 @@ function ApprovedDevices({ onDone }: { onDone: (message: string) => void }) {
     mutationFn: (device: DeviceResponse) => revokeDevice(device.id),
     onSuccess: async (_, device) => {
       setRevoking(null);
-      onDone(`${device.name}의 승인을 취소했습니다`);
+      onDone({ title: "기기 승인 취소", detail: device.name });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["devices"] }),
         queryClient.invalidateQueries({ queryKey: ["accessLogs"] }),

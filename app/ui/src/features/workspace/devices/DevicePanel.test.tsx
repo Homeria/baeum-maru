@@ -98,7 +98,7 @@ test("기기 탭에서 주소 복사, 승인 대기 기기 승인, 승인 취소
   await user.click(screen.getByRole("button", { name: "기기 승인" }));
   expect(approveDevice).toHaveBeenCalledWith(5, "123456");
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "접수 노트북을(를) 승인했습니다",
+    "기기 승인 접수 노트북",
   );
 
   await user.click(screen.getByRole("button", { name: "승인 취소" }));
@@ -110,6 +110,6 @@ test("기기 탭에서 주소 복사, 승인 대기 기기 승인, 승인 취소
 
   expect(revokeDevice).toHaveBeenCalledWith(8);
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "상담실 PC의 승인을 취소했습니다",
+    "기기 승인 취소 상담실 PC",
   );
 });

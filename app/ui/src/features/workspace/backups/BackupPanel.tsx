@@ -25,9 +25,11 @@ import {
 } from "./api";
 import {
   BACKUP_KIND_LABELS,
+  backupCreatedToast,
   formatSize,
   kindText,
   restoreOutcomeText,
+  secondLocationToast,
   secondLocationWarning,
 } from "./backupData";
 import styles from "./BackupPanel.module.css";
@@ -64,11 +66,14 @@ export function BackupPanel() {
       toast.dismissByKey(BACKUP_CREATE_ERROR_KEY);
     },
     onSuccess: async (created) => {
-      toast.ok(`백업했습니다 (${formatHostDateTime(created.takenAt)})`);
+      toast.ok(backupCreatedToast(created.takenAt));
       await refresh();
     },
     onError: (failure) => {
-      toast.error(failure.message, { dedupeKey: BACKUP_CREATE_ERROR_KEY });
+      toast.error(
+        { title: "백업 실패", detail: failure.message },
+        { dedupeKey: BACKUP_CREATE_ERROR_KEY },
+      );
     },
   });
 
@@ -88,15 +93,14 @@ export function BackupPanel() {
       if (changed === null) {
         return;
       }
-      toast.ok(
-        changed.path === null
-          ? "두 번째 위치를 껐습니다"
-          : "두 번째 위치를 바꿨습니다",
-      );
+      toast.ok(secondLocationToast(changed.path !== null));
       await refresh();
     },
     onError: (failure) => {
-      toast.error(failure.message, { dedupeKey: BACKUP_SECOND_ERROR_KEY });
+      toast.error(
+        { title: "두 번째 위치 변경 실패", detail: failure.message },
+        { dedupeKey: BACKUP_SECOND_ERROR_KEY },
+      );
     },
   });
 
@@ -122,7 +126,10 @@ export function BackupPanel() {
       }
     },
     onError: (failure) => {
-      toast.error(failure.message, { dedupeKey: BACKUP_PREVIEW_ERROR_KEY });
+      toast.error(
+        { title: "백업 확인 실패", detail: failure.message },
+        { dedupeKey: BACKUP_PREVIEW_ERROR_KEY },
+      );
     },
   });
 

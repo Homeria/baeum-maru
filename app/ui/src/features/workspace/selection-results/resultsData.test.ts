@@ -15,6 +15,8 @@ import {
   openSeatsLabel,
   orderSelected,
   restoreLabel,
+  resultActionToast,
+  rosterSavedToast,
   totalOpenSeats,
 } from "./resultsData";
 
@@ -262,5 +264,42 @@ describe("확정 받기 계산", () => {
     expect(
       filterSelected(selected, true).map((item) => item.member.memberNo),
     ).toEqual(["12-00035"]);
+  });
+});
+
+describe("선발 결과 토스트 문구", () => {
+  test("확정·포기·연락·바로잡기와 명단 저장 문구를 규칙대로 만든다", () => {
+    expect(resultActionToast("홍길동", "confirm")).toEqual({
+      title: "확정",
+      detail: "홍길동",
+    });
+    expect(resultActionToast("홍길동", "withdraw")).toEqual({
+      title: "포기",
+      detail: "홍길동",
+    });
+    expect(resultActionToast("홍길동", "accepted")).toEqual({
+      title: "수락",
+      detail: "홍길동 → 당첨",
+    });
+    expect(resultActionToast("홍길동", "declined")).toEqual({
+      title: "거절",
+      detail: "홍길동 → 포기",
+    });
+    expect(resultActionToast("홍길동", "unreachable")).toEqual({
+      title: "연락 안 됨",
+      detail: "홍길동 · 대기 유지",
+    });
+    expect(resultActionToast("홍길동", "correct")).toEqual({
+      title: "포기 바로잡기",
+      detail: "홍길동",
+    });
+    expect(resultActionToast("홍길동", "correctConfirmation")).toEqual({
+      title: "확정 바로잡기",
+      detail: "홍길동",
+    });
+    expect(rosterSavedToast("/tmp/roster.xlsx")).toEqual({
+      title: "명단 저장",
+      detail: "/tmp/roster.xlsx",
+    });
   });
 });

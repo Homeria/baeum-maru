@@ -9,6 +9,7 @@ import type { ChosenPriorities } from "../applications";
 import {
   createMember,
   firstErrorField,
+  memberAddedToast,
   toMemberRequest,
   type MemberField,
   type MemberFormErrors,
@@ -17,7 +18,6 @@ import {
 import { submitIntake } from "./api";
 import {
   intakeFormErrorsFrom,
-  memberOnlyNotice,
   splitIntakeSubmittedNotices,
   toIntakeRequest,
 } from "./intakeData";
@@ -94,7 +94,7 @@ export function useIntakeSubmit({
       setReasonError(null);
       onResetForm();
       if (result.kind === "memberOnly") {
-        toast.ok(memberOnlyNotice(member.name, member.memberNo));
+        toast.ok(memberAddedToast(member));
       } else {
         const notices = splitIntakeSubmittedNotices(
           member.name,
@@ -106,8 +106,8 @@ export function useIntakeSubmit({
         if (notices.auto !== null) {
           toast.ok(notices.auto);
         }
-        for (const manualLine of notices.manual) {
-          toast.manual(manualLine, { tone: "info" });
+        for (const manualNotice of notices.manual) {
+          toast.manual(manualNotice, { tone: "info" });
         }
       }
       onFocusField("memberNo");
@@ -139,7 +139,10 @@ export function useIntakeSubmit({
       const next = intakeFormErrorsFrom(failure);
       onErrors({ fields: next.fields, form: null });
       if (next.form !== null) {
-        toast.error(next.form, { dedupeKey: INTAKE_SUBMIT_ERROR_KEY });
+        toast.error(
+          { title: "신규 접수 실패", detail: next.form },
+          { dedupeKey: INTAKE_SUBMIT_ERROR_KEY },
+        );
       }
       const field = firstErrorField(next.fields);
       if (field) {

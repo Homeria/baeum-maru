@@ -15,6 +15,7 @@ import {
   courseResultMeta,
   courseScheduleSubtitle,
   filterClosedCourses,
+  rosterSavedToast,
   totalOpenSeats,
   type ResultFilter,
 } from "./resultsData";
@@ -145,7 +146,7 @@ export function SelectionResultsPage() {
           confirmationRequired={current.confirmationRequired}
           onSaved={(path) => {
             setExporting(false);
-            toast.manual(`저장했습니다: ${path}`, { tone: "info" });
+            toast.manual(rosterSavedToast(path), { tone: "info" });
           }}
           onCancel={() => setExporting(false)}
         />

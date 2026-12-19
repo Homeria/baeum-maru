@@ -101,7 +101,9 @@ test("백업 탭에서 지금 백업 만들기, 복원 확인 대화상자, 호�
 
   await user.click(screen.getByRole("button", { name: "지금 백업 만들기" }));
   expect(createBackup).toHaveBeenCalledTimes(1);
-  expect(await screen.findByRole("status")).toHaveTextContent("백업했습니다");
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "백업 완료 2026-06-02 11:00",
+  );
 
   await user.click(screen.getByRole("button", { name: /백업으로 복원/ }));
   const restoreDialog = await screen.findByRole("dialog", {
@@ -153,9 +155,8 @@ test("백업 만들기 실패는 오류 토스트로 띄우고, 같은 작업을
 
   const alertRegion = screen.getByRole("alert");
   await user.click(screen.getByRole("button", { name: "지금 백업 만들기" }));
-  expect(
-    await within(alertRegion).findByText("디스크 공간이 부족합니다"),
-  ).toBeInTheDocument();
+  expect(await within(alertRegion).findByText("백업 실패")).toBeInTheDocument();
+  expect(alertRegion).toHaveTextContent("백업 실패 디스크 공간이 부족합니다");
 
   // 호스트 넘기기 창을 열기만 해서는 앞 백업 실패 토스트가 사라지지 않는다
   await user.click(screen.getByRole("button", { name: "호스트 넘기기" }));
@@ -164,13 +165,16 @@ test("백업 만들기 실패는 오류 토스트로 띄우고, 같은 작업을
       name: "그만두기",
     }),
   );
-  expect(alertRegion).toHaveTextContent("디스크 공간이 부족합니다");
+  expect(alertRegion).toHaveTextContent("백업 실패 디스크 공간이 부족합니다");
 
   // 같은 작업(지금 백업 만들기)을 다시 시도하면 앞 실패가 지워지고 성공 토스트가 뜬다
   await user.click(screen.getByRole("button", { name: "지금 백업 만들기" }));
   expect(
-    await within(screen.getByRole("status")).findByText(/백업했습니다/),
+    await within(screen.getByRole("status")).findByText("백업 완료"),
   ).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "백업 완료 2026-06-02 11:00",
+  );
   expect(alertRegion).toBeEmptyDOMElement();
 });
 
@@ -224,23 +228,29 @@ test("두 번째 위치 변경과 복원 미리보기 실패도 2번 오류 토�
   // 두 번째 위치 끄기 실패 -> 재시도 성공 시 앞 실패 지워짐
   await user.click(screen.getByRole("button", { name: "끄기" }));
   expect(
-    await within(alertRegion).findByText("두 번째 위치를 바꾸지 못했습니다"),
+    await within(alertRegion).findByText("두 번째 위치 변경 실패"),
   ).toBeInTheDocument();
+  expect(alertRegion).toHaveTextContent(
+    "두 번째 위치 변경 실패 두 번째 위치를 바꾸지 못했습니다",
+  );
   expect(
     within(alertRegion).getByRole("button", { name: "닫기" }),
   ).toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "끄기" }));
   expect(
-    await within(statusRegion).findByText("두 번째 위치를 껐습니다"),
+    await within(statusRegion).findByText("두 번째 위치 끔"),
   ).toBeInTheDocument();
   expect(alertRegion).toBeEmptyDOMElement();
 
   // 복원 미리보기 실패 -> 재시도 성공 시 앞 실패 지워짐
   await user.click(screen.getByRole("button", { name: /백업으로 복원/ }));
   expect(
-    await within(alertRegion).findByText("백업 파일을 읽지 못했습니다"),
+    await within(alertRegion).findByText("백업 확인 실패"),
   ).toBeInTheDocument();
+  expect(alertRegion).toHaveTextContent(
+    "백업 확인 실패 백업 파일을 읽지 못했습니다",
+  );
 
   await user.click(screen.getByRole("button", { name: /백업으로 복원/ }));
   expect(

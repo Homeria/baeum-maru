@@ -217,11 +217,14 @@ test("새 회원 정보와 일반·마감 강좌를 단계형 슬롯으로 골�
     priorities: [{ courseId: 100, reasonIds: [7] }],
   });
 
+  const toastRegion = screen.getByRole("region", { name: "알림" });
+  const statusRegion = within(toastRegion).getByRole("status");
   expect(
-    await screen.findByText(
-      "홍길동 (M015)님을 등록하고 1건 신청했습니다 / 요가: 추가 신청, 바로 당첨",
-    ),
+    await within(statusRegion).findByText("신규 접수"),
   ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent(
+    "신규 접수 홍길동(M015) · 강좌 1개 · 요가 → 바로 당첨",
+  );
   expect(memberNoInput).toHaveValue("");
   expect(memberNoInput).toHaveFocus();
 });
@@ -245,9 +248,12 @@ test("강좌를 고르지 않고 제출하면 회원만 등록한다", async () 
     gender: null,
   });
   expect(submitIntake).not.toHaveBeenCalled();
+  const toastRegion = screen.getByRole("region", { name: "알림" });
+  const statusRegion = within(toastRegion).getByRole("status");
   expect(
-    await screen.findByText("한소라 (26-00148)님을 새 회원으로 등록했습니다"),
+    await within(statusRegion).findByText("회원 추가"),
   ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent("회원 추가 한소라 · 26-00148");
   expect(memberNoInput).toHaveValue("");
 });
 
@@ -370,9 +376,12 @@ test("신청 규칙을 어기면 규칙 예외 확인 창을 띄우고 사유를
     overrideReason: "강사 허락",
     priorities: [],
   });
+  const toastRegion = screen.getByRole("region", { name: "알림" });
+  const statusRegion = within(toastRegion).getByRole("status");
   expect(
-    await screen.findByText("박민수 (M020)님을 등록하고 1건 신청했습니다"),
+    await within(statusRegion).findByText("신규 접수"),
   ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent("신규 접수 박민수(M020) · 강좌 1개");
 });
 
 test("임시 직원에게는 우선 배정 선택기를 숨기고 입력 비우기로 내용을 초기화한다", async () => {
@@ -443,22 +452,22 @@ test("신규 접수 비회원 오류는 2번 오류 토스트로 띄우고 재�
     screen.getByRole("button", { name: "회원 등록하고 신청하기" }),
   );
   expect(
-    await within(alertRegion).findByText("신청할 수 없는 강좌가 있습니다"),
+    await within(alertRegion).findByText("신규 접수 실패"),
   ).toBeInTheDocument();
+  expect(alertRegion).toHaveTextContent(
+    "신규 접수 실패 신청할 수 없는 강좌가 있습니다",
+  );
 
   await user.click(
     screen.getByRole("button", { name: "회원 등록하고 신청하기" }),
   );
   expect(
-    await within(statusRegion).findByText(
-      "최신규 (M040)님을 등록하고 1건 신청했습니다",
-    ),
+    await within(statusRegion).findByText("신규 접수"),
   ).toBeInTheDocument();
-  expect(
-    within(statusRegion).getByText(
-      "요가: 자리가 방금 찼습니다. 대기 1번째로 받았습니다",
-    ),
-  ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent("신규 접수 최신규(M040) · 강좌 1개");
+  expect(statusRegion).toHaveTextContent(
+    "대기로 접수 최신규 · 요가 → 대기 1번째 · 자리가 방금 찼습니다",
+  );
   expect(
     within(statusRegion).getAllByRole("button", { name: "닫기" }),
   ).toHaveLength(1);
@@ -522,10 +531,11 @@ test("신규 접수에서 추가 신청이 대기로 들어가면 등록 문구�
   const toastRegion = screen.getByRole("region", { name: "알림" });
   const statusRegion = within(toastRegion).getByRole("status");
   expect(
-    await within(statusRegion).findByText(
-      "박대기 (M041)님을 등록하고 1건 신청했습니다 / 요가: 추가 신청, 대기 3번째",
-    ),
+    await within(statusRegion).findByText("신규 접수"),
   ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent(
+    "신규 접수 박대기(M041) · 강좌 1개 · 요가 → 대기 3번째",
+  );
   await user.click(within(statusRegion).getByRole("button", { name: "닫기" }));
   expect(statusRegion).toBeEmptyDOMElement();
 });

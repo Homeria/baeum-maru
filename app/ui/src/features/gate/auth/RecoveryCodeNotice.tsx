@@ -54,11 +54,15 @@ export function RecoveryCodeNotice({
     toast.dismissByKey(RECOVERY_COPY_ERROR_KEY);
     try {
       await navigator.clipboard.writeText(code);
-      toast.ok("복구 코드를 복사했습니다.");
+      toast.ok({ title: "복구 코드 복사 완료" });
     } catch {
-      toast.error("복사하지 못했습니다. 직접 적어 두거나 인쇄해 주세요.", {
-        dedupeKey: RECOVERY_COPY_ERROR_KEY,
-      });
+      toast.error(
+        {
+          title: "복구 코드 복사 실패",
+          detail: "직접 적어 두거나 인쇄해 주세요.",
+        },
+        { dedupeKey: RECOVERY_COPY_ERROR_KEY },
+      );
     }
   };
 

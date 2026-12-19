@@ -94,8 +94,11 @@ test("HandingOverPage의 저장·돌아가기 실패는 2번 오류 토스트를
 
   await user.click(screen.getByRole("button", { name: "넘기기 파일 저장" }));
   expect(
-    await within(alertRegion).findByText("USB에 쓸 수 없습니다"),
+    await within(alertRegion).findByText("넘기기 파일 저장 실패"),
   ).toBeInTheDocument();
+  expect(alertRegion).toHaveTextContent(
+    "넘기기 파일 저장 실패 USB에 쓸 수 없습니다",
+  );
   await user.click(screen.getByRole("button", { name: "넘기기 파일 저장" }));
   expect(alertRegion).toBeEmptyDOMElement();
 
@@ -103,8 +106,11 @@ test("HandingOverPage의 저장·돌아가기 실패는 2번 오류 토스트를
     screen.getByRole("button", { name: "넘기지 않고 돌아가기" }),
   );
   expect(
-    await within(alertRegion).findByText("돌아가지 못했습니다"),
+    await within(alertRegion).findByText("호스트 넘기기 취소 실패"),
   ).toBeInTheDocument();
+  expect(alertRegion).toHaveTextContent(
+    "호스트 넘기기 취소 실패 돌아가지 못했습니다",
+  );
   await user.click(
     screen.getByRole("button", { name: "넘기지 않고 돌아가기" }),
   );

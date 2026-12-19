@@ -146,7 +146,7 @@ test("RecoveryCodeNotice는 처음 설정에서는 5단계, PIN 복구에서는 
   await user.click(screen.getByRole("button", { name: "복구 코드 복사" }));
   expect(writeText).toHaveBeenCalledWith("K7QF-M2XA-9TRE-HW4C");
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "복구 코드를 복사했습니다.",
+    "복구 코드 복사 완료",
   );
 
   await user.click(screen.getByRole("button", { name: "인쇄" }));
@@ -203,17 +203,18 @@ test("RecoveryCodeNotice에서 복사가 실패하면 2번 오류 토스트를 �
 
   await user.click(screen.getByRole("button", { name: "복구 코드 복사" }));
   expect(
-    await within(alertRegion).findByText(
-      "복사하지 못했습니다. 직접 적어 두거나 인쇄해 주세요.",
-    ),
+    await within(alertRegion).findByText("복구 코드 복사 실패"),
   ).toBeInTheDocument();
+  expect(alertRegion).toHaveTextContent(
+    "복구 코드 복사 실패 직접 적어 두거나 인쇄해 주세요.",
+  );
   expect(
     within(alertRegion).getByRole("button", { name: "닫기" }),
   ).toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "복구 코드 복사" }));
   expect(
-    await within(statusRegion).findByText("복구 코드를 복사했습니다."),
+    await within(statusRegion).findByText("복구 코드 복사 완료"),
   ).toBeInTheDocument();
   expect(alertRegion).toBeEmptyDOMElement();
 });

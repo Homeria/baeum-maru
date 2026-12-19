@@ -5,6 +5,7 @@ import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { RuleViolationResponse } from "../../../api/generated/RuleViolationResponse";
 import type { SubmittedResponse } from "../../../api/generated/SubmittedResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
+import { joinToastParts, type ToastMessage } from "../../../lib/toastMessage";
 import { courseName } from "../courses";
 
 /** 신청 규칙의 화면 이름. 용어집의 "신청 규칙 종류"를 따른다. */
@@ -111,19 +112,36 @@ export function isTermEnded(term: TermResponse, today: string): boolean {
 
 /** 신청 완료 토스트 분류 결과. */
 export interface SplitSubmissionNotices {
-  /** 4초 뒤 저절로 닫히는 보통·추가 신청 완료 문구. */
-  auto: string | null;
-  /** 자리가 방금 차 대기로 바뀐 강좌 안내(직접 닫는 2번 토스트). */
-  manual: string[];
+  /** 4초 뒤 저절로 닫히는 완료 알약 토스트 문구. */
+  auto: ToastMessage | null;
+  /** 직접 닫아야 하는 카드 토스트 문구(동시 마감 대기 전환, 신규 접수 대기 순번 등). */
+  manual: ToastMessage[];
+}
+
+/** 동시 마감으로 대기로 접수된 강좌의 닫는 카드 토스트 문구. */
+export function suddenFullWaitlistToast(
+  memberName: string,
+  courseTitle: string,
+  outcome: AdditionalOutcomeResponse,
+): ToastMessage {
+  return {
+    title: "대기로 접수",
+    detail: joinToastParts([
+      memberName,
+      `${courseTitle} → ${additionalLabel(outcome)}`,
+      "자리가 방금 찼습니다",
+    ]),
+  };
 }
 
 /**
- * 신청 결과를 1번(자동 닫힘)과 2번(직접 닫음) 토스트 문구로 나눈다.
+ * 신청 결과를 완료 알약(`auto`)과 직접 닫는 카드(`manual`) 토스트 문구로 나눈다.
  *
- * 보통 신청과 예상대로 처리된 추가 신청은 한 줄로 묶어 1번으로 보내고,
- * 바로 당첨으로 미리 보았으나 그사이 자리가 차 대기로 받은 강좌는 놓치지 않게 2번으로 따로 나눈다.
+ * 보통 신청과 예상대로 처리된 추가 신청은 한 알림으로 묶어 보내고,
+ * 바로 당첨으로 미리 보았으나 그사이 자리가 차 대기로 받은 강좌는 별도 닫는 카드로 나눈다.
  */
 export function splitSubmittedNotices(
+  memberName: string,
   items: readonly SubmittedResponse[],
   previews: ReadonlyMap<number, AdditionalOutcomeResponse>,
   courses: readonly CourseResponse[],
@@ -133,8 +151,8 @@ export function splitSubmittedNotices(
     return course ? courseName(course) : "지워진 강좌";
   };
   const regular = items.filter((item) => item.additional === null).length;
-  const autoLines = regular > 0 ? [`${regular}건 신청했습니다`] : [];
-  const manual: string[] = [];
+  const additionalParts: string[] = [];
+  const manual: ToastMessage[] = [];
   for (const item of items) {
     const outcome = item.additional;
     if (outcome === null) {
@@ -143,15 +161,56 @@ export function splitSubmittedNotices(
     const name = nameOf(item.courseId);
     const preview = previews.get(item.courseId);
     if (preview?.kind === "selected" && outcome.kind === "waitlisted") {
-      manual.push(
-        `${name}: 자리가 방금 찼습니다. ${additionalLabel(outcome)}로 받았습니다`,
-      );
+      manual.push(suddenFullWaitlistToast(memberName, name, outcome));
     } else {
-      autoLines.push(`${name}: 추가 신청, ${additionalLabel(outcome)}`);
+      additionalParts.push(`${name} → ${additionalLabel(outcome)}`);
     }
   }
+  const hasAuto = regular > 0 || additionalParts.length > 0;
   return {
-    auto: autoLines.length > 0 ? autoLines.join(" / ") : null,
+    auto: hasAuto
+      ? {
+          title: regular > 0 ? "신청" : "추가 신청",
+          detail: joinToastParts([
+            memberName,
+            regular > 0 ? `강좌 ${regular}개` : "",
+            ...additionalParts,
+          ]),
+        }
+      : null,
     manual,
+  };
+}
+
+/** 신청 삭제 완료 토스트 문구. */
+export function applicationDeletedToast(
+  memberName: string,
+  courseTitle: string,
+): ToastMessage {
+  return {
+    title: "신청 삭제",
+    detail: joinToastParts([memberName, courseTitle]),
+  };
+}
+
+/** 우선 배정 수정 완료 토스트 문구(추첨이 취소되지 않았을 때). */
+export function priorityUpdatedToast(
+  memberName: string,
+  courseTitle: string,
+): ToastMessage {
+  return {
+    title: "우선 배정 수정",
+    detail: joinToastParts([memberName, courseTitle]),
+  };
+}
+
+/** 우선 배정 변경으로 추첨이 취소됐을 때의 닫는 카드 토스트 문구. */
+export function lotteryCancelledToast(courseTitle: string): ToastMessage {
+  return {
+    title: "추첨 취소",
+    detail: joinToastParts([
+      courseTitle,
+      "우선 배정이 바뀌었습니다. 추첨 탭에서 다시 추첨해 주세요",
+    ]),
   };
 }

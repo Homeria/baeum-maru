@@ -5,11 +5,18 @@ import type { IntakeRequest } from "../../../api/generated/IntakeRequest";
 import type { MemberListItem } from "../../../api/generated/MemberListItem";
 import type { SubmittedResponse } from "../../../api/generated/SubmittedResponse";
 import {
+  joinToastParts,
+  withParen,
+  type ToastMessage,
+} from "../../../lib/toastMessage";
+import {
+  additionalLabel,
   priorityRequests,
-  splitSubmittedNotices,
+  suddenFullWaitlistToast,
   type ChosenPriorities,
   type SplitSubmissionNotices,
 } from "../applications";
+import { courseName } from "../courses";
 import {
   MEMBER_FIELDS,
   memberFormErrorsFrom,
@@ -95,11 +102,10 @@ export function hasIntakeInput(
 }
 
 /**
- * 신규 접수 결과를 1번(자동 닫힘 알약)과 2번(직접 닫는 카드) 토스트 문구로 나눈다.
+ * 신규 접수 결과를 완료 알약(`auto`)과 직접 닫는 카드(`manual`) 토스트 문구로 나눈다.
  *
- * 대기가 없는 접수는 1번 알약 한 줄로 묶고, 완료 문구에 대기 순번이 들어가면
- * 등록 문구와 순번을 한 2번 카드에 함께 담는다. 동시 마감으로 대기로 바뀐 강좌 안내는
- * 기존처럼 별도 2번 카드로 분리한다.
+ * 대기가 없는 접수는 알약으로, 완료 문구에 대기 순번이 들어가면 등록 문구와 순번을
+ * 하나의 닫는 카드에 함께 담는다. 동시 마감으로 대기로 바뀐 강좌 안내는 별도 카드로 분리한다.
  */
 export function splitIntakeSubmittedNotices(
   memberName: string,
@@ -108,37 +114,51 @@ export function splitIntakeSubmittedNotices(
   previews: ReadonlyMap<number, AdditionalOutcomeResponse>,
   courses: readonly CourseResponse[],
 ): SplitSubmissionNotices {
-  const label = `${memberName.trim()} (${memberNo.trim()})`;
+  const nameOf = (id: number) => {
+    const course = courses.find((candidate) => candidate.id === id);
+    return course ? courseName(course) : "지워진 강좌";
+  };
   const regular = items.filter((item) => item.additional === null).length;
-  const split = splitSubmittedNotices(items, previews, courses);
-  const extraAuto = split.auto === null ? [] : split.auto.split(" / ");
-  const summary =
-    regular > 0
-      ? [`${label}님을 등록하고 ${extraAuto[0]}`, ...extraAuto.slice(1)].join(
-          " / ",
-        )
-      : [`${label}님을 등록했습니다`, ...extraAuto].join(" / ");
+  const additionalParts: string[] = [];
+  const suddenFullManual: ToastMessage[] = [];
+  let hasWaitlistInSummary = false;
 
-  const hasWaitlistInSummary = items.some(
-    (item) =>
-      item.additional?.kind === "waitlisted" &&
-      previews.get(item.courseId)?.kind !== "selected",
-  );
+  for (const item of items) {
+    const outcome = item.additional;
+    if (outcome === null) {
+      continue;
+    }
+    const name = nameOf(item.courseId);
+    const preview = previews.get(item.courseId);
+    if (preview?.kind === "selected" && outcome.kind === "waitlisted") {
+      suddenFullManual.push(suddenFullWaitlistToast(memberName, name, outcome));
+    } else {
+      additionalParts.push(`${name} → ${additionalLabel(outcome)}`);
+      if (outcome.kind === "waitlisted") {
+        hasWaitlistInSummary = true;
+      }
+    }
+  }
+
+  const summary: ToastMessage = {
+    title: "신규 접수",
+    detail: joinToastParts([
+      withParen(memberName, memberNo),
+      regular > 0 ? `강좌 ${regular}개` : "",
+      ...additionalParts,
+    ]),
+  };
+
   if (hasWaitlistInSummary) {
     return {
       auto: null,
-      manual: [summary, ...split.manual],
+      manual: [summary, ...suddenFullManual],
     };
   }
   return {
     auto: summary,
-    manual: split.manual,
+    manual: suddenFullManual,
   };
-}
-
-/** 강좌 없이 새 회원만 등록했을 때의 완료 안내 문구. */
-export function memberOnlyNotice(memberName: string, memberNo: string): string {
-  return `${memberName.trim()} (${memberNo.trim()})님을 새 회원으로 등록했습니다`;
 }
 
 /** 신규 접수 입력 중 기존 회원 중복 판별 결과. */

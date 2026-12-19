@@ -17,6 +17,7 @@ import {
   withdraw,
 } from "./api";
 import type { ChangeChoice, ChangeRequest } from "./ChangeDialog";
+import { resultActionToast, type ResultToastAction } from "./resultsData";
 
 /** 보낼 바뀜 하나. 알림에 이름을 쓰려고 회원을 함께 둔다. */
 interface Change {
@@ -44,27 +45,11 @@ function send(applicationId: number, choice: ChangeChoice): Promise<void> {
   }
 }
 
-type DoneKey =
-  | "withdraw"
-  | "accepted"
-  | "declined"
-  | "unreachable"
-  | "correct"
-  | "correctConfirmation";
-
-function doneKey(choice: ChangeChoice): DoneKey {
+function doneAction(
+  choice: ChangeChoice,
+): Exclude<ResultToastAction, "confirm"> {
   return choice.kind === "contact" ? choice.result : choice.kind;
 }
-
-/** 저장한 뒤 알림. 이름 뒤에 붙인다. */
-const DONE: Record<DoneKey, string> = {
-  withdraw: " 님을 포기로 바꿨습니다.",
-  accepted: " 님이 수락해 당첨으로 바꿨습니다.",
-  declined: " 님이 거절해 포기로 바꿨습니다.",
-  unreachable: " 님은 연락 안 됨으로 남겼습니다. 대기 그대로입니다.",
-  correct: " 님의 포기를 바로잡았습니다.",
-  correctConfirmation: " 님의 확정을 바로잡았습니다.",
-};
 
 const RESULT_CONFIRM_ERROR_KEY = "selection-results:confirm";
 const RESULT_CONTACT_ERROR_KEY = "selection-results:contact";
@@ -106,7 +91,7 @@ export function useCourseResultActions(courseId: number) {
     mutationFn: ({ member, choice }: Change) =>
       send(member.applicationId, choice),
     onSuccess: (_, { member, choice }) => {
-      toast.ok(`${member.memberName}${DONE[doneKey(choice)]}`);
+      toast.ok(resultActionToast(member.memberName, doneAction(choice)));
       close();
     },
     onError: (failure) => {
@@ -122,13 +107,17 @@ export function useCourseResultActions(courseId: number) {
       toast.dismissByKey(RESULT_CONFIRM_ERROR_KEY);
     },
     onSuccess: (_, member) => {
-      toast.ok(`${member.memberName} 님을 확정했습니다.`);
+      toast.ok(resultActionToast(member.memberName, "confirm"));
     },
     onError: (failure) => {
       toast.error(
-        failure instanceof Error
-          ? failure.message
-          : "확정하지 못했습니다. 다시 해 주세요.",
+        {
+          title: "확정 실패",
+          detail:
+            failure instanceof Error
+              ? failure.message
+              : "확정하지 못했습니다. 다시 해 주세요.",
+        },
         { dedupeKey: RESULT_CONFIRM_ERROR_KEY },
       );
     },
@@ -142,13 +131,17 @@ export function useCourseResultActions(courseId: number) {
       toast.dismissByKey(RESULT_CONTACT_ERROR_KEY);
     },
     onSuccess: (_, { member, result: contactResult }) => {
-      toast.ok(`${member.memberName}${DONE[contactResult]}`);
+      toast.ok(resultActionToast(member.memberName, contactResult));
     },
     onError: (failure) => {
       toast.error(
-        failure instanceof Error
-          ? failure.message
-          : "연락 결과를 기록하지 못했습니다. 다시 해 주세요.",
+        {
+          title: "연락 결과 기록 실패",
+          detail:
+            failure instanceof Error
+              ? failure.message
+              : "연락 결과를 기록하지 못했습니다. 다시 해 주세요.",
+        },
         { dedupeKey: RESULT_CONTACT_ERROR_KEY },
       );
     },

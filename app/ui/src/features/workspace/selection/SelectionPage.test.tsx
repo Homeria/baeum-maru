@@ -677,9 +677,8 @@ test("추첨과 선발 마감 실패는 재시도하거나 다른 강좌로 옮�
   // 추첨 실패 -> 같은 강좌에서 다시 추첨해 성공하면 앞 실패가 지워진다
   await user.click(await screen.findByRole("button", { name: "추첨 시작" }));
   await user.click(screen.getByRole("button", { name: "멈춤" }));
-  expect(
-    await within(alertRegion).findByText("추첨할 수 없습니다"),
-  ).toBeInTheDocument();
+  expect(await within(alertRegion).findByText("추첨 실패")).toBeInTheDocument();
+  expect(alertRegion).toHaveTextContent("추첨 실패 추첨할 수 없습니다");
 
   await user.click(screen.getByRole("button", { name: "추첨 시작" }));
   expect(alertRegion).toBeEmptyDOMElement();
@@ -696,8 +695,9 @@ test("추첨과 선발 마감 실패는 재시도하거나 다른 강좌로 옮�
     }),
   );
   expect(
-    await within(alertRegion).findByText("마감할 수 없습니다"),
+    await within(alertRegion).findByText("선발 마감 실패"),
   ).toBeInTheDocument();
+  expect(alertRegion).toHaveTextContent("선발 마감 실패 마감할 수 없습니다");
 
   await user.click(screen.getByRole("button", { name: "선발 마감" }));
   await user.click(

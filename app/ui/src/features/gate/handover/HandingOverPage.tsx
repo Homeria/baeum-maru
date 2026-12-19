@@ -35,13 +35,19 @@ export function HandingOverPage() {
     onSuccess: (saved) => {
       if (!saved) {
         toast.manual(
-          "저장하지 않았습니다. 다시 저장하거나 넘기지 않고 돌아가 주세요.",
+          {
+            detail:
+              "저장하지 않았습니다. 다시 저장하거나 넘기지 않고 돌아가 주세요.",
+          },
           { tone: "info", dedupeKey: HANDOVER_SAVE_NOTICE_KEY },
         );
       }
     },
     onError: (failure) => {
-      toast.error(failure.message, { dedupeKey: HANDOVER_SAVE_ERROR_KEY });
+      toast.error(
+        { title: "넘기기 파일 저장 실패", detail: failure.message },
+        { dedupeKey: HANDOVER_SAVE_ERROR_KEY },
+      );
     },
   });
   const abort = useMutation({
@@ -50,7 +56,10 @@ export function HandingOverPage() {
       toast.dismissByKey(HANDOVER_ABORT_ERROR_KEY);
     },
     onError: (failure) => {
-      toast.error(failure.message, { dedupeKey: HANDOVER_ABORT_ERROR_KEY });
+      toast.error(
+        { title: "호스트 넘기기 취소 실패", detail: failure.message },
+        { dedupeKey: HANDOVER_ABORT_ERROR_KEY },
+      );
     },
   });
   const busy = save.isPending || abort.isPending;

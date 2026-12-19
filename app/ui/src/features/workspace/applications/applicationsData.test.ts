@@ -142,6 +142,7 @@ describe("추가 신청 (BR-X1, BR-X2)", () => {
 
   test("보통 신청은 건수, 추가 신청은 강좌마다 결과를 1번 문구로 묶어 알린다", () => {
     const split = splitSubmittedNotices(
+      "홍길동",
       [
         { id: 10, courseId: 2, additional: null },
         { id: 11, courseId: 1, additional: waitlisted(4) },
@@ -151,13 +152,33 @@ describe("추가 신청 (BR-X1, BR-X2)", () => {
     );
 
     expect(split).toEqual({
-      auto: "1건 신청했습니다 / 요가: 추가 신청, 대기 4번째",
+      auto: {
+        title: "신청",
+        detail: "홍길동 · 강좌 1개 · 요가 → 대기 4번째",
+      },
+      manual: [],
+    });
+
+    // 추가 신청만 있으면 제목이 '추가 신청'이다
+    expect(
+      splitSubmittedNotices(
+        "홍길동",
+        [{ id: 12, courseId: 1, additional: { kind: "selected" } }],
+        new Map([[1, { kind: "selected" } as const]]),
+        courses,
+      ),
+    ).toEqual({
+      auto: {
+        title: "추가 신청",
+        detail: "홍길동 · 요가 → 바로 당첨",
+      },
       manual: [],
     });
   });
 
   test("바로 당첨으로 보았는데 대기로 받았으면 자리가 찼다고 2번 문구로 알린다", () => {
     const split = splitSubmittedNotices(
+      "홍길동",
       [{ id: 11, courseId: 1, additional: waitlisted(1) }],
       new Map([[1, { kind: "selected" } as const]]),
       courses,
@@ -165,12 +186,18 @@ describe("추가 신청 (BR-X1, BR-X2)", () => {
 
     expect(split).toEqual({
       auto: null,
-      manual: ["요가: 자리가 방금 찼습니다. 대기 1번째로 받았습니다"],
+      manual: [
+        {
+          title: "대기로 접수",
+          detail: "홍길동 · 요가 → 대기 1번째 · 자리가 방금 찼습니다",
+        },
+      ],
     });
   });
 
   test("보통 신청과 동시 마감 대기 전환이 섞이면 1번과 2번 토스트 문구로 나눈다", () => {
     const split = splitSubmittedNotices(
+      "홍길동",
       [
         { id: 10, courseId: 2, additional: null },
         { id: 11, courseId: 1, additional: waitlisted(2) },
@@ -180,8 +207,13 @@ describe("추가 신청 (BR-X1, BR-X2)", () => {
     );
 
     expect(split).toEqual({
-      auto: "1건 신청했습니다",
-      manual: ["요가: 자리가 방금 찼습니다. 대기 2번째로 받았습니다"],
+      auto: { title: "신청", detail: "홍길동 · 강좌 1개" },
+      manual: [
+        {
+          title: "대기로 접수",
+          detail: "홍길동 · 요가 → 대기 2번째 · 자리가 방금 찼습니다",
+        },
+      ],
     });
   });
 });

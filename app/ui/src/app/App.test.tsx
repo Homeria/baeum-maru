@@ -33,7 +33,7 @@ vi.mock("../features/gate/handover", () => ({
         <p>호스트 넘기기 화면</p>
         <button
           type="button"
-          onClick={() => toast.manual("저장하지 않았습니다.")}
+          onClick={() => toast.manual({ detail: "저장하지 않았습니다." })}
         >
           게이트 알림
         </button>
@@ -65,7 +65,7 @@ vi.mock("./MainScreen", () => ({
         <p>메인 작업 화면</p>
         <button
           type="button"
-          onClick={() => toast.ok("회원1님을 추가했습니다")}
+          onClick={() => toast.ok({ title: "회원 추가", detail: "회원1" })}
         >
           작업 알림
         </button>
@@ -115,9 +115,7 @@ test("App은 별도 래퍼 없이 토스트를 띄우고, 세션이 끝나면 �
 
   expect(await screen.findByText("메인 작업 화면")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "작업 알림" }));
-  expect(screen.getByRole("status")).toHaveTextContent(
-    "회원1님을 추가했습니다",
-  );
+  expect(screen.getByRole("status")).toHaveTextContent("회원 추가 회원1");
 
   const staleMainToast = capturedMainToast;
   expect(staleMainToast).not.toBeNull();
@@ -132,8 +130,8 @@ test("App은 별도 래퍼 없이 토스트를 띄우고, 세션이 끝나면 �
 
   // 세션 종료 뒤 늦게 도착한 응답이 작업 화면 toast를 불러도 로그인 화면에 뜨지 않는다
   act(() => {
-    staleMainToast?.error("세션이 끝났습니다");
-    staleMainToast?.ok("회원2님을 저장했습니다");
+    staleMainToast?.error({ title: "저장 실패", detail: "세션이 끝났습니다" });
+    staleMainToast?.ok({ title: "회원 수정", detail: "회원2" });
   });
   expect(screen.getByRole("alert")).toBeEmptyDOMElement();
   expect(screen.getByRole("status")).toBeEmptyDOMElement();

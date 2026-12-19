@@ -19,7 +19,10 @@ import {
   submitApplications,
 } from "./api";
 import {
+  applicationDeletedToast,
+  lotteryCancelledToast,
   priorityRequests,
+  priorityUpdatedToast,
   splitSubmittedNotices,
   toggleId,
   togglePriority,
@@ -142,6 +145,7 @@ export function ApplicationsPage() {
       setViolations(null);
       setOverrideReasonError(null);
       const notices = splitSubmittedNotices(
+        selectedMember?.name ?? "",
         response.items,
         previews,
         courseItems,
@@ -149,8 +153,8 @@ export function ApplicationsPage() {
       if (notices.auto !== null) {
         toast.ok(notices.auto);
       }
-      for (const manualLine of notices.manual) {
-        toast.manual(manualLine, { tone: "info" });
+      for (const manualNotice of notices.manual) {
+        toast.manual(manualNotice, { tone: "info" });
       }
       setChosen([]);
       setPriorities(new Map());
@@ -173,9 +177,10 @@ export function ApplicationsPage() {
         setOverrideReasonError(failure.fields[0].message);
       } else {
         setViolations(null);
-        toast.error(failure.message, {
-          dedupeKey: APPLICATIONS_SUBMIT_ERROR_KEY,
-        });
+        toast.error(
+          { title: "신청 실패", detail: failure.message },
+          { dedupeKey: APPLICATIONS_SUBMIT_ERROR_KEY },
+        );
       }
     },
   });
@@ -187,7 +192,12 @@ export function ApplicationsPage() {
       toast.dismissByKey(APPLICATIONS_DELETE_ERROR_KEY);
     },
     onSuccess: () => {
-      toast.ok(`삭제했습니다: ${deleting ? nameOf(deleting.courseId) : ""}`);
+      toast.ok(
+        applicationDeletedToast(
+          selectedMember?.name ?? "",
+          deleting ? nameOf(deleting.courseId) : "",
+        ),
+      );
       setDeleting(null);
       setDeleteReasonError(null);
       void queryClient.invalidateQueries({
@@ -203,9 +213,10 @@ export function ApplicationsPage() {
         return;
       }
       setDeleting(null);
-      toast.error(failure.message, {
-        dedupeKey: APPLICATIONS_DELETE_ERROR_KEY,
-      });
+      toast.error(
+        { title: "신청 삭제 실패", detail: failure.message },
+        { dedupeKey: APPLICATIONS_DELETE_ERROR_KEY },
+      );
       void queryClient.invalidateQueries({
         queryKey: ["applications", termId, memberId],
       });
@@ -221,12 +232,9 @@ export function ApplicationsPage() {
     onSuccess: (result, { application }) => {
       const name = nameOf(application.courseId);
       if (result.lotteryCancelled) {
-        toast.manual(
-          `${name}: 우선 배정을 바꿔 추첨이 취소되었습니다. 추첨 탭에서 다시 추첨해 주세요`,
-          { tone: "info" },
-        );
+        toast.manual(lotteryCancelledToast(name), { tone: "info" });
       } else {
-        toast.ok(`${name}: 우선 배정을 바꿨습니다`);
+        toast.ok(priorityUpdatedToast(selectedMember?.name ?? "", name));
       }
       setPendingPriority(null);
       void queryClient.invalidateQueries({
@@ -243,9 +251,10 @@ export function ApplicationsPage() {
     },
     onError: (failure) => {
       setPendingPriority(null);
-      toast.error(failure.message, {
-        dedupeKey: APPLICATIONS_PRIORITY_ERROR_KEY,
-      });
+      toast.error(
+        { title: "우선 배정 수정 실패", detail: failure.message },
+        { dedupeKey: APPLICATIONS_PRIORITY_ERROR_KEY },
+      );
       void queryClient.invalidateQueries({
         queryKey: ["applications", termId, memberId],
       });
