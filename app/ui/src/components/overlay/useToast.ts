@@ -120,13 +120,10 @@ export function useGlobalToast(item: GlobalToastInput | null): void {
       onDismiss: hasDismiss
         ? () => callbacksRef.current.onDismiss?.()
         : undefined,
+      revision: 1,
     });
-    return () => {
-      removeGlobal(id);
-    };
   }, [
     upsertGlobal,
-    removeGlobal,
     id,
     kind,
     tone,
@@ -137,6 +134,15 @@ export function useGlobalToast(item: GlobalToastInput | null): void {
     hasAction,
     hasDismiss,
   ]);
+
+  useEffect(() => {
+    if (id === null) {
+      return;
+    }
+    return () => {
+      removeGlobal(id);
+    };
+  }, [removeGlobal, id]);
 }
 
 /** 공개 참관 모드 여부를 토스트 층에 알린다. 언마운트되면 기본값(`false`)으로 되돌린다. */

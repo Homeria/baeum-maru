@@ -464,3 +464,68 @@ test("신규 접수 비회원 오류는 2번 오류 토스트로 띄우고 재�
   ).toHaveLength(1);
   expect(alertRegion).toBeEmptyDOMElement();
 });
+
+test("신규 접수에서 추가 신청이 대기로 들어가면 등록 문구와 대기 순번을 하나의 닫는 카드로 띄운다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listCourseStatuses).mockResolvedValue({
+    items: [
+      {
+        courseId: 100,
+        applicationCount: 5,
+        guaranteedCount: 0,
+        selectionStage: "not_drawn",
+        selectionSummary: null,
+      },
+      {
+        courseId: 101,
+        applicationCount: 15,
+        guaranteedCount: 0,
+        selectionStage: "closed",
+        selectionSummary: {
+          selected: 15,
+          unconfirmed: 0,
+          waitlisted: 2,
+          withdrawn: 0,
+          openSeats: 0,
+          nextAdditional: { kind: "waitlisted", waitlistNumber: 3 },
+        },
+      },
+    ],
+  });
+  vi.mocked(submitIntake).mockResolvedValueOnce({
+    memberId: 21,
+    items: [
+      { id: 1, courseId: 100, additional: null },
+      {
+        id: 2,
+        courseId: 101,
+        additional: { kind: "waitlisted", waitlistNumber: 3 },
+      },
+    ],
+  });
+
+  renderPage("admin");
+  await user.type(await screen.findByLabelText(/회원번호/), "M041");
+  await user.type(screen.getByLabelText(/이름/), "박대기");
+  await user.type(screen.getByLabelText(/연락처/), "01022223333");
+  await user.click(
+    await screen.findByRole("button", { name: /1번째 강좌 고르기/ }),
+  );
+  await user.click(screen.getByRole("button", { name: /서예 초급 1반/ }));
+  await user.click(screen.getByRole("button", { name: /2번째 강좌 고르기/ }));
+  await user.click(screen.getByRole("button", { name: /요가/ }));
+
+  await user.click(
+    screen.getByRole("button", { name: "회원 등록하고 신청하기" }),
+  );
+
+  const toastRegion = screen.getByRole("region", { name: "알림" });
+  const statusRegion = within(toastRegion).getByRole("status");
+  expect(
+    await within(statusRegion).findByText(
+      "박대기 (M041)님을 등록하고 1건 신청했습니다 / 요가: 추가 신청, 대기 3번째",
+    ),
+  ).toBeInTheDocument();
+  await user.click(within(statusRegion).getByRole("button", { name: "닫기" }));
+  expect(statusRegion).toBeEmptyDOMElement();
+});

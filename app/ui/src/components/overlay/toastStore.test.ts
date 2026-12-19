@@ -49,6 +49,8 @@ describe("toastStore", () => {
       "바뀐 오류",
       "다른 안내",
     ]);
+    expect(first.items[0].revision).toBe(1);
+    expect(replaced.items[0].revision).toBe(2);
   });
 
   test("dedupeKey와 id로 원하는 토스트만 지울 수 있다", () => {
@@ -115,6 +117,7 @@ describe("toastStore", () => {
       message: "승인을 기다리는 기기가 1대 있습니다.",
       dedupeKey: "global:device-requests",
       category: "background",
+      revision: 1,
     };
     const updated = upsertGlobalToastItem([base], {
       ...base,
@@ -122,6 +125,7 @@ describe("toastStore", () => {
     });
     expect(updated).toHaveLength(1);
     expect(updated[0].message).toBe("승인을 기다리는 기기가 2대 있습니다.");
+    expect(updated[0].revision).toBe(1);
 
     const local: ToastItem = {
       id: "t-1",
@@ -130,6 +134,7 @@ describe("toastStore", () => {
       message: "추첨하지 못했습니다",
       dedupeKey: "manual:error::추첨하지 못했습니다",
       category: "default",
+      revision: 1,
     };
 
     expect(visibleToasts(updated, [local], DEFAULT_TOAST_LAYOUT)).toHaveLength(

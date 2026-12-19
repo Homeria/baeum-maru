@@ -38,6 +38,28 @@
   margin-block-start: var(--space-2);
 }
 
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cardEnterUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .card {
   position: relative;
   overflow: hidden;
@@ -50,6 +72,18 @@
   color: var(--color-text);
   box-shadow: 0 8px 24px rgba(26, 43, 69, 0.14);
   pointer-events: auto;
+  animation: cardEnter 180ms ease-out;
+}
+
+.audienceCorner .card {
+  animation-name: cardEnterUp;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .audienceCorner .card {
+    animation: none;
+  }
 }
 
 .info {
@@ -130,6 +164,7 @@
   font-weight: var(--font-weight-regular);
   color: var(--color-text);
   line-height: 1.45;
+  word-break: keep-all;
   overflow-wrap: anywhere;
 }
 
@@ -181,8 +216,10 @@
 
 .pillMessage {
   margin: 0;
+  min-inline-size: 0;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-bold);
   line-height: 1.45;
+  word-break: keep-all;
   overflow-wrap: anywhere;
 }

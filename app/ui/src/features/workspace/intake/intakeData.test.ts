@@ -249,3 +249,82 @@ test("신규 접수에 동시 마감 대기 전환이 섞이면 회원 등록 �
     manual: ["요가: 자리가 방금 찼습니다. 대기 1번째로 받았습니다"],
   });
 });
+
+test("신규 접수 완료 문구에 대기 순번이 들어가면 등록 문구와 순번을 하나의 닫는 카드로 보낸다", () => {
+  const waitlistedPreview = new Map<number, AdditionalOutcomeResponse>([
+    [101, { kind: "waitlisted", waitlistNumber: 3 }],
+  ]);
+
+  expect(
+    splitIntakeSubmittedNotices(
+      "홍길동",
+      "M015",
+      [
+        { id: 1, courseId: 100, additional: null },
+        {
+          id: 2,
+          courseId: 101,
+          additional: { kind: "waitlisted", waitlistNumber: 3 },
+        },
+      ],
+      waitlistedPreview,
+      SAMPLE_COURSES,
+    ),
+  ).toEqual({
+    auto: null,
+    manual: [
+      "홍길동 (M015)님을 등록하고 1건 신청했습니다 / 요가: 추가 신청, 대기 3번째",
+    ],
+  });
+
+  expect(
+    splitIntakeSubmittedNotices(
+      "김영희",
+      "M016",
+      [
+        {
+          id: 3,
+          courseId: 101,
+          additional: { kind: "waitlisted", waitlistNumber: 5 },
+        },
+      ],
+      waitlistedPreview,
+      SAMPLE_COURSES,
+    ),
+  ).toEqual({
+    auto: null,
+    manual: ["김영희 (M016)님을 등록했습니다 / 요가: 추가 신청, 대기 5번째"],
+  });
+
+  // 대기 순번과 동시 마감 자리 참이 함께 있으면 둘 다 닫는 카드로 따로 뜬다
+  const mixedPreviews = new Map<number, AdditionalOutcomeResponse>([
+    [100, { kind: "selected" }],
+    [101, { kind: "waitlisted", waitlistNumber: 4 }],
+  ]);
+  expect(
+    splitIntakeSubmittedNotices(
+      "이민수",
+      "M017",
+      [
+        {
+          id: 4,
+          courseId: 100,
+          additional: { kind: "waitlisted", waitlistNumber: 1 },
+        },
+        {
+          id: 5,
+          courseId: 101,
+          additional: { kind: "waitlisted", waitlistNumber: 4 },
+        },
+      ],
+      mixedPreviews,
+      SAMPLE_COURSES,
+    ),
+  ).toEqual({
+    auto: null,
+    manual: [
+      "이민수 (M017)님을 등록했습니다 / 요가: 추가 신청, 대기 4번째",
+      "서예 초급 1반: 자리가 방금 찼습니다. 대기 1번째로 받았습니다",
+    ],
+  });
+});

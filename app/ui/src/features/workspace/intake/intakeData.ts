@@ -95,10 +95,11 @@ export function hasIntakeInput(
 }
 
 /**
- * 신규 접수 결과를 1번(자동 닫힘)과 2번(직접 닫음) 토스트 문구로 나눈다.
+ * 신규 접수 결과를 1번(자동 닫힘 알약)과 2번(직접 닫는 카드) 토스트 문구로 나눈다.
  *
- * 회원 등록·보통 신청·정상 추가 신청은 1번 토스트 한 줄로 묶고,
- * 동시 마감으로 대기로 받은 강좌 안내는 놓치지 않게 2번 토스트로 분리한다.
+ * 대기가 없는 접수는 1번 알약 한 줄로 묶고, 완료 문구에 대기 순번이 들어가면
+ * 등록 문구와 순번을 한 2번 카드에 함께 담는다. 동시 마감으로 대기로 바뀐 강좌 안내는
+ * 기존처럼 별도 2번 카드로 분리한다.
  */
 export function splitIntakeSubmittedNotices(
   memberName: string,
@@ -111,17 +112,26 @@ export function splitIntakeSubmittedNotices(
   const regular = items.filter((item) => item.additional === null).length;
   const split = splitSubmittedNotices(items, previews, courses);
   const extraAuto = split.auto === null ? [] : split.auto.split(" / ");
-  if (regular > 0) {
+  const summary =
+    regular > 0
+      ? [`${label}님을 등록하고 ${extraAuto[0]}`, ...extraAuto.slice(1)].join(
+          " / ",
+        )
+      : [`${label}님을 등록했습니다`, ...extraAuto].join(" / ");
+
+  const hasWaitlistInSummary = items.some(
+    (item) =>
+      item.additional?.kind === "waitlisted" &&
+      previews.get(item.courseId)?.kind !== "selected",
+  );
+  if (hasWaitlistInSummary) {
     return {
-      auto: [
-        `${label}님을 등록하고 ${extraAuto[0]}`,
-        ...extraAuto.slice(1),
-      ].join(" / "),
-      manual: split.manual,
+      auto: null,
+      manual: [summary, ...split.manual],
     };
   }
   return {
-    auto: [`${label}님을 등록했습니다`, ...extraAuto].join(" / "),
+    auto: summary,
     manual: split.manual,
   };
 }

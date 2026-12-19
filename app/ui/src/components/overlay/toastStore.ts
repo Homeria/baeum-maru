@@ -47,6 +47,8 @@ export interface ToastItem {
   actionLabel?: string;
   onAction?: () => void;
   onDismiss?: () => void;
+  /** 같은 키의 로컬 카드가 다시 뜰 때 새로 그려 재안내와 등장 효과를 일으키는 번호. */
+  revision: number;
 }
 
 /** 토스트 층의 위치와 배경 알림 숨김 설정. */
@@ -93,6 +95,7 @@ export function upsertCardToast(
       actionLabel: input.actionLabel,
       onAction: input.onAction,
       onDismiss: input.onDismiss,
+      revision: existing.revision + 1,
     };
     return {
       items: items.map((item, index) =>
@@ -113,6 +116,7 @@ export function upsertCardToast(
     actionLabel: input.actionLabel,
     onAction: input.onAction,
     onDismiss: input.onDismiss,
+    revision: 1,
   };
   return { items: [...items, created], id: created.id };
 }

@@ -133,7 +133,7 @@ export function ToastStack({
 
     return (
       <div
-        key={item.id}
+        key={`${item.id}:${item.revision}`}
         ref={(node) => {
           if (node) {
             cardRefs.current.set(item.id, node);
@@ -162,7 +162,12 @@ export function ToastStack({
                   {item.badge}
                 </span>
               )}
-              <p className={styles.message}>{item.message}</p>
+              <p className={styles.message}>
+                {item.message}
+                {item.revision % 2 === 0 && (
+                  <span className="visually-hidden">{"\u00A0"}</span>
+                )}
+              </p>
             </div>
 
             {isManual && (

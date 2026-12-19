@@ -158,7 +158,7 @@ test("완료 알림은 한 번에 하나만 뜨고, 같은 문구가 다시 와�
   expect(statusRegion).toBeEmptyDOMElement();
 });
 
-test("닫는 알림은 같은 키를 제자리에서 바꾸고 키나 닫기 버튼으로 지울 수 있다", () => {
+test("닫는 알림은 같은 키나 같은 문구가 다시 오면 카드를 새로 그려 재안내하고 키로 지울 수 있다", () => {
   render(
     <ToastProvider>
       <ToastTrigger />
@@ -168,8 +168,23 @@ test("닫는 알림은 같은 키를 제자리에서 바꾸고 키나 닫기 버
   const alertRegion = screen.getByRole("alert");
 
   fireEvent.click(screen.getByRole("button", { name: "오류 알림" }));
-  fireEvent.click(screen.getByRole("button", { name: "같은 키 오류" }));
+  const firstCard = alertRegion.firstElementChild;
+  const firstText = alertRegion.textContent;
+  expect(firstCard).not.toBeNull();
 
+  // 완전히 같은 문구와 키로 다시 띄워도 카드 DOM을 새로 그려 등장 효과와 재안내가 동작한다
+  fireEvent.click(screen.getByRole("button", { name: "오류 알림" }));
+  const repeatedCard = alertRegion.firstElementChild;
+  expect(repeatedCard).not.toBe(firstCard);
+  expect(alertRegion.textContent).not.toBe(firstText);
+  expect(alertRegion).toHaveTextContent("저장하지 못했습니다");
+  expect(
+    within(alertRegion).getAllByRole("button", { name: "닫기" }),
+  ).toHaveLength(1);
+
+  fireEvent.click(screen.getByRole("button", { name: "같은 키 오류" }));
+  const replacedCard = alertRegion.firstElementChild;
+  expect(replacedCard).not.toBe(repeatedCard);
   expect(alertRegion).not.toHaveTextContent("저장하지 못했습니다");
   expect(alertRegion).toHaveTextContent("수정하지 못했습니다");
   expect(
@@ -221,6 +236,7 @@ test("전역 알림과 왼쪽 메뉴·참관 모드 배치가 연동되고 참�
 
   function GlobalHarness() {
     const [count, setCount] = useState(2);
+    const [tick, setTick] = useState(0);
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [audience, setAudience] = useState(false);
     const [dismissed, setDismissed] = useState<number | null>(null);
@@ -256,6 +272,9 @@ test("전역 알림과 왼쪽 메뉴·참관 모드 배치가 연동되고 참�
         <button type="button" onClick={() => setCount(3)}>
           대수 늘리기
         </button>
+        <button type="button" onClick={() => setTick((prev) => prev + 1)}>
+          무관한 재렌더 {tick}
+        </button>
         <button type="button" onClick={() => setSidebarOpen((prev) => !prev)}>
           메뉴 전환
         </button>
@@ -288,6 +307,13 @@ test("전역 알림과 왼쪽 메뉴·참관 모드 배치가 연동되고 참�
     "승인을 기다리는 기기가 2대 있습니다.",
   );
 
+  // 전역 알림은 상위 화면이 다시 그려지거나 대수가 갱신돼도 같은 카드 DOM을 유지해 효과를 반복하지 않는다
+  const connectionCardBefore = alertRegion.firstElementChild;
+  const requestCardBefore = statusRegion.firstElementChild;
+  await user.click(screen.getByRole("button", { name: /무관한 재렌더/ }));
+  expect(alertRegion.firstElementChild).toBe(connectionCardBefore);
+  expect(statusRegion.firstElementChild).toBe(requestCardBefore);
+
   // 왼쪽 메뉴를 접으면 본문 전체 기준으로 가운데를 다시 맞춘다
   await user.click(screen.getByRole("button", { name: "메뉴 전환" }));
   expect(region).not.toHaveAttribute("data-sidebar-open");
@@ -298,6 +324,8 @@ test("전역 알림과 왼쪽 메뉴·참관 모드 배치가 연동되고 참�
   expect(statusRegion).toHaveTextContent(
     "승인을 기다리는 기기가 3대 있습니다.",
   );
+  expect(statusRegion.firstElementChild).toBe(requestCardBefore);
+  expect(alertRegion.firstElementChild).toBe(connectionCardBefore);
 
   await user.click(screen.getByRole("button", { name: "확인하기" }));
   expect(onAction).toHaveBeenCalledWith(3);
