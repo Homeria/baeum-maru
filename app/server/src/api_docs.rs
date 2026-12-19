@@ -9,8 +9,8 @@ use utoipa::{Modify, OpenApi};
 
 use crate::features::{
     access_logs, applications, auth, backups, courses, devices, handover, instructors, lotteries,
-    members, organization, priority_reasons, rooms, rosters, selection_results, setup, staff,
-    subjects, terms,
+    members, organization, priority_reasons, rooms, rosters, selection_results, setup,
+    shared_memos, staff, subjects, terms,
 };
 use crate::http::changes::ChangeKind;
 use crate::http::error::ErrorResponse;
@@ -51,6 +51,9 @@ use crate::http::version;
         instructors::handler::create_instructor,
         instructors::handler::update_instructor,
         instructors::handler::delete_instructor,
+        shared_memos::handler::list_shared_memos,
+        shared_memos::handler::create_shared_memo,
+        shared_memos::handler::delete_shared_memo,
         priority_reasons::handler::list_priority_reasons,
         priority_reasons::handler::create_priority_reason,
         priority_reasons::handler::update_priority_reason,
@@ -123,6 +126,7 @@ use crate::http::version;
         (name = "subjects", description = "과목 (BR-J1, BR-J2)"),
         (name = "rooms", description = "강의실 (BR-R1, BR-R2)"),
         (name = "instructors", description = "강사 (BR-I1~I3)"),
+        (name = "shared-memos", description = "공용 메모 (BR-N1~N4)"),
         (name = "priority-reasons", description = "우선 배정 사유 (BR-S10)"),
         (name = "terms", description = "학기 (BR-T1, BR-T2, BR-T5)"),
         (name = "courses", description = "강좌 (BR-T3, BR-T4, BR-T6)와 새 학기 준비 (BR-T7)"),

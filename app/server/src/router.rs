@@ -13,8 +13,8 @@ use tower_http::set_header::SetResponseHeaderLayer;
 use crate::features::backups::service::Backups;
 use crate::features::{
     access_logs, applications, auth, backups, courses, devices, handover, instructors, lotteries,
-    members, organization, priority_reasons, rooms, rosters, selection_results, setup, staff,
-    subjects, terms,
+    members, organization, priority_reasons, rooms, rosters, selection_results, setup,
+    shared_memos, staff, subjects, terms,
 };
 use crate::http::changes::ChangeNotices;
 use crate::http::version;
@@ -96,6 +96,7 @@ pub fn router(state: AppState) -> Router {
         .merge(priority_reasons::handler::routes(&notices))
         .merge(subjects::handler::routes(&notices))
         .merge(instructors::handler::routes(&notices))
+        .merge(shared_memos::handler::routes())
         .merge(terms::handler::routes(&notices))
         .merge(courses::handler::routes(&notices))
         .merge(applications::handler::routes(&notices))
