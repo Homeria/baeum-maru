@@ -7,7 +7,6 @@ import {
   findDuplicateMember,
   hasIntakeInput,
   intakeFormErrorsFrom,
-  intakeSubmittedNotice,
   memberOnlyNotice,
   splitIntakeSubmittedNotices,
   toIntakeRequest,
@@ -145,13 +144,13 @@ test("입력 여부는 회원 칸이나 고른 강좌가 하나라도 있으면 
   expect(hasIntakeInput(EMPTY_MEMBER_FORM, [100])).toBe(true);
 });
 
-test("완료 요약은 새 회원 이름·번호와 일반·추가 신청 결과를 함께 만든다", () => {
+test("완료 요약은 새 회원 이름·번호와 일반·추가 신청 결과를 1번·2번 토스트 문구로 나눈다", () => {
   const previews = new Map<number, AdditionalOutcomeResponse>([
     [101, { kind: "selected" }],
   ]);
 
   expect(
-    intakeSubmittedNotice(
+    splitIntakeSubmittedNotices(
       "홍길동",
       "M015",
       [
@@ -165,20 +164,23 @@ test("완료 요약은 새 회원 이름·번호와 일반·추가 신청 결과
       previews,
       SAMPLE_COURSES,
     ),
-  ).toEqual([
-    "홍길동 (M015)님을 등록하고 1건 신청했습니다",
-    "요가: 자리가 방금 찼습니다. 대기 2번째로 받았습니다",
-  ]);
+  ).toEqual({
+    auto: "홍길동 (M015)님을 등록하고 1건 신청했습니다",
+    manual: ["요가: 자리가 방금 찼습니다. 대기 2번째로 받았습니다"],
+  });
 
   expect(
-    intakeSubmittedNotice(
+    splitIntakeSubmittedNotices(
       "김영희",
       "M016",
       [{ id: 3, courseId: 101, additional: { kind: "selected" } }],
       previews,
       SAMPLE_COURSES,
     ),
-  ).toEqual(["김영희 (M016)님을 등록했습니다", "요가: 추가 신청, 바로 당첨"]);
+  ).toEqual({
+    auto: "김영희 (M016)님을 등록했습니다 / 요가: 추가 신청, 바로 당첨",
+    manual: [],
+  });
 });
 
 test("기존 회원 중복 판별은 회원번호 일치와 이름·연락처(하이픈 무시) 일치를 모두 찾는다", () => {

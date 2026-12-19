@@ -6,7 +6,6 @@ export {
   isTermEnded,
   priorityRequests,
   splitSubmittedNotices,
-  submittedNotice,
   toggleChoice,
   togglePriority,
   type ChosenPriorities,

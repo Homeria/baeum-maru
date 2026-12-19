@@ -33,13 +33,13 @@ export interface RecoveryCodeNoticeProps {
   onDone: () => void;
 }
 
+const RECOVERY_COPY_ERROR_KEY = "gate:recovery-copy";
+
 /**
  * 복구 코드를 한 번 보여 주고 인쇄·복사해 두라고 안내한다 (BR-K11, BR-K12).
  *
  * 코드는 다시 볼 수 없어서, 보관했다고 확인해야 다음으로 넘어간다.
  */
-const RECOVERY_COPY_ERROR_KEY = "gate:recovery-copy";
-
 export function RecoveryCodeNotice({
   code,
   mode = "setup",

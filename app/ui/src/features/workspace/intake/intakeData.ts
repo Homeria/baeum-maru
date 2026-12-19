@@ -7,7 +7,6 @@ import type { SubmittedResponse } from "../../../api/generated/SubmittedResponse
 import {
   priorityRequests,
   splitSubmittedNotices,
-  submittedNotice,
   type ChosenPriorities,
   type SplitSubmissionNotices,
 } from "../applications";
@@ -125,31 +124,6 @@ export function splitIntakeSubmittedNotices(
     auto: [`${label}님을 등록했습니다`, ...extraAuto].join(" / "),
     manual: split.manual,
   };
-}
-
-/**
- * 신규 접수를 저장한 뒤 보여 줄 완료 요약 줄들.
- *
- * `이름 (회원번호)` 형식으로 새 회원을 알리고, 마감 강좌 추가 신청 결과가 있으면
- * 기존 신청 탭과 같은 문구로 덧붙인다.
- */
-export function intakeSubmittedNotice(
-  memberName: string,
-  memberNo: string,
-  items: readonly SubmittedResponse[],
-  previews: ReadonlyMap<number, AdditionalOutcomeResponse>,
-  courses: readonly CourseResponse[],
-): string[] {
-  const label = `${memberName.trim()} (${memberNo.trim()})`;
-  const regular = items.filter((item) => item.additional === null).length;
-  const summaryLines = submittedNotice(items, previews, courses);
-  if (regular > 0) {
-    return [
-      `${label}님을 등록하고 ${summaryLines[0]}`,
-      ...summaryLines.slice(1),
-    ];
-  }
-  return [`${label}님을 등록했습니다`, ...summaryLines];
 }
 
 /** 강좌 없이 새 회원만 등록했을 때의 완료 안내 문구. */
