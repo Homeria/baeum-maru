@@ -4,6 +4,8 @@ export interface ToastMessage {
   title?: string;
   /** 대상과 구별할 정보, 또는 실패 이유. */
   detail?: string;
+  /** 공개 추첨(참관) 화면에서도 보여도 되는지. 기본값은 `false`. */
+  allowInAudience?: boolean;
 }
 
 /** 가운데 알림 모달의 대기 순번 한 줄. */
@@ -32,15 +34,15 @@ export interface NoticeModalItem {
   callout?: string;
   /** 하단 보조 설명 문장. */
   note?: string;
-  /** 회원 이름이 들어 있어 공개 참관 화면에서는 숨기고 참관이 끝난 뒤 띄울지 여부. */
-  containsMemberName?: boolean;
+  /** 공개 추첨(참관) 화면에서도 보여도 되는지. 기본값은 `false`. */
+  allowInAudience?: boolean;
 }
 
 /** 실패 알림 모달 입력을 만든다. 이유는 서버 문장을 그대로 넘긴다. */
 export function failureModal(
   title: string,
   reason: string,
-  options?: { subject?: string; note?: string; containsMemberName?: boolean },
+  options?: { subject?: string; note?: string; allowInAudience?: boolean },
 ): NoticeModalItem {
   const subject = options?.subject?.trim() || undefined;
   const note = options?.note?.trim() || undefined;
@@ -50,7 +52,7 @@ export function failureModal(
     subject,
     callout: reason,
     note,
-    ...(options?.containsMemberName ? { containsMemberName: true } : {}),
+    ...(options?.allowInAudience ? { allowInAudience: true } : {}),
   };
 }
 

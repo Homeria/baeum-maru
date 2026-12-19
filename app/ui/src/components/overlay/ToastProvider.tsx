@@ -50,6 +50,7 @@ export function ToastProvider({ children }: ToastProviderProps) {
   const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const enterHeldRef = useRef(false);
   const suppressEnterUntilReleaseRef = useRef(false);
+  const audienceModeRef = useRef(false);
   const lockedRef = useRef(false);
 
   useEffect(() => {
@@ -104,12 +105,17 @@ export function ToastProvider({ children }: ToastProviderProps) {
       if (lockedRef.current) {
         return;
       }
+      const allowInAudience = Boolean(content.allowInAudience);
+      if (audienceModeRef.current && !allowInAudience) {
+        return;
+      }
       const { title, message } = unpackToastContent(content);
       clearAutoTimer();
       autoRevisionRef.current += 1;
       setAutoToast({
         title,
         message,
+        allowInAudience,
         revision: autoRevisionRef.current,
       });
       autoTimerRef.current = setTimeout(() => {
@@ -132,11 +138,24 @@ export function ToastProvider({ children }: ToastProviderProps) {
     setModalQueue((prev) => (prev.length === 0 ? prev : []));
   }, [clearAutoTimer]);
 
-  const setAudienceMode = useCallback((audienceMode: boolean) => {
-    setLayout((prev) =>
-      prev.audienceMode === audienceMode ? prev : { ...prev, audienceMode },
-    );
-  }, []);
+  const setAudienceMode = useCallback(
+    (audienceMode: boolean) => {
+      audienceModeRef.current = audienceMode;
+      if (audienceMode) {
+        setAutoToast((prev) => {
+          if (prev && !prev.allowInAudience) {
+            clearAutoTimer();
+            return null;
+          }
+          return prev;
+        });
+      }
+      setLayout((prev) =>
+        prev.audienceMode === audienceMode ? prev : { ...prev, audienceMode },
+      );
+    },
+    [clearAutoTimer],
+  );
 
   const setLocked = useCallback(
     (locked: boolean) => {
@@ -168,7 +187,8 @@ export function ToastProvider({ children }: ToastProviderProps) {
   const currentModal = layout.locked
     ? null
     : layout.audienceMode
-      ? (modalQueue.find((entry) => !entry.item.containsMemberName) ?? null)
+      ? (modalQueue.find((entry) => Boolean(entry.item.allowInAudience)) ??
+        null)
       : (modalQueue[0] ?? null);
 
   const activeRevision = currentModal?.revision ?? null;

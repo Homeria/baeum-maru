@@ -213,7 +213,6 @@ export function ApplicationsPage() {
             note: rejectedByServer
               ? "신청은 저장되지 않았습니다."
               : "저장됐는지 확인하지 못했습니다. 신청 목록을 확인한 뒤 다시 해 주세요.",
-            containsMemberName: true,
           }),
         );
         if (!rejectedByServer) {
@@ -259,7 +258,6 @@ export function ApplicationsPage() {
       toast.modal(
         failureModal("신청 삭제 실패", failure.message, {
           subject: joinToastParts([payload.memberName, payload.courseName]),
-          containsMemberName: true,
         }),
       );
       void queryClient.invalidateQueries({
@@ -299,7 +297,6 @@ export function ApplicationsPage() {
       toast.modal(
         failureModal("우선 배정 수정 실패", failure.message, {
           subject: joinToastParts([payload.memberName, payload.courseName]),
-          containsMemberName: true,
         }),
       );
       void queryClient.invalidateQueries({

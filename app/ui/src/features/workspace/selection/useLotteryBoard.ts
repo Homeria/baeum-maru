@@ -138,6 +138,7 @@ export function useLotteryBoard(
         toast.modal(
           failureModal("추첨 실패", failure.message, {
             subject: currentCourseTitleRef.current,
+            allowInAudience: true,
           }),
         );
       }
@@ -166,6 +167,7 @@ export function useLotteryBoard(
         toast.modal(
           failureModal("선발 마감 실패", failure.message, {
             subject: currentCourseTitleRef.current,
+            allowInAudience: true,
           }),
         );
       }

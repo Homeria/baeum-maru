@@ -165,7 +165,6 @@ test("화면 잠금 중에는 모달을 DOM에서 숨겼다가 잠금 해제 뒤
       title: "신청 실패",
       subject: "회원2",
       callout: "잠금 중 도착한 실패",
-      containsMemberName: true,
     });
     staleMainToast?.ok({ title: "회원 수정", detail: "회원3" });
   });
@@ -201,7 +200,6 @@ test("화면 잠금 중에는 모달을 DOM에서 숨겼다가 잠금 해제 뒤
       title: "신규 접수 · 대기 순번",
       subject: "회원4",
       items: [{ course: "요가 초급", value: "대기 2번째" }],
-      containsMemberName: true,
     });
     clearSession();
   });
