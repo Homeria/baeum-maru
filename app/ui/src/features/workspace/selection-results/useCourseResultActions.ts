@@ -7,6 +7,7 @@ import {
   formErrorsFrom,
   type FormErrors,
 } from "../../../api/formErrors";
+import { useToast } from "../../../components/overlay/useToast";
 import {
   confirmApplication,
   correctConfirmation,
@@ -65,10 +66,14 @@ const DONE: Record<DoneKey, string> = {
   correctConfirmation: " 님의 확정을 바로잡았습니다.",
 };
 
+const RESULT_CONFIRM_ERROR_KEY = "selection-results:confirm";
+const RESULT_CONTACT_ERROR_KEY = "selection-results:contact";
+
 /**
  * 마감한 강좌 하나의 선발 결과 조회와 포기·연락·확정·바로잡기 변이 흐름.
  */
 export function useCourseResultActions(courseId: number) {
+  const toast = useToast();
   const result = useQuery({
     queryKey: ["selection-result", courseId],
     queryFn: () => getCourseResult(courseId),
@@ -76,11 +81,8 @@ export function useCourseResultActions(courseId: number) {
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState<ChangeRequest | null>(null);
   const [errors, setErrors] = useState<FormErrors<"reason">>(NO_FORM_ERRORS);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
 
   const open = (request: ChangeRequest) => {
-    setActionError(null);
     setErrors(NO_FORM_ERRORS);
     setAsking(request);
   };
@@ -104,8 +106,7 @@ export function useCourseResultActions(courseId: number) {
     mutationFn: ({ member, choice }: Change) =>
       send(member.applicationId, choice),
     onSuccess: (_, { member, choice }) => {
-      setActionError(null);
-      setNotice(`${member.memberName}${DONE[doneKey(choice)]}`);
+      toast.ok(`${member.memberName}${DONE[doneKey(choice)]}`);
       close();
     },
     onError: (failure) => {
@@ -117,15 +118,18 @@ export function useCourseResultActions(courseId: number) {
   const confirm = useMutation({
     mutationFn: (member: ResultMemberResponse) =>
       confirmApplication(member.applicationId),
+    onMutate: () => {
+      toast.dismissByKey(RESULT_CONFIRM_ERROR_KEY);
+    },
     onSuccess: (_, member) => {
-      setActionError(null);
-      setNotice(`${member.memberName} 님을 확정했습니다.`);
+      toast.ok(`${member.memberName} 님을 확정했습니다.`);
     },
     onError: (failure) => {
-      setActionError(
+      toast.error(
         failure instanceof Error
           ? failure.message
           : "확정하지 못했습니다. 다시 해 주세요.",
+        { dedupeKey: RESULT_CONFIRM_ERROR_KEY },
       );
     },
     onSettled: invalidateAfterChange,
@@ -134,28 +138,28 @@ export function useCourseResultActions(courseId: number) {
   const directContact = useMutation({
     mutationFn: ({ member, result: contactResult }: DirectContact) =>
       recordContact(member.applicationId, contactResult),
+    onMutate: () => {
+      toast.dismissByKey(RESULT_CONTACT_ERROR_KEY);
+    },
     onSuccess: (_, { member, result: contactResult }) => {
-      setActionError(null);
-      setNotice(`${member.memberName}${DONE[contactResult]}`);
+      toast.ok(`${member.memberName}${DONE[contactResult]}`);
     },
     onError: (failure) => {
-      setActionError(
+      toast.error(
         failure instanceof Error
           ? failure.message
           : "연락 결과를 기록하지 못했습니다. 다시 해 주세요.",
+        { dedupeKey: RESULT_CONTACT_ERROR_KEY },
       );
     },
     onSettled: invalidateAfterChange,
   });
 
   const choose = (member: ResultMemberResponse, choice: ChangeChoice) => {
-    setNotice(null);
     change.mutate({ member, choice });
   };
 
   const confirmMember = (member: ResultMemberResponse) => {
-    setNotice(null);
-    setActionError(null);
     confirm.mutate(member);
   };
 
@@ -163,8 +167,6 @@ export function useCourseResultActions(courseId: number) {
     member: ResultMemberResponse,
     contactResult: ContactResultCode,
   ) => {
-    setNotice(null);
-    setActionError(null);
     directContact.mutate({ member, result: contactResult });
   };
 
@@ -175,8 +177,6 @@ export function useCourseResultActions(courseId: number) {
     result,
     asking,
     errors,
-    notice,
-    actionError,
     open,
     close,
     choose,

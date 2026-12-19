@@ -53,8 +53,6 @@ export function CourseResultBoard({
     result,
     asking,
     errors,
-    notice,
-    actionError,
     open,
     close,
     choose,
@@ -118,9 +116,6 @@ export function CourseResultBoard({
           </div>
         </div>
       </Card>
-
-      {actionError && <NoticeBanner tone="error" message={actionError} />}
-      {notice && <NoticeBanner message={notice} />}
 
       <div
         className={[

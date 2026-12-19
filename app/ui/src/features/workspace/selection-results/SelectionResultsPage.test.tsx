@@ -8,6 +8,7 @@ import type { CourseStatusResponse } from "../../../api/generated/CourseStatusRe
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { saveFile } from "../../../api/saveFile";
 import { setSession, type Session } from "../../../api/session";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
 import { listCourses, listCourseStatuses } from "../courses";
 import { listTerms } from "../terms";
 import {
@@ -156,7 +157,9 @@ function renderPage(role: Session["staff"]["role"] = "admin") {
   });
   return render(
     <QueryClientProvider client={client}>
-      <SelectionResultsPage />
+      <ToastProvider>
+        <SelectionResultsPage />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -707,4 +710,34 @@ test("확정 받기가 켜진 학기에서 출석부를 고르면 확정한 당�
       "2026년 2학기에서 선발을 마감한 강좌의 확정한 당첨자만 들어갑니다. 아직 확정하지 않은 당첨자, 대기자, 포기한 신청은 넣지 않고, 자리 보장 색칠도 하지 않습니다.",
     ),
   ).toBeInTheDocument();
+});
+
+test("확정 실패는 오류 토스트로 띄우고 다시 확정해 성공하면 앞 실패 토스트를 지운다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listTerms).mockResolvedValue({
+    items: [{ ...SAMPLE_TERM, confirmationRequired: true }],
+  });
+  vi.mocked(confirmApplication)
+    .mockRejectedValueOnce(new Error("이미 처리된 신청입니다"))
+    .mockResolvedValueOnce(undefined);
+
+  renderPage("admin");
+
+  const winners = await screen.findByRole("region", { name: "당첨자" });
+  const confirmButton = within(winners).getAllByRole("button", {
+    name: "확정",
+  })[0];
+
+  await user.click(confirmButton);
+  const alertRegion = screen.getByRole("alert");
+  expect(
+    await within(alertRegion).findByText("이미 처리된 신청입니다"),
+  ).toBeInTheDocument();
+
+  // 다시 확정을 시도해 성공하면 앞 실패 토스트가 지워지고 성공 토스트가 뜬다
+  await user.click(confirmButton);
+  expect(
+    await within(screen.getByRole("status")).findByText(/님을 확정했습니다/),
+  ).toBeInTheDocument();
+  expect(alertRegion).toBeEmptyDOMElement();
 });

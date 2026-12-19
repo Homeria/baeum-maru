@@ -7,6 +7,7 @@ import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { MemberResponse } from "../../../api/generated/MemberResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { setSession, type Session } from "../../../api/session";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
 import { listCourses, listCourseStatuses } from "../courses";
 import { searchMembers } from "../members";
 import { listPriorityReasons } from "../priority-reasons";
@@ -133,7 +134,9 @@ function renderPage(role: Session["staff"]["role"] = "admin") {
   });
   return render(
     <QueryClientProvider client={client}>
-      <ApplicationsPage />
+      <ToastProvider>
+        <ApplicationsPage />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }

@@ -6,8 +6,10 @@ import type { MemberListItem } from "../../../api/generated/MemberListItem";
 import type { SubmittedResponse } from "../../../api/generated/SubmittedResponse";
 import {
   priorityRequests,
+  splitSubmittedNotices,
   submittedNotice,
   type ChosenPriorities,
+  type SplitSubmissionNotices,
 } from "../applications";
 import {
   MEMBER_FIELDS,
@@ -91,6 +93,38 @@ export function hasIntakeInput(
     member.birthDate !== "" ||
     member.gender !== ""
   );
+}
+
+/**
+ * 신규 접수 결과를 1번(자동 닫힘)과 2번(직접 닫음) 토스트 문구로 나눈다.
+ *
+ * 회원 등록·보통 신청·정상 추가 신청은 1번 토스트 한 줄로 묶고,
+ * 동시 마감으로 대기로 받은 강좌 안내는 놓치지 않게 2번 토스트로 분리한다.
+ */
+export function splitIntakeSubmittedNotices(
+  memberName: string,
+  memberNo: string,
+  items: readonly SubmittedResponse[],
+  previews: ReadonlyMap<number, AdditionalOutcomeResponse>,
+  courses: readonly CourseResponse[],
+): SplitSubmissionNotices {
+  const label = `${memberName.trim()} (${memberNo.trim()})`;
+  const regular = items.filter((item) => item.additional === null).length;
+  const split = splitSubmittedNotices(items, previews, courses);
+  const extraAuto = split.auto === null ? [] : split.auto.split(" / ");
+  if (regular > 0) {
+    return {
+      auto: [
+        `${label}님을 등록하고 ${extraAuto[0]}`,
+        ...extraAuto.slice(1),
+      ].join(" / "),
+      manual: split.manual,
+    };
+  }
+  return {
+    auto: [`${label}님을 등록했습니다`, ...extraAuto].join(" / "),
+    manual: split.manual,
+  };
 }
 
 /**

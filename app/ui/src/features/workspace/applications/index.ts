@@ -5,10 +5,12 @@ export { useTermApplicationData } from "./useTermApplicationData";
 export {
   isTermEnded,
   priorityRequests,
+  splitSubmittedNotices,
   submittedNotice,
   toggleChoice,
   togglePriority,
   type ChosenPriorities,
+  type SplitSubmissionNotices,
 } from "./applicationsData";
 export {
   clearSlotFrom,

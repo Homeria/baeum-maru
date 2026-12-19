@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useToast } from "../../../components/overlay/useToast";
 import { SplitAuthLayout } from "../../../components/shell/SplitAuthLayout";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
@@ -8,6 +8,10 @@ import authStyles from "../../../components/shell/gateForm.module.css";
 import { abortHandover, handoverFile, saveHandoverFile } from "./api";
 import { fileLines } from "./handoverData";
 
+const HANDOVER_SAVE_NOTICE_KEY = "gate:handover-save-cancelled";
+const HANDOVER_SAVE_ERROR_KEY = "gate:handover-save";
+const HANDOVER_ABORT_ERROR_KEY = "gate:handover-abort";
+
 /**
  * 호스트를 넘기는 중인 PC의 화면(BR-H1). 서버가 꺼져 있어 다른 PC는 쓸 수 없다.
  *
@@ -15,7 +19,7 @@ import { fileLines } from "./handoverData";
  * "넘김" 화면이 된다. 넘기지 않고 돌아가면 다시 호스트로 켠다.
  */
 export function HandingOverPage() {
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
   const file = useQuery({
     queryKey: ["handoverFile"],
     queryFn: handoverFile,
@@ -24,17 +28,32 @@ export function HandingOverPage() {
   });
   const save = useMutation({
     mutationFn: saveHandoverFile,
+    onMutate: () => {
+      toast.dismissByKey(HANDOVER_SAVE_ERROR_KEY);
+      toast.dismissByKey(HANDOVER_SAVE_NOTICE_KEY);
+    },
     onSuccess: (saved) => {
       if (!saved) {
-        setNotice(
+        toast.manual(
           "저장하지 않았습니다. 다시 저장하거나 넘기지 않고 돌아가 주세요.",
+          { tone: "info", dedupeKey: HANDOVER_SAVE_NOTICE_KEY },
         );
       }
     },
+    onError: (failure) => {
+      toast.error(failure.message, { dedupeKey: HANDOVER_SAVE_ERROR_KEY });
+    },
   });
-  const abort = useMutation({ mutationFn: abortHandover });
+  const abort = useMutation({
+    mutationFn: abortHandover,
+    onMutate: () => {
+      toast.dismissByKey(HANDOVER_ABORT_ERROR_KEY);
+    },
+    onError: (failure) => {
+      toast.error(failure.message, { dedupeKey: HANDOVER_ABORT_ERROR_KEY });
+    },
+  });
   const busy = save.isPending || abort.isPending;
-  const failure = save.error ?? abort.error;
 
   return (
     <SplitAuthLayout
@@ -60,12 +79,6 @@ export function HandingOverPage() {
           </Card>
         )}
 
-        {failure !== null ? (
-          <NoticeBanner tone="error" message={failure.message} />
-        ) : (
-          notice !== null && <NoticeBanner message={notice} />
-        )}
-
         <div className={authStyles.actionsBetween}>
           <Button
             variant="secondary"
@@ -73,7 +86,6 @@ export function HandingOverPage() {
             busy={abort.isPending}
             busyLabel="돌아가는 중…"
             onClick={() => {
-              setNotice(null);
               abort.mutate();
             }}
           >
@@ -86,7 +98,6 @@ export function HandingOverPage() {
               busy={save.isPending}
               busyLabel="저장하는 중…"
               onClick={() => {
-                setNotice(null);
                 save.mutate();
               }}
             >

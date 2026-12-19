@@ -4,6 +4,7 @@ import { HostError } from "../../../api/client";
 import type { AdditionalOutcomeResponse } from "../../../api/generated/AdditionalOutcomeResponse";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { RuleViolationResponse } from "../../../api/generated/RuleViolationResponse";
+import { useToast } from "../../../components/overlay/useToast";
 import type { ChosenPriorities } from "../applications";
 import {
   createMember,
@@ -16,10 +17,12 @@ import {
 import { submitIntake } from "./api";
 import {
   intakeFormErrorsFrom,
-  intakeSubmittedNotice,
   memberOnlyNotice,
+  splitIntakeSubmittedNotices,
   toIntakeRequest,
 } from "./intakeData";
+
+const INTAKE_SUBMIT_ERROR_KEY = "intake:submit";
 
 interface UseIntakeSubmitParams {
   termId: number | null;
@@ -52,12 +55,12 @@ export function useIntakeSubmit({
   onErrors,
   onFocusField,
 }: UseIntakeSubmitParams) {
+  const toast = useToast();
   const queryClient = useQueryClient();
   const [violations, setViolations] = useState<
     readonly RuleViolationResponse[] | null
   >(null);
   const [reasonError, setReasonError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<readonly string[] | null>(null);
 
   const mutation = useMutation({
     mutationFn: async ({
@@ -83,22 +86,29 @@ export function useIntakeSubmit({
       );
       return { kind: "intake" as const, response };
     },
+    onMutate: () => {
+      toast.dismissByKey(INTAKE_SUBMIT_ERROR_KEY);
+    },
     onSuccess: (result, { member, previews }) => {
       setViolations(null);
       setReasonError(null);
       onResetForm();
       if (result.kind === "memberOnly") {
-        setNotice([memberOnlyNotice(member.name, member.memberNo)]);
+        toast.ok(memberOnlyNotice(member.name, member.memberNo));
       } else {
-        setNotice(
-          intakeSubmittedNotice(
-            member.name,
-            member.memberNo,
-            result.response.items,
-            previews,
-            courses,
-          ),
+        const notices = splitIntakeSubmittedNotices(
+          member.name,
+          member.memberNo,
+          result.response.items,
+          previews,
+          courses,
         );
+        if (notices.auto !== null) {
+          toast.ok(notices.auto);
+        }
+        for (const manualLine of notices.manual) {
+          toast.manual(manualLine, { tone: "info" });
+        }
       }
       onFocusField("memberNo");
       void queryClient.invalidateQueries({ queryKey: ["members"] });
@@ -127,7 +137,10 @@ export function useIntakeSubmit({
       setViolations(null);
       setReasonError(null);
       const next = intakeFormErrorsFrom(failure);
-      onErrors(next);
+      onErrors({ fields: next.fields, form: null });
+      if (next.form !== null) {
+        toast.error(next.form, { dedupeKey: INTAKE_SUBMIT_ERROR_KEY });
+      }
       const field = firstErrorField(next.fields);
       if (field) {
         onFocusField(field);
@@ -140,15 +153,11 @@ export function useIntakeSubmit({
     setReasonError(null);
   };
 
-  const clearNotice = () => setNotice(null);
-
   return {
     mutate: mutation.mutate,
     isPending: mutation.isPending,
     violations,
     reasonError,
-    notice,
     clearViolations,
-    clearNotice,
   };
 }

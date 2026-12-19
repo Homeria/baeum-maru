@@ -6,6 +6,7 @@ import type { ApplicationResponse } from "../../../api/generated/ApplicationResp
 import type { MemberListItem } from "../../../api/generated/MemberListItem";
 import type { RuleViolationResponse } from "../../../api/generated/RuleViolationResponse";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
+import { useToast } from "../../../components/overlay/useToast";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { useCan } from "../../gate/auth";
@@ -19,7 +20,7 @@ import {
 } from "./api";
 import {
   priorityRequests,
-  submittedNotice,
+  splitSubmittedNotices,
   toggleId,
   togglePriority,
   type ChosenPriorities,
@@ -36,6 +37,10 @@ import { MemberPicker } from "./MemberPicker";
 import { RuleViolationDialog } from "./RuleViolationDialog";
 import { useTermApplicationData } from "./useTermApplicationData";
 
+const APPLICATIONS_SUBMIT_ERROR_KEY = "applications:submit";
+const APPLICATIONS_DELETE_ERROR_KEY = "applications:delete";
+const APPLICATIONS_PRIORITY_ERROR_KEY = "applications:priority";
+
 interface PendingPriority {
   application: ApplicationResponse;
   reasonIds: number[];
@@ -48,6 +53,7 @@ interface PendingPriority {
  * 신청을 받을 수 없는 역할(BR-K3)에게는 기존 신청 조회만 보여 주고 선택·삭제·제출을 숨긴다.
  */
 export function ApplicationsPage() {
+  const toast = useToast();
   const queryClient = useQueryClient();
   const [selectedTermId, setSelectedTermId] = useState<number | null>(null);
   const [selectedMember, setSelectedMember] = useState<MemberListItem | null>(
@@ -67,8 +73,6 @@ export function ApplicationsPage() {
   );
   const [pendingPriority, setPendingPriority] =
     useState<PendingPriority | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const cancelPriorityRef = useRef<HTMLButtonElement>(null);
 
   const canTake = useCan("takeApplications");
@@ -131,13 +135,23 @@ export function ApplicationsPage() {
           : [],
       });
     },
+    onMutate: () => {
+      toast.dismissByKey(APPLICATIONS_SUBMIT_ERROR_KEY);
+    },
     onSuccess: (response, { previews }) => {
       setViolations(null);
       setOverrideReasonError(null);
-      setError(null);
-      setNotice(
-        submittedNotice(response.items, previews, courseItems).join(" / "),
+      const notices = splitSubmittedNotices(
+        response.items,
+        previews,
+        courseItems,
       );
+      if (notices.auto !== null) {
+        toast.ok(notices.auto);
+      }
+      for (const manualLine of notices.manual) {
+        toast.manual(manualLine, { tone: "info" });
+      }
       setChosen([]);
       setPriorities(new Map());
       void queryClient.invalidateQueries({
@@ -159,7 +173,9 @@ export function ApplicationsPage() {
         setOverrideReasonError(failure.fields[0].message);
       } else {
         setViolations(null);
-        setError(failure.message);
+        toast.error(failure.message, {
+          dedupeKey: APPLICATIONS_SUBMIT_ERROR_KEY,
+        });
       }
     },
   });
@@ -167,11 +183,13 @@ export function ApplicationsPage() {
   const remove = useMutation({
     mutationFn: ({ id, reason }: { id: number; reason: string | null }) =>
       deleteApplication(id, { reason }),
+    onMutate: () => {
+      toast.dismissByKey(APPLICATIONS_DELETE_ERROR_KEY);
+    },
     onSuccess: () => {
-      setNotice(`삭제했습니다: ${deleting ? nameOf(deleting.courseId) : ""}`);
+      toast.ok(`삭제했습니다: ${deleting ? nameOf(deleting.courseId) : ""}`);
       setDeleting(null);
       setDeleteReasonError(null);
-      setError(null);
       void queryClient.invalidateQueries({
         queryKey: ["applications", termId, memberId],
       });
@@ -185,7 +203,9 @@ export function ApplicationsPage() {
         return;
       }
       setDeleting(null);
-      setError(failure.message);
+      toast.error(failure.message, {
+        dedupeKey: APPLICATIONS_DELETE_ERROR_KEY,
+      });
       void queryClient.invalidateQueries({
         queryKey: ["applications", termId, memberId],
       });
@@ -195,15 +215,20 @@ export function ApplicationsPage() {
   const changePriority = useMutation({
     mutationFn: ({ application, reasonIds }: PendingPriority) =>
       setPriorityReasons(application.id, reasonIds),
+    onMutate: () => {
+      toast.dismissByKey(APPLICATIONS_PRIORITY_ERROR_KEY);
+    },
     onSuccess: (result, { application }) => {
       const name = nameOf(application.courseId);
-      setNotice(
-        result.lotteryCancelled
-          ? `${name}: 우선 배정을 바꿔 추첨이 취소되었습니다. 추첨 탭에서 다시 추첨해 주세요`
-          : `${name}: 우선 배정을 바꿨습니다`,
-      );
+      if (result.lotteryCancelled) {
+        toast.manual(
+          `${name}: 우선 배정을 바꿔 추첨이 취소되었습니다. 추첨 탭에서 다시 추첨해 주세요`,
+          { tone: "info" },
+        );
+      } else {
+        toast.ok(`${name}: 우선 배정을 바꿨습니다`);
+      }
       setPendingPriority(null);
-      setError(null);
       void queryClient.invalidateQueries({
         queryKey: ["applications", termId, memberId],
       });
@@ -218,7 +243,9 @@ export function ApplicationsPage() {
     },
     onError: (failure) => {
       setPendingPriority(null);
-      setError(failure.message);
+      toast.error(failure.message, {
+        dedupeKey: APPLICATIONS_PRIORITY_ERROR_KEY,
+      });
       void queryClient.invalidateQueries({
         queryKey: ["applications", termId, memberId],
       });
@@ -266,8 +293,6 @@ export function ApplicationsPage() {
     application: ApplicationResponse,
     reasonId: number,
   ) => {
-    setNotice(null);
-    setError(null);
     const next: PendingPriority = {
       application,
       reasonIds: [...toggleId(application.priorityReasonIds, reasonId)],
@@ -279,20 +304,14 @@ export function ApplicationsPage() {
     }
   };
 
-  const banner = (
-    <>
-      {error && <NoticeBanner tone="error" message={error} />}
-      {!error && applications.isError && (
-        <NoticeBanner
-          tone="error"
-          message={applications.error.message}
-          actionLabel="다시 해 보기"
-          onAction={() => void applications.refetch()}
-        />
-      )}
-      {!error && notice && <NoticeBanner message={notice} />}
-    </>
-  );
+  const banner = applications.isError ? (
+    <NoticeBanner
+      tone="error"
+      message={applications.error.message}
+      actionLabel="다시 해 보기"
+      onAction={() => void applications.refetch()}
+    />
+  ) : undefined;
 
   const footerLeft = selectedMember ? (
     canTake ? (
@@ -321,8 +340,6 @@ export function ApplicationsPage() {
         onSelect={(id) => {
           setSelectedTermId(id);
           clearChoices();
-          setNotice(null);
-          setError(null);
         }}
         canEdit={false}
         showActions={false}
@@ -337,8 +354,6 @@ export function ApplicationsPage() {
             onSelect={(member) => {
               setSelectedMember(member);
               clearChoices();
-              setNotice(null);
-              setError(null);
             }}
           />
         </div>
@@ -371,8 +386,6 @@ export function ApplicationsPage() {
               chosen={chosen}
               priorities={priorities}
               onPickSlot={(slotIndex, courseId) => {
-                setNotice(null);
-                setError(null);
                 const nextChosen = pickSlotCourse(chosen, slotIndex, courseId);
                 setChosen(nextChosen);
                 setPriorities((prev) => prunePriorities(prev, nextChosen));
@@ -390,8 +403,6 @@ export function ApplicationsPage() {
               onRequestDeleteApplied={
                 canTake
                   ? (application) => {
-                      setNotice(null);
-                      setError(null);
                       setDeleteReasonError(null);
                       setDeleting(application);
                     }
@@ -414,7 +425,6 @@ export function ApplicationsPage() {
                       disabled={chosen.length === 0 || submit.isPending}
                       onClick={() => {
                         clearChoices();
-                        setError(null);
                       }}
                     >
                       전부 비우기
@@ -430,8 +440,6 @@ export function ApplicationsPage() {
                         submit.isPending
                       }
                       onClick={() => {
-                        setNotice(null);
-                        setError(null);
                         submit.mutate({
                           overrideReason: null,
                           previews: additional,

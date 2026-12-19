@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -114,7 +115,9 @@ function renderPage(isHost = true) {
   });
   return render(
     <QueryClientProvider client={client}>
-      <SelectionPage isHost={isHost} />
+      <ToastProvider>
+        <SelectionPage isHost={isHost} />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -444,4 +447,25 @@ test("자유 수강 강좌는 추첨 탭 목록에서 뺀다 (BR-T9)", async () 
   renderPage(true);
   expect(await screen.findByText("서예 초급 1반")).toBeInTheDocument();
   expect(screen.queryByText("탁구")).not.toBeInTheDocument();
+});
+
+test("추첨 실패는 오류 토스트로 띄우고 다른 강좌로 옮기면 앞 실패 토스트를 지운다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(runLottery).mockRejectedValueOnce(
+    new Error("선발을 마감한 강좌입니다"),
+  );
+
+  renderPage(true);
+
+  await user.click(await screen.findByRole("button", { name: "추첨 시작" }));
+  await user.click(screen.getByRole("button", { name: "멈춤" }));
+
+  const alertRegion = screen.getByRole("alert");
+  expect(
+    await within(alertRegion).findByText("선발을 마감한 강좌입니다"),
+  ).toBeInTheDocument();
+
+  // 다른 강좌로 옮기면 이전 강좌의 추첨 실패 토스트를 지운다
+  await user.click(screen.getByRole("tab", { name: "선발 마감 (1)" }));
+  expect(alertRegion).toBeEmptyDOMElement();
 });

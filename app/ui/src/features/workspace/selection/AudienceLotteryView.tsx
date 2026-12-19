@@ -62,7 +62,6 @@ export function AudienceLotteryView({
     switching,
     asking,
     setAsking,
-    error,
     lastDrawnAt,
     draw,
     close,
@@ -181,8 +180,6 @@ export function AudienceLotteryView({
             </button>
           </div>
         </header>
-
-        {error && <NoticeBanner tone="error" message={error} />}
 
         {lottery.isError && !data ? (
           <NoticeBanner

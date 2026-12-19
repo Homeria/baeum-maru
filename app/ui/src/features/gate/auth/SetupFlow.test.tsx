@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -128,7 +129,9 @@ test("RecoveryCodeNotice는 처음 설정에서는 5단계, PIN 복구에서는 
   });
 
   const { rerender } = render(
-    <RecoveryCodeNotice code="K7QF-M2XA-9TRE-HW4C" onDone={onDone} />,
+    <ToastProvider>
+      <RecoveryCodeNotice code="K7QF-M2XA-9TRE-HW4C" onDone={onDone} />
+    </ToastProvider>,
   );
 
   expect(
@@ -160,11 +163,13 @@ test("RecoveryCodeNotice는 처음 설정에서는 5단계, PIN 복구에서는 
   expect(onDone).toHaveBeenCalledTimes(1);
 
   rerender(
-    <RecoveryCodeNotice
-      code="ABCD-1234-EFGH-5678"
-      mode="recovery"
-      onDone={onDone}
-    />,
+    <ToastProvider>
+      <RecoveryCodeNotice
+        code="ABCD-1234-EFGH-5678"
+        mode="recovery"
+        onDone={onDone}
+      />
+    </ToastProvider>,
   );
   expect(
     within(screen.getByRole("navigation", { name: "진행 단계" })).getAllByRole(

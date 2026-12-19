@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useToast } from "../../../components/overlay/useToast";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
@@ -27,12 +28,12 @@ import styles from "./SelectionResultsPage.module.css";
  * 학기를 바꾸면 필터와 고른 강좌를 초기화한다. 위쪽 버튼으로 명단·출석부를 내보낸다(BR-P1).
  */
 export function SelectionResultsPage() {
+  const toast = useToast();
   const terms = useQuery({ queryKey: ["terms"], queryFn: listTerms });
   const [selectedTermId, setSelectedTermId] = useState<number | null>(null);
   const [filter, setFilter] = useState<ResultFilter>("all");
   const [courseId, setCourseId] = useState<number | null>(null);
   const [exporting, setExporting] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
   const canExportRaw = useCan("exportRawRoster");
   const canExportAttendance = useCan("exportAttendanceSheet");
   const current = terms.data
@@ -110,7 +111,6 @@ export function SelectionResultsPage() {
           setSelectedTermId(id);
           setFilter("all");
           setCourseId(null);
-          setNotice(null);
         }}
         canEdit={false}
         showActions={false}
@@ -128,7 +128,6 @@ export function SelectionResultsPage() {
             // 마감한 강좌가 없으면 만들 명단이 없음(BR-P1)
             disabled={closedCourses.length === 0}
             onClick={() => {
-              setNotice(null);
               setExporting(true);
             }}
           >
@@ -136,8 +135,6 @@ export function SelectionResultsPage() {
           </Button>
         }
       />
-
-      {notice && <NoticeBanner message={notice} />}
 
       {exporting && (
         <RosterExportDialog
@@ -148,7 +145,7 @@ export function SelectionResultsPage() {
           confirmationRequired={current.confirmationRequired}
           onSaved={(path) => {
             setExporting(false);
-            setNotice(`저장했습니다: ${path}`);
+            toast.ok(`저장했습니다: ${path}`);
           }}
           onCancel={() => setExporting(false)}
         />

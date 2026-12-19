@@ -5,6 +5,7 @@ import {
   additionalLabel,
   isTermEnded,
   priorityRequests,
+  splitSubmittedNotices,
   submittedNotice,
   toggleChoice,
   toggleId,
@@ -163,5 +164,21 @@ describe("추가 신청 (BR-X1, BR-X2)", () => {
     expect(lines).toEqual([
       "요가: 자리가 방금 찼습니다. 대기 1번째로 받았습니다",
     ]);
+  });
+
+  test("보통 신청과 동시 마감 대기 전환이 섞이면 1번과 2번 토스트 문구로 나눈다", () => {
+    const split = splitSubmittedNotices(
+      [
+        { id: 10, courseId: 2, additional: null },
+        { id: 11, courseId: 1, additional: waitlisted(2) },
+      ],
+      new Map([[1, { kind: "selected" } as const]]),
+      courses,
+    );
+
+    expect(split).toEqual({
+      auto: "1건 신청했습니다",
+      manual: ["요가: 자리가 방금 찼습니다. 대기 2번째로 받았습니다"],
+    });
   });
 });

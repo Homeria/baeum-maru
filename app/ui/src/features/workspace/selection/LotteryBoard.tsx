@@ -56,7 +56,6 @@ export function LotteryBoard({
     switching,
     asking,
     setAsking,
-    error,
     draw,
     close,
     start,
@@ -229,12 +228,6 @@ export function LotteryBoard({
             </div>
           )}
         </div>
-
-        {error && (
-          <div className={styles.alertWrap}>
-            <NoticeBanner tone="error" message={error} />
-          </div>
-        )}
 
         {buttons === "overCapacity" && (
           <div className={styles.alertWrap}>

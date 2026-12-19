@@ -9,6 +9,7 @@ import {
   intakeFormErrorsFrom,
   intakeSubmittedNotice,
   memberOnlyNotice,
+  splitIntakeSubmittedNotices,
   toIntakeRequest,
 } from "./intakeData";
 
@@ -219,4 +220,30 @@ test("기존 회원 중복 판별은 회원번호 일치와 이름·연락처(�
   expect(memberOnlyNotice("한소라", "26-00148")).toBe(
     "한소라 (26-00148)님을 새 회원으로 등록했습니다",
   );
+});
+
+test("신규 접수에 동시 마감 대기 전환이 섞이면 회원 등록 완료(1번)와 자리 참 안내(2번)로 나눈다", () => {
+  const previews = new Map<number, AdditionalOutcomeResponse>([
+    [101, { kind: "selected" }],
+  ]);
+
+  expect(
+    splitIntakeSubmittedNotices(
+      "홍길동",
+      "M015",
+      [
+        { id: 1, courseId: 100, additional: null },
+        {
+          id: 2,
+          courseId: 101,
+          additional: { kind: "waitlisted", waitlistNumber: 1 },
+        },
+      ],
+      previews,
+      SAMPLE_COURSES,
+    ),
+  ).toEqual({
+    auto: "홍길동 (M015)님을 등록하고 1건 신청했습니다",
+    manual: ["요가: 자리가 방금 찼습니다. 대기 1번째로 받았습니다"],
+  });
 });

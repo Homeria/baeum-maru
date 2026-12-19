@@ -109,6 +109,53 @@ export function isTermEnded(term: TermResponse, today: string): boolean {
   return today > term.endsOn;
 }
 
+/** 신청 완료 토스트 분류 결과. */
+export interface SplitSubmissionNotices {
+  /** 4초 뒤 저절로 닫히는 보통·추가 신청 완료 문구. */
+  auto: string | null;
+  /** 자리가 방금 차 대기로 바뀐 강좌 안내(직접 닫는 2번 토스트). */
+  manual: string[];
+}
+
+/**
+ * 신청 결과를 1번(자동 닫힘)과 2번(직접 닫음) 토스트 문구로 나눈다.
+ *
+ * 보통 신청과 예상대로 처리된 추가 신청은 한 줄로 묶어 1번으로 보내고,
+ * 바로 당첨으로 미리 보았으나 그사이 자리가 차 대기로 받은 강좌는 놓치지 않게 2번으로 따로 나눈다.
+ */
+export function splitSubmittedNotices(
+  items: readonly SubmittedResponse[],
+  previews: ReadonlyMap<number, AdditionalOutcomeResponse>,
+  courses: readonly CourseResponse[],
+): SplitSubmissionNotices {
+  const nameOf = (id: number) => {
+    const course = courses.find((candidate) => candidate.id === id);
+    return course ? courseName(course) : "지워진 강좌";
+  };
+  const regular = items.filter((item) => item.additional === null).length;
+  const autoLines = regular > 0 ? [`${regular}건 신청했습니다`] : [];
+  const manual: string[] = [];
+  for (const item of items) {
+    const outcome = item.additional;
+    if (outcome === null) {
+      continue;
+    }
+    const name = nameOf(item.courseId);
+    const preview = previews.get(item.courseId);
+    if (preview?.kind === "selected" && outcome.kind === "waitlisted") {
+      manual.push(
+        `${name}: 자리가 방금 찼습니다. ${additionalLabel(outcome)}로 받았습니다`,
+      );
+    } else {
+      autoLines.push(`${name}: 추가 신청, ${additionalLabel(outcome)}`);
+    }
+  }
+  return {
+    auto: autoLines.length > 0 ? autoLines.join(" / ") : null,
+    manual,
+  };
+}
+
 /**
  * 신청을 저장한 뒤 보여 줄 알림 줄들.
  *

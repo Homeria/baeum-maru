@@ -6,6 +6,7 @@ import { HostError } from "../../../api/client";
 import type { CourseResponse } from "../../../api/generated/CourseResponse";
 import type { TermResponse } from "../../../api/generated/TermResponse";
 import { setSession, type Session } from "../../../api/session";
+import { ToastProvider } from "../../../components/overlay/ToastProvider";
 import { listCourses, listCourseStatuses } from "../courses";
 import { createMember, searchMembers } from "../members";
 import { listPriorityReasons } from "../priority-reasons";
@@ -107,7 +108,9 @@ function renderPage(role: Session["staff"]["role"] = "admin") {
   });
   return render(
     <QueryClientProvider client={client}>
-      <IntakePage />
+      <ToastProvider>
+        <IntakePage />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
