@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import type { Session } from "../api/session";
+import { ToastProvider } from "../components/overlay/ToastProvider";
 import { updateOrganization } from "../features/gate/auth";
 import { useIsHostPc } from "../features/gate/run-mode";
 import { listBackups } from "../features/workspace/backups";
@@ -74,6 +75,24 @@ vi.mock("./TermsScreen", () => ({
 vi.mock("../features/workspace/intake/IntakePage", () => ({
   IntakePage: () => <p>신규 접수 화면</p>,
 }));
+vi.mock("../features/workspace/selection/SelectionPage", () => ({
+  SelectionPage: ({
+    audienceMode,
+    onAudienceModeChange,
+  }: {
+    audienceMode?: boolean;
+    onAudienceModeChange?: (next: boolean) => void;
+  }) => (
+    <div>
+      <p>{audienceMode ? "공개 참관 화면" : "추첨 화면"}</p>
+      {audienceMode && (
+        <button type="button" onClick={() => onAudienceModeChange?.(false)}>
+          참관 닫기
+        </button>
+      )}
+    </div>
+  ),
+}));
 vi.mock("../features/workspace/staff/StaffAdminPage", () => ({
   StaffAdminPage: ({ activeTab }: { activeTab?: string }) => (
     <p>직원 관리 화면: {activeTab}</p>
@@ -89,11 +108,16 @@ function renderMain(session: Session, organizationName?: string | null) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
-    <QueryClientProvider client={client}>
-      <MainScreen session={session} organizationName={organizationName} />
-    </QueryClientProvider>,
-  );
+  return {
+    client,
+    ...render(
+      <QueryClientProvider client={client}>
+        <ToastProvider>
+          <MainScreen session={session} organizationName={organizationName} />
+        </ToastProvider>
+      </QueryClientProvider>,
+    ),
+  };
 }
 
 test("관리자 메뉴·기관 이름·연결 끊김·기기 승인 요청 하단 알림을 표시하고 확인하기로 기기·백업에 들어간다", async () => {
@@ -258,4 +282,75 @@ test("관리자는 왼쪽 메뉴 기관 이름 옆 버튼으로 기관 이름을
   expect(
     screen.getByRole("button", { name: "기관 이름 넣기" }),
   ).toBeInTheDocument();
+});
+
+test("공개 참관 모드에서는 배경 관리 알림을 숨기고 토스트 위치를 올리며, 닫은 기기 요청은 대수가 늘면 다시 뜬다", async () => {
+  const user = userEvent.setup();
+  let requestCount = 1;
+  vi.mocked(useIsHostPc).mockReturnValue(true);
+  vi.mocked(useChangeNotices).mockReturnValue("open");
+  vi.mocked(useOpenRequestCount).mockImplementation(() => requestCount);
+  vi.mocked(useHostVersion).mockReturnValue({
+    data: { hostVersion: "0.1.0", compatible: true },
+    isPending: false,
+    isError: false,
+  } as ReturnType<typeof useHostVersion>);
+  vi.mocked(listBackups).mockResolvedValue({
+    items: [],
+    lastFailure: { kind: "daily", at: "2026-12-19T00:00:00Z" },
+    lastRestore: null,
+    secondLocation: {
+      path: null,
+      reachable: false,
+      lastCopiedAt: null,
+      changeable: false,
+    },
+  });
+
+  const session: Session = {
+    token: "tok",
+    staff: { id: 1, name: "관리자1", role: "admin" },
+    locked: false,
+  };
+  const { rerender, client } = renderMain(session, "배움 문화센터");
+
+  const region = screen.getByRole("region", { name: "알림" });
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "승인을 기다리는 기기가 1대 있습니다.",
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "최근 하루 한 번에 실패했습니다.",
+    ),
+  );
+
+  // 추첨 탭에서 공개 참관 모드로 들어가면 배경 관리 알림이 숨고 위치가 올라간다
+  const nav = screen.getByRole("navigation", { name: "업무 메뉴" });
+  await user.click(within(nav).getByRole("button", { name: "추첨" }));
+  await user.click(
+    screen.getByRole("button", { name: "참관 모드로 크게 보기" }),
+  );
+  expect(region).toHaveAttribute("data-audience-lifted", "true");
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+
+  // 참관 모드를 나가면 다시 보이고, 기기 요청을 닫았다가 대수가 바뀌면 다시 뜬다
+  await user.click(screen.getByRole("button", { name: "참관 닫기" }));
+  expect(region).not.toHaveAttribute("data-audience-lifted");
+  await user.click(
+    within(screen.getByRole("status")).getByRole("button", { name: "닫기" }),
+  );
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+  requestCount = 2;
+  rerender(
+    <QueryClientProvider client={client}>
+      <ToastProvider>
+        <MainScreen session={session} organizationName="배움 문화센터" />
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "승인을 기다리는 기기가 2대 있습니다.",
+  );
 });

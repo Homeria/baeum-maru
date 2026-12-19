@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Session } from "../api/session";
+import { useGlobalToast, useToastLayout } from "../components/overlay/useToast";
 import {
   AppShell,
   type AppShellNavSection,
 } from "../components/shell/AppShell";
-import type { BottomAlertItem } from "../components/shell/BottomAlertStack";
 import { Button } from "../components/ui/Button";
 import { StatusPill } from "../components/ui/StatusPill";
 import {
@@ -84,7 +84,7 @@ export interface MainScreenProps {
   organizationName?: string | null;
 }
 
-/** 로그인한 뒤의 메인 화면: 왼쪽 남색 메뉴, 작업 영역, 하단 고정 알림 띠. */
+/** 로그인한 뒤의 메인 화면: 왼쪽 남색 메뉴, 작업 영역, 오른쪽 아래 토스트 알림. */
 export function MainScreen({ session, organizationName }: MainScreenProps) {
   const [menu, setMenu] = useState<MenuKey>("members");
   const [courseLanding, setCourseLanding] = useState<{
@@ -159,54 +159,68 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
     },
   ];
 
-  const alerts: BottomAlertItem[] = [];
-  if (connection === "lost") {
-    alerts.push({
-      id: "connection-lost",
-      tone: "danger",
-      badge: "연결 끊김",
-      message:
-        "호스트와 연결이 끊겼습니다. 다시 연결하는 중입니다. 그동안 다른 PC가 바꾼 내용은 화면에 보이지 않습니다.",
-    });
-  }
-  if (
-    approvesDevices &&
-    openRequests > 0 &&
-    dismissedRequestCount !== openRequests
-  ) {
-    alerts.push({
-      id: "device-requests",
-      tone: "info",
-      badge: "기기 승인 요청",
-      message: `승인을 기다리는 기기가 ${openRequests}대 있습니다.`,
-      actionLabel: "확인하기",
-      onAction: () => {
-        setMenu("system");
-        setSystemTab("devices");
-      },
-      onDismiss: () => setDismissedRequestCount(openRequests),
-    });
-  }
   const lastFailure = backups.data?.lastFailure ?? null;
-  if (
+
+  useGlobalToast(
+    connection === "lost"
+      ? {
+          id: "connection-lost",
+          kind: "persistent",
+          tone: "error",
+          badge: "연결 끊김",
+          message:
+            "호스트와 연결이 끊겼습니다. 다시 연결하는 중입니다. 그동안 다른 PC가 바꾼 내용은 화면에 보이지 않습니다.",
+        }
+      : null,
+  );
+
+  useGlobalToast(
+    approvesDevices &&
+      openRequests > 0 &&
+      dismissedRequestCount !== openRequests
+      ? {
+          id: "device-requests",
+          kind: "manual",
+          tone: "info",
+          badge: "기기 승인 요청",
+          category: "background",
+          message: `승인을 기다리는 기기가 ${openRequests}대 있습니다.`,
+          actionLabel: "확인하기",
+          onAction: () => {
+            setMenu("system");
+            setSystemTab("devices");
+          },
+          onDismiss: () => setDismissedRequestCount(openRequests),
+        }
+      : null,
+  );
+
+  useGlobalToast(
     manageBackups &&
-    !session.locked &&
-    lastFailure !== null &&
-    dismissedBackupAt !== lastFailure.at
-  ) {
-    alerts.push({
-      id: "backup-failure",
-      tone: "danger",
-      badge: "백업 오류",
-      message: `최근 ${BACKUP_KIND_LABELS[lastFailure.kind]}에 실패했습니다. 백업 상태를 확인해 주세요.`,
-      actionLabel: "확인하기",
-      onAction: () => {
-        setMenu("system");
-        setSystemTab("backups");
-      },
-      onDismiss: () => setDismissedBackupAt(lastFailure.at),
-    });
-  }
+      !session.locked &&
+      lastFailure !== null &&
+      dismissedBackupAt !== lastFailure.at
+      ? {
+          id: "backup-failure",
+          kind: "manual",
+          tone: "error",
+          badge: "백업 오류",
+          category: "background",
+          message: `최근 ${BACKUP_KIND_LABELS[lastFailure.kind]}에 실패했습니다. 백업 상태를 확인해 주세요.`,
+          actionLabel: "확인하기",
+          onAction: () => {
+            setMenu("system");
+            setSystemTab("backups");
+          },
+          onDismiss: () => setDismissedBackupAt(lastFailure.at),
+        }
+      : null,
+  );
+
+  useToastLayout({
+    liftForAudience: audienceMode,
+    hideBackground: audienceMode,
+  });
 
   const editAction = MENU_EDIT_ACTION[menu];
   const isViewOnly = editAction !== undefined && !can(role, editAction);
@@ -258,7 +272,6 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
         }
         hostStatus={<HostStatus connection={connection} />}
         sidebarFooter={<SignedInStaff session={session} />}
-        alerts={alerts}
         locked={session.locked}
       >
         {menu === "members" ? (

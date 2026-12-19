@@ -1,6 +1,5 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import appIconUrl from "./appIcon.png";
-import { BottomAlertStack, type BottomAlertItem } from "./BottomAlertStack";
 import { OrganizationName } from "./OrganizationName";
 import styles from "./AppShell.module.css";
 
@@ -91,8 +90,6 @@ export interface AppShellProps<K extends string> {
   hostStatus?: ReactNode;
   /** 왼쪽 메뉴 맨 아래에 둘 로그인 직원·잠금·로그아웃 영역. */
   sidebarFooter?: ReactNode;
-  /** 화면 맨 아래에 쌓일 상태 알림 목록. */
-  alerts?: readonly BottomAlertItem[];
   /** 화면 잠금 여부. 참이면 뒤쪽 껍데기 전체를 `inert`로 막는다. */
   locked?: boolean;
   /** 초기 메뉴 접힘 여부(비제어). 기본값은 `false`. */
@@ -108,8 +105,7 @@ export interface AppShellProps<K extends string> {
  * 로그인 뒤 메인 화면의 공통 껍데기.
  *
  * 왼쪽 남색 메뉴는 접기/펼치기를 지원하며, 접으면 오른쪽 작업 영역이 가로 전체를 쓰고
- * 머리줄 맨 왼쪽에 "메뉴 열기" 버튼이 나타난다. 하단 알림 띠는 본문 아래에 고정되어
- * 작업 영역을 위로 밀어 주 버튼을 가리지 않는다.
+ * 머리줄 맨 왼쪽에 "메뉴 열기" 버튼이 나타난다.
  */
 export function AppShell<K extends string>({
   sections,
@@ -122,7 +118,6 @@ export function AppShell<K extends string>({
   organizationAction,
   hostStatus,
   sidebarFooter,
-  alerts = [],
   locked = false,
   defaultCollapsed = false,
   collapsed: controlledCollapsed,
@@ -286,8 +281,6 @@ export function AppShell<K extends string>({
         </header>
 
         <main className={styles.main}>{children}</main>
-
-        <BottomAlertStack items={alerts} />
       </div>
     </div>
   );

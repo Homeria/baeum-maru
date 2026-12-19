@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { APP_VERSION } from "../api/client";
+import { getSession } from "../api/session";
+import { ToastScope } from "../components/overlay/ToastProvider";
 import { SplitAuthLayout } from "../components/shell/SplitAuthLayout";
 import { NoticeBanner } from "../components/surface/NoticeBanner";
 import {
@@ -140,10 +142,12 @@ export function StaffFlow() {
   }
   return (
     <>
-      <MainScreen
-        session={session}
-        organizationName={status.data.organizationName}
-      />
+      <ToastScope canShow={() => getSession()?.token === session.token}>
+        <MainScreen
+          session={session}
+          organizationName={status.data.organizationName}
+        />
+      </ToastScope>
       {session.locked && <LockScreen session={session} />}
     </>
   );
