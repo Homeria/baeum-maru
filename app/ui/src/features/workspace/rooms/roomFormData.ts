@@ -5,6 +5,13 @@ import {
   formErrorsFrom,
   type FormErrors,
 } from "../../../api/formErrors";
+import {
+  buildEditToast,
+  valueDiff,
+  withParen,
+  type ToastMessage,
+} from "../../../lib/toastMessage";
+import { floorLabel } from "./floor";
 
 /** 입력 칸 이름. 호스트 오류의 `field`와 같다. */
 export type RoomField = keyof RoomRequest;
@@ -78,4 +85,48 @@ export function firstErrorField(
   fields: Partial<Record<RoomField, string>>,
 ): RoomField | null {
   return firstOf(fields, ROOM_FIELDS);
+}
+
+function roomFloorToastText(raw: string): string {
+  const trimmed = raw.trim();
+  return trimmed === "" ? "" : floorLabel(Number(trimmed));
+}
+
+/** 강의실 등록 완료 토스트 문구. */
+export function roomCreatedToast(values: RoomFormValues): ToastMessage {
+  const place = [values.building.trim(), roomFloorToastText(values.floor)]
+    .filter((part) => part !== "")
+    .join(" ");
+  return {
+    title: "강의실 등록",
+    detail: withParen(values.name, place),
+  };
+}
+
+/** 강의실 수정 완료 토스트 문구. 폼 초깃값과 저장한 값을 비교한다. */
+export function roomUpdatedToast(
+  before: RoomFormValues,
+  after: RoomFormValues,
+): ToastMessage {
+  return buildEditToast({
+    title: "강의실 수정",
+    beforeName: before.name,
+    afterName: after.name,
+    changes: [
+      valueDiff("건물", before.building, after.building),
+      valueDiff(
+        "층",
+        roomFloorToastText(before.floor),
+        roomFloorToastText(after.floor),
+      ),
+    ],
+  });
+}
+
+/** 강의실 삭제 완료 토스트 문구. */
+export function roomDeletedToast(name: string): ToastMessage {
+  return {
+    title: "강의실 삭제",
+    detail: name.trim(),
+  };
 }

@@ -3,8 +3,11 @@ import { HostError } from "../../../api/client";
 import {
   EMPTY_MEMBER_FORM,
   firstErrorField,
+  memberAddedToast,
+  memberDeletedToast,
   memberFormErrorsFrom,
   memberFormValuesFrom,
+  memberUpdatedToast,
   toMemberRequest,
 } from "./memberFormData";
 
@@ -114,5 +117,70 @@ describe("memberFormValuesFrom", () => {
 
     expect(values.birthDate).toBe("1950-03-01");
     expect(values.gender).toBe("male");
+  });
+});
+
+describe("회원 토스트 문구", () => {
+  test("추가·수정·삭제 문구를 규칙대로 만들고 하이픈·공백만 다른 값은 바뀐 것으로 보지 않는다", () => {
+    const base = {
+      memberNo: "14-12345",
+      name: "홍길동",
+      phoneNumber: "010-1234-5678",
+      birthDate: "1945-11-23",
+      gender: "male" as const,
+    };
+
+    expect(memberAddedToast(base)).toEqual({
+      title: "회원 추가",
+      detail: "홍길동(남) · 1945-11-23 · 14-12345",
+    });
+    expect(memberAddedToast({ ...base, birthDate: "", gender: "" })).toEqual({
+      title: "회원 추가",
+      detail: "홍길동 · 14-12345",
+    });
+
+    // 연락처 하이픈 유무와 앞뒤 공백만 다르면 바뀐 내용 없음
+    expect(
+      memberUpdatedToast(base, {
+        ...base,
+        name: " 홍길동 ",
+        phoneNumber: "01012345678",
+      }),
+    ).toEqual({
+      title: "회원 수정",
+      detail: "홍길동 · 바뀐 내용 없음",
+    });
+
+    // 두 칸 수정
+    expect(
+      memberUpdatedToast(base, {
+        ...base,
+        memberNo: "17-12345",
+        gender: "female",
+      }),
+    ).toEqual({
+      title: "회원 수정",
+      detail: "홍길동 · 회원번호 14-12345 → 17-12345 · 성별 남 → 여",
+    });
+
+    // 세 칸 이상 수정
+    expect(
+      memberUpdatedToast(base, {
+        ...base,
+        memberNo: "17-12345",
+        phoneNumber: "010-9999-8888",
+        birthDate: "",
+      }),
+    ).toEqual({
+      title: "회원 수정",
+      detail: "홍길동 · 회원번호, 연락처, 생년월일",
+    });
+
+    expect(
+      memberDeletedToast({ name: "홍길동", memberNo: "14-12345" }),
+    ).toEqual({
+      title: "회원 삭제",
+      detail: "홍길동 · 14-12345",
+    });
   });
 });

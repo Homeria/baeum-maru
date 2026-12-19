@@ -138,8 +138,11 @@ test("학기 고치기 대화상자에서 설정을 저장하고 강좌 없는 �
   });
   const statusRegion = screen.getByRole("status");
   expect(
-    await within(statusRegion).findByText("저장했습니다: 2026년 3학기"),
+    await within(statusRegion).findByText("학기 수정"),
   ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent(
+    "학기 수정 2026년 3학기 · 확정 받기 끔",
+  );
   expect(
     within(statusRegion).queryByRole("button", { name: "닫기" }),
   ).not.toBeInTheDocument();
@@ -155,8 +158,9 @@ test("학기 고치기 대화상자에서 설정을 저장하고 강좌 없는 �
   await user.click(within(confirm).getByRole("button", { name: "삭제" }));
   expect(deleteTerm).toHaveBeenCalledWith(1, expect.anything());
   expect(
-    await within(statusRegion).findByText("지웠습니다: 2026년 1학기"),
+    await within(statusRegion).findByText("학기 삭제"),
   ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent("학기 삭제 2026년 1학기");
 });
 
 test("TermBar에서 학기를 고치면 1번 완료 토스트를 띄운다", async () => {
@@ -179,8 +183,11 @@ test("TermBar에서 학기를 고치면 1번 완료 토스트를 띄운다", asy
 
   const statusRegion = screen.getByRole("status");
   expect(
-    await within(statusRegion).findByText("저장했습니다: 2026년 3학기"),
+    await within(statusRegion).findByText("학기 수정"),
   ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent(
+    "학기 수정 2026년 3학기 · 바뀐 내용 없음",
+  );
   expect(within(statusRegion).queryByRole("button")).not.toBeInTheDocument();
   expect(onSelect).toHaveBeenCalledWith(3);
 });

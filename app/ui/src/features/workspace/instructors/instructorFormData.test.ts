@@ -4,10 +4,13 @@ import type { InstructorResponse } from "../../../api/generated/InstructorRespon
 import {
   courseInstructorLabel,
   duplicateInstructorNames,
+  instructorCreatedToast,
+  instructorDeletedToast,
   instructorFormErrorsFrom,
   instructorFormValuesFrom,
   instructorLabel,
   instructorLabelsById,
+  instructorUpdatedToast,
   toInstructorRequest,
 } from "./instructorFormData";
 
@@ -144,6 +147,28 @@ describe("instructorFormErrorsFrom", () => {
     expect(instructorFormErrorsFrom(inUse)).toEqual({
       fields: {},
       form: "강좌에서 쓰고 있는 강사는 지울 수 없습니다",
+    });
+  });
+});
+
+describe("강사 토스트 문구", () => {
+  test("등록(휴대전화 미포함)·수정(메모 값 미노출)·삭제 문구를 규칙대로 만든다", () => {
+    expect(instructorCreatedToast({ name: "김강사" })).toEqual({
+      title: "강사 등록",
+      detail: "김강사",
+    });
+    expect(
+      instructorUpdatedToast(
+        { name: "김강사", phone: "010-1111-2222", memo: "이전 메모" },
+        { name: "김강사", phone: "01011112222", memo: "새 메모" },
+      ),
+    ).toEqual({
+      title: "강사 수정",
+      detail: "김강사 · 메모 변경",
+    });
+    expect(instructorDeletedToast("김강사")).toEqual({
+      title: "강사 삭제",
+      detail: "김강사",
     });
   });
 });

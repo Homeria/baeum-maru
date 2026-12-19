@@ -4,6 +4,7 @@ import type { TermSetupRequest } from "../../../api/generated/TermSetupRequest";
 import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import {
   firstErrorField,
+  termCreatedToast,
   termFormErrorsFrom,
   toTermRequest,
   validateMaxApplications,
@@ -11,6 +12,7 @@ import {
   type TermFormErrors,
   type TermFormValues,
 } from "../terms";
+import { joinToastParts, type ToastMessage } from "../../../lib/toastMessage";
 
 /** 새 학기 준비 단계. */
 export type TermSetupStep = "info" | "courses" | "confirm";
@@ -209,10 +211,15 @@ export function termSetupErrorsFrom(error: unknown): TermSetupErrorResult {
 }
 
 /** 저장 뒤 강좌 탭 상단에 띄울 완료 알림 문구. */
-export function termSetupNotice(termName: string, courseCount: number): string {
-  const trimmed = termName.trim();
+export function termSetupNotice(
+  values: Pick<TermFormValues, "name" | "startsOn" | "endsOn">,
+  courseCount: number,
+): ToastMessage {
   if (courseCount > 0) {
-    return `준비했습니다: ${trimmed} (강좌 ${courseCount}개 가져옴)`;
+    return {
+      title: "새 학기 준비",
+      detail: joinToastParts([values.name, `강좌 ${courseCount}개 가져옴`]),
+    };
   }
-  return `등록했습니다: ${trimmed}`;
+  return termCreatedToast(values);
 }

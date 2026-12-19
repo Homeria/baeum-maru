@@ -7,6 +7,12 @@ import {
   type FormErrors,
 } from "../../../api/formErrors";
 import { formatPhoneNumber } from "../../../lib/phone";
+import {
+  buildEditToast,
+  opaqueDiff,
+  valueDiff,
+  type ToastMessage,
+} from "../../../lib/toastMessage";
 
 /** BR-I1: 강사 메모 최대 글자 수. */
 export const INSTRUCTOR_MEMO_MAX_LENGTH = 200;
@@ -134,4 +140,42 @@ export function courseInstructorLabel(
     return instructorLabels.get(course.instructorId) ?? "";
   }
   return course.instructorName ?? "";
+}
+
+/** 강사 등록 완료 토스트 문구. 휴대전화는 넣지 않는다. */
+export function instructorCreatedToast(
+  values: Pick<InstructorFormValues, "name">,
+): ToastMessage {
+  return {
+    title: "강사 등록",
+    detail: values.name.trim(),
+  };
+}
+
+/** 강사 수정 완료 토스트 문구. 폼 초깃값과 저장한 값을 비교한다. */
+export function instructorUpdatedToast(
+  before: InstructorFormValues,
+  after: InstructorFormValues,
+): ToastMessage {
+  return buildEditToast({
+    title: "강사 수정",
+    beforeName: before.name,
+    afterName: after.name,
+    changes: [
+      valueDiff(
+        "휴대전화",
+        formatPhoneNumber(before.phone.trim()),
+        formatPhoneNumber(after.phone.trim()),
+      ),
+      opaqueDiff("메모", before.memo.trim() !== after.memo.trim()),
+    ],
+  });
+}
+
+/** 강사 삭제 완료 토스트 문구. */
+export function instructorDeletedToast(name: string): ToastMessage {
+  return {
+    title: "강사 삭제",
+    detail: name.trim(),
+  };
 }

@@ -8,14 +8,18 @@ import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
 import { DateField } from "../../../components/ui/DateField";
 import { TextField } from "../../../components/ui/TextField";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { pinConfirmError, ROLE_LABELS } from "../../gate/auth";
 import { createStaff, updateStaff } from "./api";
 import {
   EMPTY_STAFF_FORM,
   ROLE_DESCRIPTIONS,
   firstErrorField,
+  staffCreatedToast,
   staffFormErrorsFrom,
   staffFormValuesFrom,
+  staffStatusToggledToast,
+  staffUpdatedToast,
   toCreateStaffRequest,
   toUpdateStaffRequest,
   type StaffField,
@@ -36,7 +40,7 @@ export interface StaffFormProps {
   /** 고칠 직원. 없으면 새 직원 등록. */
   editing?: StaffResponse;
   /** 저장이나 등록을 끝낸 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
-  onSaved: (notice: string) => void;
+  onSaved: (notice: ToastMessage) => void;
   /** 저장하지 않고 대화상자를 닫는다. */
   onClose: () => void;
   /** 고치는 중인 직원의 PIN 초기화 창을 연다. */
@@ -59,9 +63,9 @@ export function StaffForm({
   const roleLabelId = useId();
   const roleGroupName = useId();
   const queryClient = useQueryClient();
-  const initialValues = editing
-    ? staffFormValuesFrom(editing)
-    : EMPTY_STAFF_FORM;
+  const [initialValues] = useState<StaffFormValues>(() =>
+    editing ? staffFormValuesFrom(editing) : EMPTY_STAFF_FORM,
+  );
   const [values, setValues] = useState<StaffFormValues>(() => initialValues);
   const [errors, setErrors] = useState<StaffFormErrors>(NO_FORM_ERRORS);
   const [confirmingDisable, setConfirmingDisable] = useState(false);
@@ -98,15 +102,17 @@ export function StaffForm({
         ? updateStaff(
             editing.id,
             toUpdateStaffRequest(nextValues, editing.role),
-          ).then((staff) => staff.name)
-        : createStaff(toCreateStaffRequest(nextValues)).then(() =>
-            nextValues.name.trim(),
-          ),
-    onSuccess: (name) => {
+          ).then(() => undefined)
+        : createStaff(toCreateStaffRequest(nextValues)).then(() => undefined),
+    onSuccess: (_, nextValues) => {
       void queryClient.invalidateQueries({ queryKey: ["staff"] });
       void queryClient.invalidateQueries({ queryKey: ["loginStaff"] });
       setErrors(NO_FORM_ERRORS);
-      onSaved(editing ? `저장했습니다: ${name}` : `등록했습니다: ${name}`);
+      onSaved(
+        editing
+          ? staffUpdatedToast(initialValues, nextValues)
+          : staffCreatedToast(nextValues),
+      );
     },
     onError: (error) => showErrors(staffFormErrorsFrom(error)),
   });
@@ -132,11 +138,7 @@ export function StaffForm({
       setConfirmingDisable(false);
       void queryClient.invalidateQueries({ queryKey: ["staff"] });
       void queryClient.invalidateQueries({ queryKey: ["loginStaff"] });
-      onSaved(
-        saved.disabled
-          ? `사용 중지했습니다: ${saved.name}`
-          : `다시 사용할 수 있게 했습니다: ${saved.name}`,
-      );
+      onSaved(staffStatusToggledToast(saved));
     },
     onError: (error) => {
       setConfirmingDisable(false);

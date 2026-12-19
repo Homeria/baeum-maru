@@ -5,6 +5,7 @@ import type { RoomResponse } from "../../../api/generated/RoomResponse";
 import {
   cloneNextBatchRow,
   courseBatchErrorsFrom,
+  coursesBatchAddedToast,
   createInitialBatchRow,
   findBatchRoomConflicts,
   firstBatchErrorTarget,
@@ -383,6 +384,27 @@ describe("courseBatchErrorsFrom", () => {
       kind: "row",
       index: 2,
       field: "number",
+    });
+  });
+});
+
+describe("coursesBatchAddedToast", () => {
+  test("1개는 단건 형식으로, 여러 개는 과목과 개수로 만든다", () => {
+    const row = {
+      ...createInitialBatchRow(1),
+      level: "초급",
+      capacity: "20",
+      schedules: [
+        { key: 1, weekdays: [1], start: "10:00", end: "11:00", roomId: "" },
+      ],
+    };
+    expect(coursesBatchAddedToast("서예", [row])).toEqual({
+      title: "강좌 추가",
+      detail: "서예 초급 · 월 10:00~11:00 · 정원 20명",
+    });
+    expect(coursesBatchAddedToast("서예", [row, row, row])).toEqual({
+      title: "강좌 추가",
+      detail: "서예 · 3개",
     });
   });
 });

@@ -91,7 +91,7 @@ test("회원 추가 대화상자에서 입력 중 닫기를 누르면 확인하�
     gender: "female",
   });
   const statusRegion = await screen.findByRole("status");
-  expect(statusRegion).toHaveTextContent("김영희님을 추가했습니다");
+  expect(statusRegion).toHaveTextContent("회원 추가 김영희(여) · M002");
   expect(within(statusRegion).queryByRole("button")).not.toBeInTheDocument();
 });
 
@@ -118,7 +118,7 @@ test("회원 고치기 대화상자에서 삭제를 누르면 확인 대화상�
   await user.click(within(confirm).getByRole("button", { name: "회원 삭제" }));
   expect(deleteMember).toHaveBeenCalledWith(1, expect.anything());
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "홍길동님을 삭제했습니다",
+    "회원 삭제 홍길동 · M001",
   );
 });
 

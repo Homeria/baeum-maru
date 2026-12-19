@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { StaffResponse } from "../../../api/generated/StaffResponse";
 import { useToast } from "../../../components/overlay/useToast";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { listStaff } from "./api";
 import { PinResetForm } from "./PinResetForm";
 import { StaffForm } from "./StaffForm";
@@ -26,7 +27,7 @@ export function StaffPage() {
   const selected =
     staff.data?.items.find((item) => item.id === selectedId) ?? null;
 
-  const finish = (nextNotice: string) => {
+  const finish = (nextNotice: ToastMessage) => {
     toast.ok(nextNotice);
     setDrawer(null);
     setPinResetTarget(null);

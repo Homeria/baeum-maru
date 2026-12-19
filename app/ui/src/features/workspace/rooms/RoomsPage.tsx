@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "../../../components/overlay/useToast";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { useCan } from "../../gate/auth";
 import { listRooms } from "./api";
 import { RoomForm } from "./RoomForm";
@@ -33,7 +34,7 @@ export function RoomsPage({ termCourseSummary }: RoomsPageProps = {}) {
   const selected =
     rooms.data?.items.find((room) => room.id === selectedId) ?? null;
 
-  const finish = (nextNotice: string) => {
+  const finish = (nextNotice: ToastMessage) => {
     toast.ok(nextNotice);
     setDrawer(null);
   };

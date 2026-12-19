@@ -7,9 +7,12 @@ import {
   EMPTY_COURSE_FORM,
   addMinutesToTime,
   addScheduleRow,
+  courseAddedToast,
+  courseDeletedToast,
   courseFormErrorsFrom,
   courseFormValuesFrom,
   courseName,
+  courseUpdatedToast,
   findRoomScheduleConflicts,
   formatDurationMinutes,
   normalizeTimeInput,
@@ -366,5 +369,72 @@ describe("24시간 시각 보정과 빠른 수업 길이 추천", () => {
       { schedules: [schedule(3, "09:00", "09:45")] }, // 45분
     ];
     expect(suggestedCourseDurations(courses)).toEqual([45, 50, 60, 90, 180]);
+  });
+});
+
+describe("강좌 토스트 문구", () => {
+  test("추가(일반·자유 수강)·수정·삭제 문구를 규칙대로 만든다", () => {
+    const base = {
+      ...EMPTY_COURSE_FORM,
+      subjectId: "10",
+      level: "초급",
+      section: "",
+      takesApplications: true,
+      capacity: "20",
+      schedules: [
+        { key: 1, weekdays: [1], start: "10:00", end: "11:00", roomId: "3" },
+      ],
+    };
+
+    expect(courseAddedToast("서예", base)).toEqual({
+      title: "강좌 추가",
+      detail: "서예 초급 · 월 10:00~11:00 · 정원 20명",
+    });
+    expect(
+      courseAddedToast("탁구", {
+        ...base,
+        level: "",
+        takesApplications: false,
+        capacity: "",
+      }),
+    ).toEqual({
+      title: "강좌 추가",
+      detail: "탁구 · 월 10:00~11:00 · 자유 수강",
+    });
+
+    const lookups = {
+      subjectNameById: new Map([["10", "서예"]]),
+      instructorLabelById: new Map([["30", "김강사"]]),
+    };
+    expect(
+      courseUpdatedToast(
+        base,
+        {
+          ...base,
+          takesApplications: false,
+          capacity: "",
+          schedules: [
+            {
+              key: 1,
+              weekdays: [1, 3],
+              start: "10:00",
+              end: "11:00",
+              roomId: "3",
+            },
+          ],
+        },
+        lookups,
+      ),
+    ).toEqual({
+      title: "강좌 수정",
+      detail: "서예 초급 · 정원 20명 → 자유 수강 · 수업 시간 변경",
+    });
+
+    expect(
+      courseDeletedToast({ subjectName: "서예", level: "초급", section: null }),
+    ).toEqual({
+      title: "강좌 삭제",
+      detail: "서예 초급",
+    });
   });
 });

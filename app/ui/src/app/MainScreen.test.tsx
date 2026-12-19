@@ -10,6 +10,7 @@ import { listBackups } from "../features/workspace/backups";
 import { useChangeNotices } from "./changes/useChangeNotices";
 import { useOpenRequestCount } from "../features/workspace/devices";
 import { useHostVersion } from "./host/useHostVersion";
+import type { ToastMessage } from "../lib/toastMessage";
 import { MainScreen } from "./MainScreen";
 
 vi.mock("../features/gate/auth/setupApi", () => ({
@@ -50,13 +51,18 @@ vi.mock("./TermsScreen", () => ({
   TermsScreen: ({
     onTermCreated,
   }: {
-    onTermCreated: (termId: number, notice: string) => void;
+    onTermCreated: (termId: number, notice: ToastMessage) => void;
   }) => (
     <div>
       <p>학기 화면</p>
       <button
         type="button"
-        onClick={() => onTermCreated(9, "준비했습니다: 2027년 1학기")}
+        onClick={() =>
+          onTermCreated(9, {
+            title: "새 학기 준비",
+            detail: "2027년 1학기 · 강좌 12개 가져옴",
+          })
+        }
       >
         새 학기 완료
       </button>
@@ -166,7 +172,7 @@ test("관리자 메뉴·기관 이름·연결 끊김·기기 승인 요청 하�
   await user.click(screen.getByRole("button", { name: "새 학기 완료" }));
   expect(screen.getByText("강좌 화면: 9")).toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent(
-    "준비했습니다: 2027년 1학기",
+    "새 학기 준비 2027년 1학기 · 강좌 12개 가져옴",
   );
 
   await user.click(screen.getByRole("button", { name: "확인하기" }));

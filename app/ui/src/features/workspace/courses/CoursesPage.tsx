@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { useToast } from "../../../components/overlay/useToast";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { Card } from "../../../components/surface/Card";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
@@ -140,7 +141,7 @@ export function CoursesPage({
     null;
 
   const closeDrawer = () => setDrawer(null);
-  const finishCourse = (nextNotice: string) => {
+  const finishCourse = (nextNotice: ToastMessage) => {
     toast.ok(nextNotice);
     setDrawer(null);
   };

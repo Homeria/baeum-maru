@@ -5,9 +5,12 @@ import {
   EMPTY_SUBJECT_FORM,
   categoryNames,
   firstErrorField,
+  subjectCreatedToast,
+  subjectDeletedToast,
   subjectFormErrorsFrom,
   subjectFormValuesFrom,
   subjectNameLevelSectionHint,
+  subjectUpdatedToast,
   toSubjectRequest,
   usesCategories,
 } from "./subjectFormData";
@@ -128,5 +131,33 @@ describe("subjectNameLevelSectionHint", () => {
     expect(subjectNameLevelSectionHint("반찬 만들기")).toBeNull();
     expect(subjectNameLevelSectionHint("100세 건강체조")).toBeNull();
     expect(subjectNameLevelSectionHint("   ")).toBeNull();
+  });
+});
+
+describe("과목 토스트 문구", () => {
+  test("등록·수정·삭제 문구를 규칙대로 만든다", () => {
+    expect(subjectCreatedToast({ name: "서예", category: "평생교육" })).toEqual(
+      {
+        title: "과목 등록",
+        detail: "서예(평생교육)",
+      },
+    );
+    expect(subjectCreatedToast({ name: "서예", category: "" })).toEqual({
+      title: "과목 등록",
+      detail: "서예",
+    });
+    expect(
+      subjectUpdatedToast(
+        { name: "서예", category: "" },
+        { name: "서예", category: "평생교육" },
+      ),
+    ).toEqual({
+      title: "과목 수정",
+      detail: "서예 · 분류 없음 → 평생교육",
+    });
+    expect(subjectDeletedToast("서예")).toEqual({
+      title: "과목 삭제",
+      detail: "서예",
+    });
   });
 });

@@ -5,6 +5,12 @@ import {
   formErrorsFrom,
   type FormErrors,
 } from "../../../api/formErrors";
+import {
+  buildEditToast,
+  valueDiff,
+  withParen,
+  type ToastMessage,
+} from "../../../lib/toastMessage";
 
 /** 입력 칸 이름. 호스트 오류의 `field`와 같다. */
 export type SubjectField = keyof SubjectRequest;
@@ -79,4 +85,33 @@ export function firstErrorField(
   fields: Partial<Record<SubjectField, string>>,
 ): SubjectField | null {
   return firstOf(fields, SUBJECT_FIELDS);
+}
+
+/** 과목 등록 완료 토스트 문구. */
+export function subjectCreatedToast(values: SubjectFormValues): ToastMessage {
+  return {
+    title: "과목 등록",
+    detail: withParen(values.name, values.category),
+  };
+}
+
+/** 과목 수정 완료 토스트 문구. 폼 초깃값과 저장한 값을 비교한다. */
+export function subjectUpdatedToast(
+  before: SubjectFormValues,
+  after: SubjectFormValues,
+): ToastMessage {
+  return buildEditToast({
+    title: "과목 수정",
+    beforeName: before.name,
+    afterName: after.name,
+    changes: [valueDiff("분류", before.category, after.category)],
+  });
+}
+
+/** 과목 삭제 완료 토스트 문구. */
+export function subjectDeletedToast(name: string): ToastMessage {
+  return {
+    title: "과목 삭제",
+    detail: name.trim(),
+  };
 }

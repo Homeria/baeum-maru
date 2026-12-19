@@ -288,11 +288,18 @@ describe("termSetupErrorsFrom", () => {
 
 describe("termSetupNotice", () => {
   test("강좌를 가져온 수에 따라 완료 문구를 만든다", () => {
-    expect(termSetupNotice("2027년 2학기", 10)).toBe(
-      "준비했습니다: 2027년 2학기 (강좌 10개 가져옴)",
-    );
-    expect(termSetupNotice("2027년 2학기", 0)).toBe(
-      "등록했습니다: 2027년 2학기",
-    );
+    const term = {
+      name: "2027년 2학기",
+      startsOn: "2027-09-01",
+      endsOn: "2027-12-20",
+    };
+    expect(termSetupNotice(term, 10)).toEqual({
+      title: "새 학기 준비",
+      detail: "2027년 2학기 · 강좌 10개 가져옴",
+    });
+    expect(termSetupNotice(term, 0)).toEqual({
+      title: "학기 등록",
+      detail: "2027년 2학기 · 2027-09-01 ~ 2027-12-20",
+    });
   });
 });

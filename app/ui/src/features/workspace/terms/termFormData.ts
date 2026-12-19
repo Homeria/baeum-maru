@@ -5,6 +5,13 @@ import {
   formErrorsFrom,
   type FormErrors,
 } from "../../../api/formErrors";
+import {
+  buildEditToast,
+  joinToastParts,
+  toggleDiff,
+  valueDiff,
+  type ToastMessage,
+} from "../../../lib/toastMessage";
 
 /** BR-A3: 최대 신청 개수 허용 범위. */
 export const MAX_APPLICATIONS_MIN = 1;
@@ -265,4 +272,70 @@ export function firstErrorField(
   fields: Partial<Record<TermField, string>>,
 ): TermField | null {
   return firstOf(fields, TERM_FIELDS);
+}
+
+function maxApplicationsToastText(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed === "") {
+    return "";
+  }
+  return /^\d+$/.test(trimmed) ? `${Number(trimmed)}개` : trimmed;
+}
+
+/** 학기 등록 완료 토스트 문구. */
+export function termCreatedToast(
+  values: Pick<TermFormValues, "name" | "startsOn" | "endsOn">,
+): ToastMessage {
+  const startsOn = values.startsOn.trim();
+  const endsOn = values.endsOn.trim();
+  const period =
+    startsOn !== "" && endsOn !== "" ? `${startsOn} ~ ${endsOn}` : "";
+  return {
+    title: "학기 등록",
+    detail: joinToastParts([values.name, period]),
+  };
+}
+
+/** 학기 수정 완료 토스트 문구. 폼 초깃값과 저장한 값을 비교한다. */
+export function termUpdatedToast(
+  before: TermFormValues,
+  after: TermFormValues,
+): ToastMessage {
+  return buildEditToast({
+    title: "학기 수정",
+    beforeName: before.name,
+    afterName: after.name,
+    changes: [
+      valueDiff("시작일", before.startsOn, after.startsOn),
+      valueDiff("종료일", before.endsOn, after.endsOn),
+      toggleDiff(
+        "시간 겹침 금지",
+        before.timeOverlapRule,
+        after.timeOverlapRule,
+      ),
+      toggleDiff(
+        "같은 과목 중복 금지",
+        before.sameSubjectRule,
+        after.sameSubjectRule,
+      ),
+      valueDiff(
+        "최대 신청 개수",
+        maxApplicationsToastText(before.maxApplications),
+        maxApplicationsToastText(after.maxApplications),
+      ),
+      toggleDiff(
+        "확정 받기",
+        before.confirmationRequired,
+        after.confirmationRequired,
+      ),
+    ],
+  });
+}
+
+/** 학기 삭제 완료 토스트 문구. */
+export function termDeletedToast(name: string): ToastMessage {
+  return {
+    title: "학기 삭제",
+    detail: name.trim(),
+  };
 }

@@ -4,8 +4,11 @@ import {
   EMPTY_PRIORITY_REASON_FORM,
   firstErrorField,
   priorityMethodLabel,
+  priorityReasonCreatedToast,
+  priorityReasonDeletedToast,
   priorityReasonFormErrorsFrom,
   priorityReasonFormValuesFrom,
+  priorityReasonUpdatedToast,
   toPriorityReasonRequest,
 } from "./priorityReasonFormData";
 
@@ -65,5 +68,32 @@ describe("priorityReasonFormErrorsFrom", () => {
 
     expect(errors.form).toBe(message);
     expect(firstErrorField(errors.fields)).toBeNull();
+  });
+});
+
+describe("우선 배정 사유 토스트 문구", () => {
+  test("등록·수정·삭제 문구를 규칙대로 만든다", () => {
+    expect(
+      priorityReasonCreatedToast({
+        name: "지난 학기 반장",
+        method: "guaranteed",
+      }),
+    ).toEqual({
+      title: "우선 배정 사유 등록",
+      detail: "지난 학기 반장 · 자리 보장",
+    });
+    expect(
+      priorityReasonUpdatedToast(
+        { name: "지난 학기 반장", method: "guaranteed" },
+        { name: "전 학기 반장", method: "guaranteed" },
+      ),
+    ).toEqual({
+      title: "우선 배정 사유 수정",
+      detail: "지난 학기 반장 → 전 학기 반장",
+    });
+    expect(priorityReasonDeletedToast("지난 학기 반장")).toEqual({
+      title: "우선 배정 사유 삭제",
+      detail: "지난 학기 반장",
+    });
   });
 });

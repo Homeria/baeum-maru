@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { MemberListItem } from "../../../api/generated/MemberListItem";
 import { useToast } from "../../../components/overlay/useToast";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { useCan } from "../../gate/auth";
 import { MemberForm } from "./MemberForm";
 import { MemberList } from "./MemberList";
@@ -30,7 +31,7 @@ export function MembersPage() {
     setDialog({ mode: "edit", member });
   };
 
-  const finish = (nextNotice: string) => {
+  const finish = (nextNotice: ToastMessage) => {
     toast.ok(nextNotice);
     setDialog(null);
   };

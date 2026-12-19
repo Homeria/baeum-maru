@@ -11,13 +11,17 @@ import { Button } from "../../../components/ui/Button";
 import { Checkbox } from "../../../components/ui/Checkbox";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { duplicateInstructorNames, instructorLabel } from "../instructors";
 import { createCourse, deleteCourse, updateCourse } from "./api";
 import {
   EMPTY_COURSE_FORM,
+  courseAddedToast,
+  courseDeletedToast,
   courseFormErrorsFrom,
   courseFormValuesFrom,
   courseName,
+  courseUpdatedToast,
   findRoomScheduleConflicts,
   firstErrorField,
   toCourseRequest,
@@ -53,9 +57,9 @@ export interface CourseFormProps {
   /** 고칠 강좌. 없으면 새 강좌 추가. */
   editing?: CourseResponse;
   /** 저장이나 추가를 마친 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
-  onSaved: (notice: string) => void;
+  onSaved: (notice: ToastMessage) => void;
   /** 강좌를 삭제한 뒤 대화상자를 닫으며 알림 문구를 넘긴다. */
-  onDeleted?: (notice: string) => void;
+  onDeleted?: (notice: ToastMessage) => void;
   /** 저장하지 않고 대화상자를 닫는다. */
   onClose: () => void;
 }
@@ -104,9 +108,9 @@ export function CourseForm({
   const capacityId = useId();
   const capacityErrorId = useId();
   const queryClient = useQueryClient();
-  const initialValues = editing
-    ? courseFormValuesFrom(editing)
-    : EMPTY_COURSE_FORM;
+  const [initialValues] = useState<CourseFormValues>(() =>
+    editing ? courseFormValuesFrom(editing) : EMPTY_COURSE_FORM,
+  );
   const [values, setValues] = useState<CourseFormValues>(() => initialValues);
   const [errors, setErrors] = useState<CourseFormErrors>(NO_FORM_ERRORS);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -157,16 +161,38 @@ export function CourseForm({
     mutationFn: (nextValues: CourseFormValues) => {
       const request = toCourseRequest(nextValues);
       return editing
-        ? updateCourse(editing.id, request).then(courseName)
-        : createCourse(termId, request).then(() => nameOf(nextValues));
+        ? updateCourse(editing.id, request).then(() => undefined)
+        : createCourse(termId, request).then(() => undefined);
     },
-    onSuccess: (name) => {
+    onSuccess: (_, nextValues) => {
       void queryClient.invalidateQueries({ queryKey: ["courses", termId] });
       void queryClient.invalidateQueries({
         queryKey: ["course-statuses", termId],
       });
       setErrors(NO_FORM_ERRORS);
-      onSaved(editing ? `저장했습니다: ${name}` : `추가했습니다: ${name}`);
+      if (editing) {
+        const subjectNameById = new Map(
+          subjects.map((subject) => [String(subject.id), subject.name]),
+        );
+        const instructorLabelById = new Map(
+          instructors.map((instructor) => [
+            String(instructor.id),
+            instructorLabel(instructor, duplicateNames),
+          ]),
+        );
+        onSaved(
+          courseUpdatedToast(initialValues, nextValues, {
+            subjectNameById,
+            instructorLabelById,
+          }),
+        );
+      } else {
+        const subjectName =
+          subjects.find(
+            (subject) => String(subject.id) === nextValues.subjectId,
+          )?.name ?? "";
+        onSaved(courseAddedToast(subjectName, nextValues));
+      }
     },
     onError: showErrors,
   });
@@ -179,9 +205,9 @@ export function CourseForm({
       void queryClient.invalidateQueries({
         queryKey: ["course-statuses", termId],
       });
-      (onDeleted ?? onSaved)(
-        `삭제했습니다: ${editing ? courseName(editing) : ""}`,
-      );
+      if (editing) {
+        (onDeleted ?? onSaved)(courseDeletedToast(editing));
+      }
     },
     onError: (error) => {
       setConfirmingDelete(false);

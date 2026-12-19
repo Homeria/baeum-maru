@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "../../../components/overlay/useToast";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { useCan } from "../../gate/auth";
 import { listInstructors } from "./api";
 import { InstructorForm } from "./InstructorForm";
@@ -41,7 +42,7 @@ export function InstructorsPage({
       (instructor) => instructor.id === selectedId,
     ) ?? null;
 
-  const finish = (nextNotice: string) => {
+  const finish = (nextNotice: ToastMessage) => {
     toast.ok(nextNotice);
     setDrawer(null);
   };

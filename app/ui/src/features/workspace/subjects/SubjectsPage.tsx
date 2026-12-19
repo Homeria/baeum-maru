@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "../../../components/overlay/useToast";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { useCan } from "../../gate/auth";
 import { listSubjects } from "./api";
 import { SubjectForm } from "./SubjectForm";
@@ -34,7 +35,7 @@ export function SubjectsPage({ termCourseSummary }: SubjectsPageProps = {}) {
   const selected =
     subjects.data?.items.find((subject) => subject.id === selectedId) ?? null;
 
-  const finish = (nextNotice: string) => {
+  const finish = (nextNotice: ToastMessage) => {
     toast.ok(nextNotice);
     setDrawer(null);
   };

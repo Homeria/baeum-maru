@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "../../../components/overlay/useToast";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { useCan } from "../../gate/auth";
 import { listPriorityReasons } from "./api";
 import { PriorityReasonForm } from "./PriorityReasonForm";
@@ -29,7 +30,7 @@ export function PriorityReasonsPage() {
   const selected =
     reasons.data?.items.find((reason) => reason.id === selectedId) ?? null;
 
-  const finish = (nextNotice: string) => {
+  const finish = (nextNotice: ToastMessage) => {
     toast.ok(nextNotice);
     setDrawer(null);
   };

@@ -213,7 +213,7 @@ test("강좌 추가 대화상자에서 요일 묶음·강의실 시간 확인·�
   });
   expect(createCourse).not.toHaveBeenCalled();
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "추가했습니다: 서예",
+    "강좌 추가 서예 · 월·수 10:00~11:00 · 정원 15명",
   );
 });
 
@@ -310,7 +310,7 @@ test("강좌 삭제 확인 대화상자가 동작한다", async () => {
 
   expect(deleteCourse).toHaveBeenCalledWith(100, expect.anything());
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "삭제했습니다: 서예 초급 1반",
+    "강좌 삭제 서예 초급 1반",
   );
 });
 
@@ -700,7 +700,7 @@ test("같은 과목의 여러 강좌를 이어받아 추가하고 줄 간 강의
     ],
   });
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "서예 강좌 2개를 추가했습니다",
+    "강좌 추가 서예 · 2개",
   );
 });
 

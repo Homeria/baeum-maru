@@ -7,8 +7,11 @@ import {
   firstErrorField,
   hasSeveralBuildings,
   lastUsedBuilding,
+  roomCreatedToast,
+  roomDeletedToast,
   roomFormErrorsFrom,
   roomFormValuesFrom,
+  roomUpdatedToast,
   toRoomRequest,
 } from "./roomFormData";
 
@@ -127,5 +130,35 @@ describe("roomFormErrorsFrom", () => {
 describe("firstErrorField", () => {
   test("화면에서 가장 위 칸을 고른다", () => {
     expect(firstErrorField({ floor: "a", building: "b" })).toBe("building");
+  });
+});
+
+describe("강의실 토스트 문구", () => {
+  test("등록·수정·삭제 문구를 규칙대로 만든다", () => {
+    expect(
+      roomCreatedToast({ name: "201호", building: "본관", floor: "2" }),
+    ).toEqual({
+      title: "강의실 등록",
+      detail: "201호(본관 2층)",
+    });
+    expect(
+      roomCreatedToast({ name: "다목적실", building: "별관", floor: "" }),
+    ).toEqual({
+      title: "강의실 등록",
+      detail: "다목적실(별관)",
+    });
+    expect(
+      roomUpdatedToast(
+        { name: "201호", building: "본관", floor: "2" },
+        { name: "201호", building: "별관", floor: "-1" },
+      ),
+    ).toEqual({
+      title: "강의실 수정",
+      detail: "201호 · 건물 본관 → 별관 · 층 2층 → 지하 1층",
+    });
+    expect(roomDeletedToast("201호")).toEqual({
+      title: "강의실 삭제",
+      detail: "201호",
+    });
   });
 });

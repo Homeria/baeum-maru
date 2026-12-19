@@ -5,14 +5,18 @@ import { NO_FORM_ERRORS } from "../../../api/formErrors";
 import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
+import type { ToastMessage } from "../../../lib/toastMessage";
 import { useCan } from "../../gate/auth";
 import { createMember, deleteMember, updateMember } from "./api";
 import { MemberFields } from "./MemberFields";
 import {
   EMPTY_MEMBER_FORM,
   firstErrorField,
+  memberAddedToast,
+  memberDeletedToast,
   memberFormErrorsFrom,
   memberFormValuesFrom,
+  memberUpdatedToast,
   toMemberRequest,
   type MemberField,
   type MemberFormErrors,
@@ -25,9 +29,9 @@ export interface MemberFormProps {
   /** 고칠 회원. 없으면 새 회원 추가. */
   editing?: MemberListItem;
   /** 저장이나 추가를 끝낸 뒤 대화상자를 닫으며 보여 줄 알림을 넘긴다. */
-  onSaved: (notice: string) => void;
+  onSaved: (notice: ToastMessage) => void;
   /** 회원을 삭제한 뒤 대화상자를 닫으며 보여 줄 알림을 넘긴다. */
-  onDeleted?: (notice: string) => void;
+  onDeleted?: (notice: ToastMessage) => void;
   /** 저장하지 않고 대화상자를 닫는다. */
   onClose: () => void;
 }
@@ -41,9 +45,9 @@ export function MemberForm({
 }: MemberFormProps) {
   const formId = useId();
   const queryClient = useQueryClient();
-  const initialValues = editing
-    ? memberFormValuesFrom(editing)
-    : EMPTY_MEMBER_FORM;
+  const [initialValues] = useState<MemberFormValues>(() =>
+    editing ? memberFormValuesFrom(editing) : EMPTY_MEMBER_FORM,
+  );
   const [values, setValues] = useState<MemberFormValues>(() => initialValues);
   const [errors, setErrors] = useState<MemberFormErrors>(NO_FORM_ERRORS);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -74,14 +78,16 @@ export function MemberForm({
     mutationFn: (nextValues: MemberFormValues) => {
       const request = toMemberRequest(nextValues);
       return editing
-        ? updateMember(editing.id, request).then((member) => member.name)
-        : createMember(request).then(() => request.name.trim());
+        ? updateMember(editing.id, request).then(() => undefined)
+        : createMember(request).then(() => undefined);
     },
-    onSuccess: (name) => {
+    onSuccess: (_, nextValues) => {
       void queryClient.invalidateQueries({ queryKey: ["members"] });
       setErrors(NO_FORM_ERRORS);
       onSaved(
-        editing ? `${name}님 정보를 저장했습니다` : `${name}님을 추가했습니다`,
+        editing
+          ? memberUpdatedToast(initialValues, nextValues)
+          : memberAddedToast(nextValues),
       );
     },
     onError: showErrors,
@@ -93,7 +99,9 @@ export function MemberForm({
       setConfirmingDelete(false);
       // 목록만 새로 고침. 삭제한 회원 하나 보기를 다시 받으면 404가 남
       void queryClient.invalidateQueries({ queryKey: ["members", "search"] });
-      (onDeleted ?? onSaved)(`${editing?.name ?? ""}님을 삭제했습니다`);
+      if (editing) {
+        (onDeleted ?? onSaved)(memberDeletedToast(editing));
+      }
     },
     onError: (error) => {
       setConfirmingDelete(false);

@@ -227,9 +227,7 @@ test("과목 탭에서 검색·최근 학기 강좌 수·모달 등록과 닫기
     name: "요가",
     category: null,
   });
-  expect(await screen.findByRole("status")).toHaveTextContent(
-    "등록했습니다: 요가",
-  );
+  expect(await screen.findByRole("status")).toHaveTextContent("과목 등록 요가");
 });
 
 test("강의실 탭에서 이름·건물·층(-표시)·안내를 보여 주고 모달에서 삭제 확인 뒤 지운다", async () => {
@@ -259,7 +257,7 @@ test("강의실 탭에서 이름·건물·층(-표시)·안내를 보여 주고 
 
   expect(deleteRoom).toHaveBeenCalledWith(10, expect.anything());
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "지웠습니다: 201호",
+    "강의실 삭제 201호",
   );
 });
 
@@ -342,7 +340,7 @@ test("강사 탭에서 동명이인을 휴대전화 뒷자리로 구분해 보�
     memo: "도예 전문",
   });
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "등록했습니다: 박강사",
+    "강사 등록 박강사",
   );
 
   // 강좌에서 쓰는 강사를 지우면 오류 문구가 대화상자에 보인다 (BR-I2)
@@ -390,7 +388,10 @@ test("우선 배정 사유를 등록하면 1번 완료 토스트를 띄운다", 
 
   const statusRegion = screen.getByRole("status");
   expect(
-    await within(statusRegion).findByText("등록했습니다: 기초생활수급자"),
+    await within(statusRegion).findByText("우선 배정 사유 등록"),
   ).toBeInTheDocument();
+  expect(statusRegion).toHaveTextContent(
+    "우선 배정 사유 등록 기초생활수급자 · 자리 보장",
+  );
   expect(within(statusRegion).queryByRole("button")).not.toBeInTheDocument();
 });

@@ -8,6 +8,13 @@ import {
   formErrorsFrom,
   type FormErrors,
 } from "../../../api/formErrors";
+import {
+  buildEditToast,
+  joinToastParts,
+  opaqueDiff,
+  valueDiff,
+  type ToastMessage,
+} from "../../../lib/toastMessage";
 
 /** 요일 이름. 번호(1=월 … 7=일)에서 1을 뺀 자리. */
 export const WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"] as const;
@@ -581,4 +588,155 @@ export function firstErrorField(
   fields: Partial<Record<CourseField, string>>,
 ): CourseField | null {
   return firstOf(fields, COURSE_FIELDS);
+}
+
+/** 입력 중인 수업 시간 묶음을 `월·수 10:00~11:00` 모양으로 요약한다. */
+export function scheduleRowsSummary(
+  rows: readonly ScheduleRowValues[],
+): string {
+  const groups = new Map<string, number[]>();
+  for (const row of rows) {
+    const start = normalizeTimeInput(row.start);
+    const end = normalizeTimeInput(row.end);
+    if (start === "" || end === "" || row.weekdays.length === 0) {
+      continue;
+    }
+    const time = `${start}~${end}`;
+    const days = groups.get(time) ?? [];
+    for (const day of row.weekdays) {
+      if (!days.includes(day)) {
+        days.push(day);
+      }
+    }
+    groups.set(time, days);
+  }
+  return [...groups.entries()]
+    .map(
+      ([time, days]) =>
+        `${[...days]
+          .sort((a, b) => a - b)
+          .map(weekdayLabel)
+          .join("·")} ${time}`,
+    )
+    .join(", ");
+}
+
+function canonicalScheduleKey(rows: readonly ScheduleRowValues[]): string {
+  const slots: string[] = [];
+  for (const row of rows) {
+    const start = normalizeTimeInput(row.start);
+    const end = normalizeTimeInput(row.end);
+    const roomId = row.roomId.trim();
+    for (const weekday of row.weekdays) {
+      slots.push(`${weekday}|${start}|${end}|${roomId}`);
+    }
+  }
+  return slots.sort().join(";");
+}
+
+function normalizedIntegerText(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed === "") {
+    return "";
+  }
+  return /^\d+$/.test(trimmed) ? String(Number(trimmed)) : trimmed;
+}
+
+function courseCapacityToastText(
+  takesApplications: boolean,
+  capacity: string,
+): string {
+  if (!takesApplications) {
+    return "자유 수강";
+  }
+  const normalized = normalizedIntegerText(capacity);
+  return normalized === "" ? "" : `정원 ${normalized}명`;
+}
+
+function courseEnrollmentDiffText(
+  takesApplications: boolean,
+  capacity: string,
+): string {
+  if (!takesApplications) {
+    return "자유 수강";
+  }
+  const normalized = normalizedIntegerText(capacity);
+  return normalized === "" ? "" : `${normalized}명`;
+}
+
+/** 강좌 1개 추가 완료 토스트 문구. */
+export function courseAddedToast(
+  subjectName: string,
+  values: Pick<
+    CourseFormValues,
+    "level" | "section" | "takesApplications" | "capacity" | "schedules"
+  >,
+): ToastMessage {
+  const titleName = courseName({
+    subjectName: subjectName.trim(),
+    level: values.level.trim() || null,
+    section: values.section.trim() || null,
+  });
+  return {
+    title: "강좌 추가",
+    detail: joinToastParts([
+      titleName,
+      scheduleRowsSummary(values.schedules),
+      courseCapacityToastText(values.takesApplications, values.capacity),
+    ]),
+  };
+}
+
+/** 강좌 수정 완료 토스트 문구. 폼 초깃값과 저장한 값을 비교한다. */
+export function courseUpdatedToast(
+  before: CourseFormValues,
+  after: CourseFormValues,
+  lookups: {
+    subjectNameById: ReadonlyMap<string, string>;
+    instructorLabelById: ReadonlyMap<string, string>;
+  },
+): ToastMessage {
+  const nameOf = (values: CourseFormValues) =>
+    courseName({
+      subjectName: lookups.subjectNameById.get(values.subjectId) ?? "",
+      level: values.level.trim() || null,
+      section: values.section.trim() || null,
+    });
+  return buildEditToast({
+    title: "강좌 수정",
+    beforeName: nameOf(before),
+    afterName: nameOf(after),
+    changes: [
+      valueDiff(
+        "강좌 번호",
+        normalizedIntegerText(before.number),
+        normalizedIntegerText(after.number),
+      ),
+      valueDiff(
+        "정원",
+        courseEnrollmentDiffText(before.takesApplications, before.capacity),
+        courseEnrollmentDiffText(after.takesApplications, after.capacity),
+      ),
+      valueDiff(
+        "강사",
+        lookups.instructorLabelById.get(before.instructorId) ?? "",
+        lookups.instructorLabelById.get(after.instructorId) ?? "",
+      ),
+      opaqueDiff(
+        "수업 시간",
+        canonicalScheduleKey(before.schedules) !==
+          canonicalScheduleKey(after.schedules),
+      ),
+    ],
+  });
+}
+
+/** 강좌 삭제 완료 토스트 문구. */
+export function courseDeletedToast(
+  course: Pick<CourseResponse, "subjectName" | "level" | "section">,
+): ToastMessage {
+  return {
+    title: "강좌 삭제",
+    detail: courseName(course),
+  };
 }
