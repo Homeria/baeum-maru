@@ -168,6 +168,10 @@
   overflow-wrap: anywhere;
 }
 
+.cardTitle {
+  font-weight: var(--font-weight-bold);
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -218,8 +222,12 @@
   margin: 0;
   min-inline-size: 0;
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-regular);
   line-height: 1.45;
   word-break: keep-all;
   overflow-wrap: anywhere;
+}
+
+.pillTitle {
+  font-weight: var(--font-weight-bold);
 }

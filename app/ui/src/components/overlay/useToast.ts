@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef } from "react";
+import type { ToastMessage } from "../../lib/toastMessage";
 import type {
   CardToastInput,
   CardToastKind,
@@ -7,8 +8,14 @@ import type {
   ToastItem,
 } from "./toastStore";
 
+/** 토스트 문구 입력. 굵은 제목과 설명을 담은 객체로 넘긴다. */
+export type ToastContent = ToastMessage | string;
+
 /** 오류 토스트 단축 함수에 넘길 선택 옵션. */
-export type ToastOptions = Omit<CardToastInput, "kind" | "tone" | "message">;
+export type ToastOptions = Omit<
+  CardToastInput,
+  "kind" | "tone" | "title" | "message"
+>;
 
 /** 직접 닫는 토스트 단축 함수에 넘길 선택 옵션. */
 export interface ManualToastOptions extends ToastOptions {
@@ -18,11 +25,11 @@ export interface ManualToastOptions extends ToastOptions {
 /** 화면에서 토스트를 띄우고 닫는 동작 모음. */
 export interface ToastActions {
   /** 4초 뒤 저절로 닫히는 완료 알약 토스트를 띄운다. */
-  ok: (message: string) => void;
+  ok: (content: ToastContent) => void;
   /** 닫기 버튼을 누를 때까지 남는 카드 토스트를 띄운다. 기본 성격은 `info`. */
-  manual: (message: string, options?: ManualToastOptions) => void;
+  manual: (content: ToastContent, options?: ManualToastOptions) => void;
   /** 닫기 버튼을 누를 때까지 남는 오류 카드 토스트를 띄운다. */
-  error: (message: string, options?: ToastOptions) => void;
+  error: (content: ToastContent, options?: ToastOptions) => void;
   /** `dedupeKey`로 일치하는 닫는 토스트를 닫는다. */
   dismissByKey: (dedupeKey: string) => void;
   /** `prefix`로 시작하는 `dedupeKey` 토스트를 닫는다. `exceptKey`와 일치하면 남긴다. */

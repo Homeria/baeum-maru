@@ -67,6 +67,72 @@ function ToastTrigger() {
   );
 }
 
+test("굵은 한 일(title)과 설명(detail)을 따로 받아 한 문장으로 자연스럽게 이어 그린다", () => {
+  function StructuredTrigger() {
+    const toast = useToast();
+    return (
+      <div>
+        <button
+          type="button"
+          onClick={() =>
+            toast.ok({
+              title: "회원 추가",
+              detail: "홍길동(남) · 1945-11-23 · 14-12345",
+            })
+          }
+        >
+          알약 구조 알림
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            toast.error({
+              title: "신청 실패",
+              detail: "신청할 수 없는 강좌가 있습니다",
+            })
+          }
+        >
+          카드 구조 알림
+        </button>
+        <button
+          type="button"
+          onClick={() => toast.ok({ title: "복구 코드 복사 완료" })}
+        >
+          제목만 알림
+        </button>
+      </div>
+    );
+  }
+
+  render(
+    <ToastProvider>
+      <StructuredTrigger />
+    </ToastProvider>,
+  );
+
+  const statusRegion = screen.getByRole("status");
+  const alertRegion = screen.getByRole("alert");
+
+  fireEvent.click(screen.getByRole("button", { name: "알약 구조 알림" }));
+  expect(statusRegion).toHaveTextContent(
+    "회원 추가 홍길동(남) · 1945-11-23 · 14-12345",
+  );
+  const pillStrong = statusRegion.querySelector("strong");
+  expect(pillStrong).toHaveTextContent("회원 추가");
+  expect(pillStrong?.parentElement?.tagName).toBe("P");
+
+  fireEvent.click(screen.getByRole("button", { name: "제목만 알림" }));
+  expect(statusRegion.textContent?.trim()).toBe("복구 코드 복사 완료");
+
+  fireEvent.click(screen.getByRole("button", { name: "카드 구조 알림" }));
+  expect(alertRegion).toHaveTextContent(
+    "신청 실패 신청할 수 없는 강좌가 있습니다",
+  );
+  const cardStrong = alertRegion.querySelector("strong");
+  expect(cardStrong).toHaveTextContent("신청 실패");
+  expect(cardStrong?.parentElement?.tagName).toBe("P");
+});
+
 test("빈 라이브 영역을 유지하고 완료 알림은 닫기 버튼 없이 4초 뒤 자동으로 닫힌다", () => {
   vi.useFakeTimers();
 

@@ -14,10 +14,12 @@ export type ToastCategory = "default" | "background";
 export interface CardToastInput {
   kind: CardToastKind;
   tone: CardToastTone;
+  /** 굵게 표시할 '한 일'(예: "신청 실패", "대기로 접수"). */
+  title?: string;
   message: string;
   /** 메시지 앞에 붙일 짧은 분류 꼬리표(예: "연결 끊김", "기기 승인 요청"). */
   badge?: string;
-  /** 같은 알림을 제자리 교체할 기준 키. 비우면 종류·성격·꼬리표·문구 조합으로 만든다. */
+  /** 같은 알림을 제자리 교체할 기준 키. 비우면 종류·성격·꼬리표·제목·문구 조합으로 만든다. */
   dedupeKey?: string;
   category?: ToastCategory;
   /** 동작 버튼 문구(예: "확인하기"). */
@@ -30,6 +32,8 @@ export interface CardToastInput {
 
 /** 아래 가운데에 한 번에 하나만 뜨는 완료 알림(알약). */
 export interface AutoToastItem {
+  /** 굵게 표시할 '한 일'(예: "회원 추가"). */
+  title?: string;
   message: string;
   /** 같은 문구가 다시 와도 타이머를 초기화하고 화면 읽기 프로그램이 다시 읽게 하는 번호. */
   revision: number;
@@ -40,6 +44,8 @@ export interface ToastItem {
   id: string;
   kind: CardToastKind;
   tone: CardToastTone;
+  /** 굵게 표시할 '한 일'. */
+  title?: string;
   message: string;
   badge?: string;
   dedupeKey: string;
@@ -67,9 +73,9 @@ export const DEFAULT_TOAST_LAYOUT: ToastLayout = {
 
 /** 중복 제자리 교체 기본 키를 만든다. */
 export function defaultDedupeKey(
-  input: Pick<CardToastInput, "kind" | "tone" | "badge" | "message">,
+  input: Pick<CardToastInput, "kind" | "tone" | "badge" | "title" | "message">,
 ): string {
-  return `${input.kind}:${input.tone}:${input.badge ?? ""}:${input.message}`;
+  return `${input.kind}:${input.tone}:${input.badge ?? ""}:${input.title ?? ""}:${input.message}`;
 }
 
 /**
@@ -89,6 +95,7 @@ export function upsertCardToast(
       ...existing,
       kind: input.kind,
       tone: input.tone,
+      title: input.title,
       message: input.message,
       badge: input.badge,
       category: input.category ?? existing.category,
@@ -109,6 +116,7 @@ export function upsertCardToast(
     id: createId(),
     kind: input.kind,
     tone: input.tone,
+    title: input.title,
     message: input.message,
     badge: input.badge,
     dedupeKey,

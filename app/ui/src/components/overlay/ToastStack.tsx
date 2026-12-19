@@ -163,6 +163,10 @@ export function ToastStack({
                 </span>
               )}
               <p className={styles.message}>
+                {item.title && (
+                  <strong className={styles.cardTitle}>{item.title}</strong>
+                )}
+                {item.title && item.message ? " " : null}
                 {item.message}
                 {item.revision % 2 === 0 && (
                   <span className="visually-hidden">{"\u00A0"}</span>
@@ -233,7 +237,15 @@ export function ToastStack({
               <span className={styles.pillIcon} aria-hidden="true">
                 <ToneIcon tone="ok" />
               </span>
-              <p className={styles.pillMessage}>{autoToast.message}</p>
+              <p className={styles.pillMessage}>
+                {autoToast.title && (
+                  <strong className={styles.pillTitle}>
+                    {autoToast.title}
+                  </strong>
+                )}
+                {autoToast.title && autoToast.message ? " " : null}
+                {autoToast.message}
+              </p>
               {autoToast.revision % 2 === 0 && (
                 <span className="visually-hidden">{"\u00A0"}</span>
               )}

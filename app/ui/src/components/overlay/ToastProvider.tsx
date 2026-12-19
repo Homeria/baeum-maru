@@ -25,9 +25,22 @@ import { ToastStack } from "./ToastStack";
 import {
   ToastContext,
   type ManualToastOptions,
+  type ToastContent,
   type ToastContextValue,
   type ToastOptions,
 } from "./useToast";
+
+function unpackToastContent(content: ToastContent): {
+  title?: string;
+  message: string;
+} {
+  if (typeof content === "string") {
+    return { message: content };
+  }
+  const title = content.title?.trim() || undefined;
+  const message = content.detail?.trim() ?? "";
+  return { title, message };
+}
 
 /** {@link ToastProvider}의 속성. */
 export interface ToastProviderProps {
@@ -58,10 +71,12 @@ export function ToastProvider({ children }: ToastProviderProps) {
   }, []);
 
   const ok = useCallback(
-    (message: string) => {
+    (content: ToastContent) => {
+      const { title, message } = unpackToastContent(content);
       clearAutoTimer();
       autoRevisionRef.current += 1;
       setAutoToast({
+        title,
         message,
         revision: autoRevisionRef.current,
       });
@@ -82,19 +97,24 @@ export function ToastProvider({ children }: ToastProviderProps) {
   }, []);
 
   const manual = useCallback(
-    (message: string, options?: ManualToastOptions) =>
+    (content: ToastContent, options?: ManualToastOptions) => {
+      const { title, message } = unpackToastContent(content);
       showCard({
         ...options,
         kind: "manual",
         tone: options?.tone ?? "info",
+        title,
         message,
-      }),
+      });
+    },
     [showCard],
   );
 
   const error = useCallback(
-    (message: string, options?: ToastOptions) =>
-      showCard({ ...options, kind: "manual", tone: "error", message }),
+    (content: ToastContent, options?: ToastOptions) => {
+      const { title, message } = unpackToastContent(content);
+      showCard({ ...options, kind: "manual", tone: "error", title, message });
+    },
     [showCard],
   );
 

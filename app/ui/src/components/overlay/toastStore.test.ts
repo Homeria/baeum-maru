@@ -51,6 +51,19 @@ describe("toastStore", () => {
     ]);
     expect(first.items[0].revision).toBe(1);
     expect(replaced.items[0].revision).toBe(2);
+
+    // dedupeKey가 없을 때는 제목(title)이 다르면 다른 카드로 취급한다
+    const withTitleA = upsertCardToast(
+      [],
+      { kind: "manual", tone: "error", title: "신청 실패", message: "오류" },
+      createId,
+    );
+    const withTitleB = upsertCardToast(
+      withTitleA.items,
+      { kind: "manual", tone: "error", title: "추첨 실패", message: "오류" },
+      createId,
+    );
+    expect(withTitleB.items).toHaveLength(2);
   });
 
   test("dedupeKey와 id로 원하는 토스트만 지울 수 있다", () => {
