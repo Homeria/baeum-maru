@@ -36,3 +36,11 @@ fn br_n1_length_is_counted_in_chars_not_bytes() {
         SharedMemoError::ContentTooLong
     );
 }
+
+#[test]
+fn debug_output_hides_content() {
+    let content = SharedMemoContent::parse("가짜 내용입니다").unwrap();
+
+    assert_eq!(format!("{content:?}"), "***");
+    assert_eq!(format!("{:?}", Some(&content)), "Some(***)");
+}

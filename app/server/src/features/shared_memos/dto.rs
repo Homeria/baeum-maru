@@ -76,3 +76,18 @@ pub(crate) fn field_name(error: &SharedMemoError) -> &'static str {
         SharedMemoError::EmptyContent | SharedMemoError::ContentTooLong => "content",
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn request_debug_hides_content() {
+        let request = SharedMemoRequest {
+            content: "가짜 내용입니다".to_owned(),
+        };
+
+        assert!(!format!("{request:?}").contains("가짜 내용입니다"));
+        assert!(!format!("{request:#?}").contains("가짜 내용입니다"));
+    }
+}

@@ -5,9 +5,16 @@ use crate::shared::required_text;
 
 /// 공용 메모 내용(BR-N1). 1~500자이고 앞뒤 공백은 지운다. 줄바꿈은 그대로 둔다.
 ///
-/// 회원 정보가 잘못 적힐 수 있어 부르는 쪽이 [`crate::Personal`]로 감싸 로그에 찍히지 않게 한다.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// 회원 정보가 잘못 적힐 수 있어 `Debug`는 내용을 `***`로 가린다([`crate::Personal`]과 같다).
+/// 어디서 `{:?}`로 찍어도 내용이 로그에 나오지 않는다.
+#[derive(Clone, PartialEq, Eq)]
 pub struct SharedMemoContent(String);
+
+impl std::fmt::Debug for SharedMemoContent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("***")
+    }
+}
 
 impl SharedMemoContent {
     /// 가장 긴 글자 수.
