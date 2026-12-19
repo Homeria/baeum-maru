@@ -1,3 +1,4 @@
+import { useRef, type MouseEvent } from "react";
 import { Button } from "../ui/Button";
 import styles from "./StatusBand.module.css";
 
@@ -33,9 +34,56 @@ export function StatusBandList({
   items,
   floating = false,
 }: StatusBandListProps) {
+  const bandRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
   if (items.length === 0) {
     return null;
   }
+
+  const handleDismiss = (
+    item: StatusBandItem,
+    index: number,
+    event: MouseEvent<HTMLButtonElement>,
+  ) => {
+    const band = bandRefs.current.get(item.id);
+    const keyboardClose =
+      event.detail === 0 && (band?.contains(document.activeElement) ?? false);
+    const nextBandId = keyboardClose
+      ? (items
+          .slice(index + 1)
+          .find((candidate) =>
+            Boolean(
+              (candidate.actionLabel && candidate.onAction) ||
+              candidate.onDismiss,
+            ),
+          )?.id ?? null)
+      : null;
+
+    item.onDismiss?.();
+
+    if (keyboardClose) {
+      queueMicrotask(() => {
+        if (nextBandId !== null) {
+          const nextButton = bandRefs.current
+            .get(nextBandId)
+            ?.querySelector<HTMLButtonElement>("button");
+          if (nextButton) {
+            nextButton.focus();
+            return;
+          }
+        }
+        const heading = document.querySelector<HTMLElement>(
+          "h1[tabindex], header h1, h1",
+        );
+        if (heading) {
+          if (!heading.hasAttribute("tabindex")) {
+            heading.tabIndex = -1;
+          }
+          heading.focus();
+        }
+      });
+    }
+  };
 
   return (
     <div
@@ -43,9 +91,16 @@ export function StatusBandList({
         .filter(Boolean)
         .join(" ")}
     >
-      {items.map((item) => (
+      {items.map((item, index) => (
         <div
           key={item.id}
+          ref={(node) => {
+            if (node) {
+              bandRefs.current.set(item.id, node);
+            } else {
+              bandRefs.current.delete(item.id);
+            }
+          }}
           role={item.tone === "error" ? "alert" : "status"}
           className={[styles.band, styles[item.tone]].join(" ")}
         >
@@ -61,7 +116,11 @@ export function StatusBandList({
                 </Button>
               )}
               {item.onDismiss && (
-                <Button size="sm" variant="secondary" onClick={item.onDismiss}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={(event) => handleDismiss(item, index, event)}
+                >
                   닫기
                 </Button>
               )}

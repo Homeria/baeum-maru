@@ -135,11 +135,26 @@ export function useIntakeSubmit({
       const next = intakeFormErrorsFrom(failure);
       onErrors({ fields: next.fields, form: null });
       if (next.form !== null) {
+        const rejectedByServer =
+          failure instanceof HostError &&
+          failure.status >= 400 &&
+          failure.status < 500;
         toast.modal(
           failureModal("신규 접수 실패", next.form, {
             subject: withParen(member.name, member.memberNo),
+            note: rejectedByServer
+              ? undefined
+              : "저장됐는지 확인하지 못했습니다. 회원 목록을 확인한 뒤 다시 해 주세요.",
           }),
         );
+        if (!rejectedByServer) {
+          void queryClient.invalidateQueries({ queryKey: ["members"] });
+          if (termId !== null) {
+            void queryClient.invalidateQueries({
+              queryKey: ["course-statuses", termId],
+            });
+          }
+        }
       }
       const field = firstErrorField(next.fields);
       if (field) {

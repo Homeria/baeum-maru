@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { HostError } from "../../../api/client";
@@ -559,4 +559,44 @@ test("신규 접수에서 예상 대기와 동시 마감 대기가 섞여도 모
   await user.click(within(waitModal).getByRole("button", { name: "확인" }));
   // 모달이 한 번만 떴으므로 확인 뒤 남아 있는 알림 모달이 없다
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+});
+
+test("신규 접수에서 응답을 받지 못하거나 5xx 오류가 나면 확인 안내를 띄우고 회원 목록을 다시 받는다", async () => {
+  const user = userEvent.setup();
+  vi.mocked(submitIntake).mockRejectedValueOnce(
+    new HostError(502, "호스트가 요청을 처리하지 못했습니다 (502)"),
+  );
+
+  renderPage("admin");
+  await user.type(await screen.findByLabelText(/회원번호/), "M042");
+  await user.type(screen.getByLabelText(/이름/), "오응답");
+  await user.type(screen.getByLabelText(/연락처/), "01055556666");
+  await user.click(
+    await screen.findByRole("button", { name: /1번째 강좌 고르기/ }),
+  );
+  await user.click(screen.getByRole("button", { name: /서예 초급 1반/ }));
+
+  // 중복 확인 검색이 한 번 돈 뒤의 호출 횟수를 기준으로 잡는다
+  await waitFor(() => expect(vi.mocked(searchMembers)).toHaveBeenCalled());
+  const memberCallsBefore = vi.mocked(searchMembers).mock.calls.length;
+
+  await user.click(
+    screen.getByRole("button", { name: "회원 등록하고 신청하기" }),
+  );
+
+  const errorModal = await screen.findByRole("alertdialog", {
+    name: "신규 접수 실패",
+  });
+  expect(within(errorModal).getByText("오응답(M042)")).toBeInTheDocument();
+  expect(
+    within(errorModal).getByText(
+      "저장됐는지 확인하지 못했습니다. 회원 목록을 확인한 뒤 다시 해 주세요.",
+    ),
+  ).toBeInTheDocument();
+  await waitFor(() =>
+    expect(vi.mocked(searchMembers).mock.calls.length).toBeGreaterThan(
+      memberCallsBefore,
+    ),
+  );
+  await user.click(within(errorModal).getByRole("button", { name: "확인" }));
 });

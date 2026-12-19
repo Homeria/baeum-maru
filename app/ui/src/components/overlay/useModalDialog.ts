@@ -1,5 +1,124 @@
 import { useEffect, useRef, type PointerEvent, type RefObject } from "react";
 
+const FOCUS_HISTORY_LIMIT = 16;
+const FOCUSABLE_CONTROL_SELECTOR =
+  "button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])";
+
+// 저장 중 버튼이 잠시 disabled가 되면 브라우저가 초점을 body로 옮기므로,
+// 직전에 초점이 있던 컨트롤을 기억해 모달이 닫힐 때 하던 자리로 돌려준다.
+const recentFocusHistory: HTMLElement[] = [];
+let focusTrackerInstalled = false;
+
+function recordRecentFocus(element: HTMLElement | null) {
+  if (
+    !element ||
+    element === document.body ||
+    element === document.documentElement
+  ) {
+    return;
+  }
+  const existingIndex = recentFocusHistory.indexOf(element);
+  if (existingIndex !== -1) {
+    recentFocusHistory.splice(existingIndex, 1);
+  }
+  recentFocusHistory.push(element);
+  if (recentFocusHistory.length > FOCUS_HISTORY_LIMIT) {
+    recentFocusHistory.shift();
+  }
+}
+
+function ensureFocusTracker() {
+  if (focusTrackerInstalled || typeof document === "undefined") {
+    return;
+  }
+  focusTrackerInstalled = true;
+  document.addEventListener(
+    "focusin",
+    (event) => {
+      if (event.target instanceof HTMLElement) {
+        recordRecentFocus(event.target);
+      }
+    },
+    true,
+  );
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (!(event.target instanceof Element)) {
+        return;
+      }
+      const control = event.target.closest<HTMLElement>(
+        FOCUSABLE_CONTROL_SELECTOR,
+      );
+      if (
+        control &&
+        !("disabled" in control && (control as HTMLButtonElement).disabled)
+      ) {
+        recordRecentFocus(control);
+      }
+    },
+    true,
+  );
+}
+
+ensureFocusTracker();
+
+function isFocusableElement(element: HTMLElement): boolean {
+  if (
+    !element.isConnected ||
+    element === document.body ||
+    element === document.documentElement
+  ) {
+    return false;
+  }
+  if (element.closest("[inert]") !== null) {
+    return false;
+  }
+  if ("disabled" in element && (element as HTMLButtonElement).disabled) {
+    return false;
+  }
+  return true;
+}
+
+function findRecentConnected(
+  excludeDialog: HTMLDialogElement,
+): HTMLElement | null {
+  for (let i = recentFocusHistory.length - 1; i >= 0; i -= 1) {
+    const candidate = recentFocusHistory[i];
+    if (!candidate.isConnected) {
+      recentFocusHistory.splice(i, 1);
+      continue;
+    }
+    if (excludeDialog.contains(candidate)) {
+      continue;
+    }
+    // 모달이 열리는 시점에는 저장 중이라 버튼이 아직 disabled일 수 있으므로 연결만 확인한다
+    if (candidate.closest("[inert]") === null) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function findRecentFocusable(
+  excludeDialog: HTMLDialogElement,
+): HTMLElement | null {
+  for (let i = recentFocusHistory.length - 1; i >= 0; i -= 1) {
+    const candidate = recentFocusHistory[i];
+    if (!candidate.isConnected) {
+      recentFocusHistory.splice(i, 1);
+      continue;
+    }
+    if (excludeDialog.contains(candidate)) {
+      continue;
+    }
+    if (isFocusableElement(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 function isOutsideRect(
   dialog: HTMLDialogElement,
   clientX: number,
@@ -51,10 +170,13 @@ export function useModalDialog({
       return;
     }
 
-    const previousFocus =
-      document.activeElement instanceof HTMLElement
+    const activeElement =
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement !== document.body &&
+      document.activeElement !== document.documentElement
         ? document.activeElement
         : null;
+    const previousFocus = activeElement ?? findRecentConnected(dialog);
 
     if (!dialog.open) {
       dialog.showModal();
@@ -70,14 +192,18 @@ export function useModalDialog({
           closingProgrammaticallyRef.current = false;
         }
       }
-      if (previousFocus?.isConnected) {
+      const restoreTarget =
+        previousFocus && isFocusableElement(previousFocus)
+          ? previousFocus
+          : findRecentFocusable(dialog);
+      if (restoreTarget) {
         const active = document.activeElement;
         if (
           active === null ||
           active === document.body ||
           dialog.contains(active)
         ) {
-          previousFocus.focus();
+          restoreTarget.focus();
         }
       }
     };

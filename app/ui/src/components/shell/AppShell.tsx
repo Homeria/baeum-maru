@@ -273,7 +273,9 @@ export function AppShell<K extends string>({
                 <SidebarToggleIcon direction="expand" />
               </button>
             )}
-            <h1 className={styles.pageTitle}>{pageTitle}</h1>
+            <h1 className={styles.pageTitle} tabIndex={-1}>
+              {pageTitle}
+            </h1>
             {headerStatus && (
               <div className={styles.headerStatus}>{headerStatus}</div>
             )}

@@ -40,36 +40,52 @@ export interface ToastProviderProps {
  */
 export function ToastProvider({ children }: ToastProviderProps) {
   const [autoToast, setAutoToast] = useState<AutoToastItem | null>(null);
-  const [modalState, setModalState] = useState<{
-    item: NoticeModalItem;
-    revision: number;
-  } | null>(null);
+  const [modalQueue, setModalQueue] = useState<
+    readonly { item: NoticeModalItem; revision: number }[]
+  >([]);
   const [layout, setLayout] = useState<ToastLayout>(DEFAULT_TOAST_LAYOUT);
 
   const autoRevisionRef = useRef(0);
   const modalRevisionRef = useRef(0);
   const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const enterHeldRef = useRef(false);
+  const suppressEnterUntilReleaseRef = useRef(false);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Enter") {
-        enterHeldRef.current = true;
+      if (event.key !== "Enter") {
+        return;
+      }
+      enterHeldRef.current = true;
+      if (suppressEnterUntilReleaseRef.current) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    const handleKeyPress = (event: KeyboardEvent) => {
+      if (event.key === "Enter" && suppressEnterUntilReleaseRef.current) {
+        event.preventDefault();
+        event.stopPropagation();
       }
     };
     const handleKeyUp = (event: KeyboardEvent) => {
-      if (event.key === "Enter") {
-        enterHeldRef.current = false;
+      if (event.key !== "Enter") {
+        return;
       }
+      enterHeldRef.current = false;
+      suppressEnterUntilReleaseRef.current = false;
     };
     const handleBlur = () => {
       enterHeldRef.current = false;
+      suppressEnterUntilReleaseRef.current = false;
     };
     window.addEventListener("keydown", handleKeyDown, true);
+    window.addEventListener("keypress", handleKeyPress, true);
     window.addEventListener("keyup", handleKeyUp, true);
     window.addEventListener("blur", handleBlur);
     return () => {
       window.removeEventListener("keydown", handleKeyDown, true);
+      window.removeEventListener("keypress", handleKeyPress, true);
       window.removeEventListener("keyup", handleKeyUp, true);
       window.removeEventListener("blur", handleBlur);
     };
@@ -102,13 +118,14 @@ export function ToastProvider({ children }: ToastProviderProps) {
 
   const modal = useCallback((item: NoticeModalItem) => {
     modalRevisionRef.current += 1;
-    setModalState({ item, revision: modalRevisionRef.current });
+    const entry = { item, revision: modalRevisionRef.current };
+    setModalQueue((prev) => [...prev, entry]);
   }, []);
 
   const clearAll = useCallback(() => {
     clearAutoTimer();
     setAutoToast(null);
-    setModalState(null);
+    setModalQueue((prev) => (prev.length === 0 ? prev : []));
   }, [clearAutoTimer]);
 
   const setAudienceMode = useCallback((audienceMode: boolean) => {
@@ -130,17 +147,20 @@ export function ToastProvider({ children }: ToastProviderProps) {
   );
 
   const handleCloseModal = useCallback(() => {
-    setModalState(null);
+    setModalQueue((prev) => prev.slice(1));
   }, []);
+
+  const currentModal = modalQueue[0] ?? null;
 
   return (
     <ToastContext.Provider value={contextValue}>
       {children}
       <ToastStack autoToast={autoToast} layout={layout} />
       <NoticeModal
-        item={modalState?.item ?? null}
-        revision={modalState?.revision ?? 0}
+        item={currentModal?.item ?? null}
+        revision={currentModal?.revision ?? 0}
         enterHeldRef={enterHeldRef}
+        suppressEnterUntilReleaseRef={suppressEnterUntilReleaseRef}
         onClose={handleCloseModal}
       />
     </ToastContext.Provider>

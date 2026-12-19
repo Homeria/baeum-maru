@@ -1,7 +1,13 @@
-import { useState } from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { useRef, useState } from "react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { NoticeModalItem } from "../../lib/toastMessage";
 import { ModalDialog } from "./ModalDialog";
 import { ToastProvider } from "./ToastProvider";
@@ -216,4 +222,256 @@ test("Esc로 닫히고, 다른 모달이 열려 있어도 겹쳐 뜬 뒤 원래 
   ).not.toBeInTheDocument();
   expect(screen.getByRole("dialog", { name: "삭제 확인" })).toBeInTheDocument();
   expect(innerAction).toHaveFocus();
+});
+
+test("모달이 떠 있을 때 다음 모달이 오면 덮지 않고 줄을 세워 차례대로 보여 주고, clearAll은 줄까지 모두 비운다", async () => {
+  const user = userEvent.setup();
+
+  function QueueHarness() {
+    const toast = useToast();
+    return (
+      <div>
+        <button
+          type="button"
+          onClick={() => {
+            toast.modal({
+              tone: "info",
+              title: "대기로 접수",
+              subject: "더미회원1",
+              items: [{ course: "요가 초급", value: "대기 3번째" }],
+            });
+            toast.modal({
+              tone: "error",
+              title: "신청 실패",
+              subject: "더미회원2",
+              callout: "호스트에 연결하지 못했습니다",
+            });
+          }}
+        >
+          둘 연속 띄우기
+        </button>
+        <button type="button" onClick={() => toast.clearAll()}>
+          전부 비우기
+        </button>
+      </div>
+    );
+  }
+
+  render(
+    <ToastProvider>
+      <QueueHarness />
+    </ToastProvider>,
+  );
+
+  await user.click(screen.getByRole("button", { name: "둘 연속 띄우기" }));
+  // 첫 번째 모달이 덮이지 않고 먼저 보인다
+  const first = screen.getByRole("alertdialog", { name: "대기로 접수" });
+  expect(within(first).getByText("대기 3번째")).toBeInTheDocument();
+
+  // 첫 번째를 닫으면 두 번째 모달이 이어서 보인다
+  await user.click(within(first).getByRole("button", { name: "확인" }));
+  const second = screen.getByRole("alertdialog", { name: "신청 실패" });
+  expect(within(second).getByText("더미회원2")).toBeInTheDocument();
+  await user.click(within(second).getByRole("button", { name: "확인" }));
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+
+  // 줄에 쌓인 상태에서 clearAll을 부르면 현재 모달과 대기 줄이 모두 비워진다
+  await user.click(screen.getByRole("button", { name: "둘 연속 띄우기" }));
+  expect(
+    screen.getByRole("alertdialog", { name: "대기로 접수" }),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "전부 비우기" }));
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+});
+
+test("확인을 Enter로 길게 눌러 닫아도 뗄 때까지 반복 입력이 뒤 화면이나 다음 모달에 닿지 않는다", () => {
+  const onRepeatEnter = vi.fn();
+
+  function LongEnterHarness() {
+    const toast = useToast();
+    return (
+      <div>
+        <button
+          type="button"
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.defaultPrevented) {
+              onRepeatEnter();
+            }
+          }}
+          onClick={() => {
+            toast.modal({
+              tone: "info",
+              title: "첫 모달",
+              callout: "첫 번째 안내",
+            });
+            toast.modal({
+              tone: "error",
+              title: "둘째 모달",
+              callout: "두 번째 안내",
+            });
+          }}
+        >
+          저장 버튼
+        </button>
+      </div>
+    );
+  }
+
+  render(
+    <ToastProvider>
+      <LongEnterHarness />
+    </ToastProvider>,
+  );
+
+  const saveButton = screen.getByRole("button", { name: "저장 버튼" });
+  saveButton.focus();
+  fireEvent.click(saveButton);
+
+  // 첫 모달을 Enter down으로 닫은 뒤, 떼기 전 반복 Enter는 둘째 모달을 닫지 못한다
+  const firstOk = within(
+    screen.getByRole("alertdialog", { name: "첫 모달" }),
+  ).getByRole("button", { name: "확인" });
+  fireEvent.keyDown(firstOk, { key: "Enter" });
+  const secondDialog = screen.getByRole("alertdialog", { name: "둘째 모달" });
+  const secondOk = within(secondDialog).getByRole("button", { name: "확인" });
+  fireEvent.keyDown(secondOk, { key: "Enter", repeat: true });
+  expect(
+    screen.getByRole("alertdialog", { name: "둘째 모달" }),
+  ).toBeInTheDocument();
+
+  // Enter를 뗀 뒤 다시 누르면 둘째 모달이 닫히고, 떼기 전 반복 Enter는 뒤 저장 버튼에 닿지 않는다
+  fireEvent.keyUp(secondOk, { key: "Enter" });
+  fireEvent.keyDown(secondOk, { key: "Enter" });
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(saveButton).toHaveFocus();
+
+  const repeatEvent = new KeyboardEvent("keydown", {
+    key: "Enter",
+    repeat: true,
+    bubbles: true,
+    cancelable: true,
+  });
+  saveButton.dispatchEvent(repeatEvent);
+  expect(repeatEvent.defaultPrevented).toBe(true);
+  expect(onRepeatEnter).not.toHaveBeenCalled();
+
+  // Enter를 떼면 뒤 화면의 새 Enter는 정상 동작한다
+  fireEvent.keyUp(saveButton, { key: "Enter" });
+  fireEvent.keyDown(saveButton, { key: "Enter" });
+  expect(onRepeatEnter).toHaveBeenCalledTimes(1);
+});
+
+test("저장 중 버튼이 비활성화돼 초점을 잃었더라도 실패 모달을 닫으면 하던 자리(신청 버튼)로 초점이 돌아간다", async () => {
+  const user = userEvent.setup();
+
+  function AsyncDisableHarness() {
+    const toast = useToast();
+    const [saving, setSaving] = useState(false);
+    const [ruleOpen, setRuleOpen] = useState(false);
+    const submitRef = useRef<HTMLButtonElement>(null);
+    const overrideRef = useRef<HTMLButtonElement>(null);
+
+    const runDirectFail = () => {
+      // 실제 브라우저는 버튼이 disabled가 되는 순간 초점을 BODY로 옮긴다
+      setSaving(true);
+      submitRef.current?.blur();
+      setTimeout(() => {
+        setSaving(false);
+        toast.modal({
+          tone: "error",
+          title: "신청 실패",
+          subject: "더미회원1",
+          callout: "호스트에 연결하지 못했습니다",
+        });
+      }, 20);
+    };
+
+    const openRuleAfterDisable = () => {
+      setSaving(true);
+      submitRef.current?.blur();
+      setTimeout(() => {
+        setSaving(false);
+        setRuleOpen(true);
+      }, 20);
+    };
+
+    const runOverrideFail = () => {
+      setSaving(true);
+      overrideRef.current?.blur();
+      setTimeout(() => {
+        setSaving(false);
+        setRuleOpen(false);
+        toast.modal({
+          tone: "error",
+          title: "신청 실패",
+          subject: "더미회원1",
+          callout: "호스트에 연결하지 못했습니다",
+        });
+      }, 20);
+    };
+
+    return (
+      <div>
+        <button
+          ref={submitRef}
+          type="button"
+          disabled={saving}
+          onClick={runDirectFail}
+        >
+          선택한 강좌 신청하기
+        </button>
+        <button type="button" disabled={saving} onClick={openRuleAfterDisable}>
+          규칙 위반 신청
+        </button>
+        <ModalDialog
+          open={ruleOpen}
+          title="신청 규칙 예외 확인"
+          busy={saving}
+          onClose={() => setRuleOpen(false)}
+          footer={
+            <button
+              ref={overrideRef}
+              type="button"
+              disabled={saving}
+              onClick={runOverrideFail}
+            >
+              예외로 신청하기
+            </button>
+          }
+        >
+          <p>규칙 예외 사유</p>
+        </ModalDialog>
+      </div>
+    );
+  }
+
+  render(
+    <ToastProvider>
+      <AsyncDisableHarness />
+    </ToastProvider>,
+  );
+
+  // 1) 신청 버튼이 저장 중 disabled로 초점을 잃은 뒤 실패 모달 -> 닫으면 신청 버튼으로 초점 복귀
+  const applyButton = screen.getByRole("button", {
+    name: "선택한 강좌 신청하기",
+  });
+  await user.click(applyButton);
+  const failModal1 = await screen.findByRole("alertdialog", {
+    name: "신청 실패",
+  });
+  await user.click(within(failModal1).getByRole("button", { name: "확인" }));
+  expect(applyButton).toHaveFocus();
+
+  // 2) 규칙 위반 창에서 '예외로 신청하기'가 비활성화 후 실패 -> 닫으면 원래 버튼으로 초점 복귀
+  const ruleTrigger = screen.getByRole("button", { name: "규칙 위반 신청" });
+  await user.click(ruleTrigger);
+  const overrideBtn = await screen.findByRole("button", {
+    name: "예외로 신청하기",
+  });
+  await user.click(overrideBtn);
+  const failModal2 = await screen.findByRole("alertdialog", {
+    name: "신청 실패",
+  });
+  await user.click(within(failModal2).getByRole("button", { name: "확인" }));
+  await waitFor(() => expect(ruleTrigger).toHaveFocus());
 });

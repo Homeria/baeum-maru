@@ -87,10 +87,12 @@ function ModalToneIcon({ tone }: { tone: NoticeModalTone }) {
 export interface NoticeModalProps {
   /** 띄울 알림 모달 내용. `null`이면 닫힌 상태다. */
   item: NoticeModalItem | null;
-  /** 같은 모달이 새로 열릴 때 갱신되는 일련번호. */
+  /** 같은 모달이나 다음 대기 모달이 열릴 때 갱신되는 일련번호. */
   revision?: number;
   /** 모달이 열릴 시점에 Enter 키가 이미 눌려 있는지 추적하는 참조. */
   enterHeldRef?: RefObject<boolean>;
+  /** Enter로 모달을 닫은 뒤 키를 뗄 때까지 반복 입력을 막기 위한 참조. */
+  suppressEnterUntilReleaseRef?: { current: boolean };
   /** 확인 버튼, Enter, Esc로 닫을 때 호출된다. */
   onClose: () => void;
 }
@@ -99,12 +101,14 @@ export interface NoticeModalProps {
  * 직원이 읽고 넘어가야 하는 가운데 알림 모달(대기 순번, 추첨 취소, 저장 실패 등).
  *
  * 네이티브 `<dialog>`의 `showModal()`로 띄워 이미 열린 대화상자 위에도 안전하게 겹치며,
- * 닫히면 원래 초점으로 돌아간다. 저장할 때 누르고 있던 Enter로는 바로 닫히지 않는다.
+ * 닫히면 원래 초점으로 돌아간다. 저장할 때 누르고 있던 Enter로는 바로 닫히지 않고,
+ * 닫을 때 길게 누른 Enter도 뗄 때까지 뒤 화면이나 다음 모달로 새지 않는다.
  */
 export function NoticeModal({
   item,
   revision = 0,
   enterHeldRef,
+  suppressEnterUntilReleaseRef,
   onClose,
 }: NoticeModalProps) {
   const open = item !== null;
@@ -119,6 +123,7 @@ export function NoticeModal({
       return;
     }
     waitingEnterReleaseRef.current = Boolean(enterHeldRef?.current);
+    okButtonRef.current?.focus();
 
     const handleKeyUp = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Enter") {
@@ -158,6 +163,10 @@ export function NoticeModal({
       return;
     }
     event.preventDefault();
+    event.stopPropagation();
+    if (suppressEnterUntilReleaseRef) {
+      suppressEnterUntilReleaseRef.current = true;
+    }
     onClose();
   };
 
