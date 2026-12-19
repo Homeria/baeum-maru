@@ -22,6 +22,8 @@ const ACTIONS: readonly Action[] = [
   "viewAccessLog",
   "manageBackups",
   "manageDevices",
+  "writeSharedMemos",
+  "deleteAnySharedMemo",
 ];
 
 /** 역할마다 할 수 있는 일. 업무 규칙의 역할별 표와 같다. */
@@ -40,8 +42,9 @@ const ALLOWED: Record<RoleCode, readonly Action[]> = {
     "recordWithdrawals",
     "exportRawRoster",
     "exportAttendanceSheet",
+    "writeSharedMemos",
   ],
-  temp_staff: ["view", "editMembers", "takeApplications"],
+  temp_staff: ["view", "editMembers", "takeApplications", "writeSharedMemos"],
   read_only: ["view"],
 };
 
