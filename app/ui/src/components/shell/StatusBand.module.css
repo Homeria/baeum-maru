@@ -1,0 +1,72 @@
+.list {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 공개 참관 모드는 전체 화면 덮개(z-index: 40)라서, 연결 끊김 띠만 그 위에 띄운다 */
+.floating {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 45;
+}
+
+.band {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 7px var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+  color: var(--color-text);
+}
+
+.info {
+  background: var(--color-primary-bg);
+}
+
+.error {
+  background: var(--color-bad-bg);
+}
+
+.text {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin: 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  font-weight: var(--font-weight-bold);
+  margin-inline-end: var(--space-2);
+}
+
+.info .label {
+  color: var(--color-primary);
+}
+
+.error .label {
+  color: var(--color-bad);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+@media (max-height: 720px) {
+  .band {
+    padding: 7px var(--space-4);
+  }
+}
+
+@media (min-width: 1600px) and (min-height: 860px) {
+  .band {
+    padding: 8px var(--space-6);
+  }
+}

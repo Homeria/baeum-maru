@@ -7,7 +7,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { ToastMessage } from "../../lib/toastMessage";
+import type { NoticeModalItem, ToastMessage } from "../../lib/toastMessage";
+import { NoticeModal } from "./NoticeModal";
 import {
   DEFAULT_TOAST_LAYOUT,
   TOAST_AUTO_DISMISS_MS,
@@ -15,8 +16,6 @@ import {
   removeToastByKey,
   removeToastsByKeyPrefix,
   upsertCardToast,
-  upsertGlobalToastItem,
-  visibleToasts,
   type AutoToastItem,
   type CardToastInput,
   type ToastItem,
@@ -52,13 +51,42 @@ export interface ToastProviderProps {
  */
 export function ToastProvider({ children }: ToastProviderProps) {
   const [autoToast, setAutoToast] = useState<AutoToastItem | null>(null);
+  const [modalState, setModalState] = useState<{
+    item: NoticeModalItem;
+    revision: number;
+  } | null>(null);
   const [cards, setCards] = useState<ToastItem[]>([]);
-  const [globalCards, setGlobalCards] = useState<ToastItem[]>([]);
   const [layout, setLayout] = useState<ToastLayout>(DEFAULT_TOAST_LAYOUT);
 
   const nextIdRef = useRef(1);
   const autoRevisionRef = useRef(0);
+  const modalRevisionRef = useRef(0);
   const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const enterHeldRef = useRef(false);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Enter") {
+        enterHeldRef.current = true;
+      }
+    };
+    const handleKeyUp = (event: KeyboardEvent) => {
+      if (event.key === "Enter") {
+        enterHeldRef.current = false;
+      }
+    };
+    const handleBlur = () => {
+      enterHeldRef.current = false;
+    };
+    window.addEventListener("keydown", handleKeyDown, true);
+    window.addEventListener("keyup", handleKeyUp, true);
+    window.addEventListener("blur", handleBlur);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown, true);
+      window.removeEventListener("keyup", handleKeyUp, true);
+      window.removeEventListener("blur", handleBlur);
+    };
+  }, []);
 
   const clearAutoTimer = useCallback(() => {
     if (autoTimerRef.current !== null) {
@@ -84,6 +112,11 @@ export function ToastProvider({ children }: ToastProviderProps) {
     },
     [clearAutoTimer],
   );
+
+  const modal = useCallback((item: NoticeModalItem) => {
+    modalRevisionRef.current += 1;
+    setModalState({ item, revision: modalRevisionRef.current });
+  }, []);
 
   const showCard = useCallback((input: CardToastInput) => {
     setCards(
@@ -129,30 +162,13 @@ export function ToastProvider({ children }: ToastProviderProps) {
   const clearAll = useCallback(() => {
     clearAutoTimer();
     setAutoToast(null);
+    setModalState(null);
     setCards((prev) => (prev.length === 0 ? prev : []));
   }, [clearAutoTimer]);
-
-  const upsertGlobal = useCallback((item: ToastItem) => {
-    setGlobalCards((prev) => upsertGlobalToastItem(prev, item));
-  }, []);
-
-  const removeGlobal = useCallback((id: string) => {
-    setGlobalCards((prev) =>
-      prev.some((item) => item.id === id)
-        ? prev.filter((item) => item.id !== id)
-        : prev,
-    );
-  }, []);
 
   const setAudienceMode = useCallback((audienceMode: boolean) => {
     setLayout((prev) =>
       prev.audienceMode === audienceMode ? prev : { ...prev, audienceMode },
-    );
-  }, []);
-
-  const setSidebarOpen = useCallback((sidebarOpen: boolean) => {
-    setLayout((prev) =>
-      prev.sidebarOpen === sidebarOpen ? prev : { ...prev, sidebarOpen },
     );
   }, []);
 
@@ -161,40 +177,33 @@ export function ToastProvider({ children }: ToastProviderProps) {
   const contextValue = useMemo<ToastContextValue>(
     () => ({
       ok,
+      modal,
       manual,
       error,
       dismissByKey,
       dismissByKeyPrefix,
       clearAll,
-      upsertGlobal,
-      removeGlobal,
       setAudienceMode,
-      setSidebarOpen,
     }),
     [
       ok,
+      modal,
       manual,
       error,
       dismissByKey,
       dismissByKeyPrefix,
       clearAll,
-      upsertGlobal,
-      removeGlobal,
       setAudienceMode,
-      setSidebarOpen,
     ],
-  );
-
-  const shownCards = useMemo(
-    () => visibleToasts(globalCards, cards, layout),
-    [globalCards, cards, layout],
   );
 
   const handleDismissCard = useCallback((item: ToastItem) => {
     item.onDismiss?.();
-    if (!item.dedupeKey.startsWith("global:")) {
-      setCards((prev) => removeToastById(prev, item.id));
-    }
+    setCards((prev) => removeToastById(prev, item.id));
+  }, []);
+
+  const handleCloseModal = useCallback(() => {
+    setModalState(null);
   }, []);
 
   return (
@@ -202,9 +211,15 @@ export function ToastProvider({ children }: ToastProviderProps) {
       {children}
       <ToastStack
         autoToast={autoToast}
-        items={shownCards}
+        items={cards}
         layout={layout}
         onDismiss={handleDismissCard}
+      />
+      <NoticeModal
+        item={modalState?.item ?? null}
+        revision={modalState?.revision ?? 0}
+        enterHeldRef={enterHeldRef}
+        onClose={handleCloseModal}
       />
     </ToastContext.Provider>
   );
@@ -212,16 +227,16 @@ export function ToastProvider({ children }: ToastProviderProps) {
 
 /** {@link ToastScope}의 속성. */
 export interface ToastScopeProps {
-  /** 이 범위 안에서 새 토스트를 띄워도 되는지 즉시 검사한다. `false`면 새 토스트를 무시한다. */
+  /** 이 범위 안에서 새 토스트와 알림 모달을 띄워도 되는지 즉시 검사한다. `false`면 무시한다. */
   canShow: () => boolean;
   children: ReactNode;
 }
 
 /**
- * 하위 화면에서 새 토스트를 띄울 조건을 거는 범위 래퍼.
+ * 하위 화면에서 새 토스트와 알림 모달을 띄울 조건을 거는 범위 래퍼.
  *
- * 로그아웃·세션 만료 뒤 늦게 도착한 작업 화면의 성공·실패 응답이 로그인 화면에 토스트를
- * 띄우지 못하게 막을 때 쓴다.
+ * 화면 잠금·로그아웃·세션 만료 뒤 늦게 도착한 작업 화면의 성공·실패 응답이
+ * 잠금 화면이나 로그인 화면 위에 뜨지 못하게 막을 때 쓴다.
  */
 export function ToastScope({ canShow, children }: ToastScopeProps) {
   const parent = useContext(ToastContext);
@@ -232,6 +247,11 @@ export function ToastScope({ canShow, children }: ToastScopeProps) {
       ok: (message) => {
         if (canShow()) {
           parent.ok(message);
+        }
+      },
+      modal: (item) => {
+        if (canShow()) {
+          parent.modal(item);
         }
       },
       manual: (message, options) => {

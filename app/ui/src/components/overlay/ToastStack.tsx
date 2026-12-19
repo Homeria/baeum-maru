@@ -205,16 +205,9 @@ export function ToastStack({
       role="region"
       aria-label="알림"
       data-audience-lifted={layout.audienceMode ? "true" : undefined}
-      data-sidebar-open={
-        !layout.audienceMode && layout.sidebarOpen ? "true" : undefined
-      }
       className={[
         styles.cardViewport,
-        layout.audienceMode
-          ? styles.audienceCorner
-          : layout.sidebarOpen
-            ? styles.withSidebar
-            : "",
+        layout.audienceMode ? styles.audienceCorner : "",
       ]
         .filter(Boolean)
         .join(" ")}

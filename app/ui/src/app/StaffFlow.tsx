@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { APP_VERSION } from "../api/client";
 import { getSession } from "../api/session";
 import { ToastScope } from "../components/overlay/ToastProvider";
+import { useToast } from "../components/overlay/useToast";
 import { SplitAuthLayout } from "../components/shell/SplitAuthLayout";
 import { NoticeBanner } from "../components/surface/NoticeBanner";
 import {
@@ -40,6 +41,13 @@ export function StaffFlow() {
   // 로그인 화면에서 "PIN을 잊었어요"를 눌렀다
   const [recovering, setRecovering] = useState(false);
   const session = useSession();
+  const toast = useToast();
+  const locked = session?.locked ?? false;
+  useEffect(() => {
+    if (locked) {
+      toast.clearAll();
+    }
+  }, [locked, toast]);
   useIdleLock(session !== null && !session.locked);
   const runMode = useRunMode();
   const mode = runMode.data?.mode ?? null;
@@ -142,7 +150,16 @@ export function StaffFlow() {
   }
   return (
     <>
-      <ToastScope canShow={() => getSession()?.token === session.token}>
+      <ToastScope
+        canShow={() => {
+          const current = getSession();
+          return (
+            current !== null &&
+            current.token === session.token &&
+            !current.locked
+          );
+        }}
+      >
         <MainScreen
           session={session}
           organizationName={status.data.organizationName}

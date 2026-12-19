@@ -1,13 +1,9 @@
 import { describe, expect, test } from "vitest";
 import {
-  DEFAULT_TOAST_LAYOUT,
   removeToastById,
   removeToastByKey,
   removeToastsByKeyPrefix,
   upsertCardToast,
-  upsertGlobalToastItem,
-  visibleToasts,
-  type ToastItem,
 } from "./toastStore";
 
 function makeIdFactory() {
@@ -119,45 +115,5 @@ describe("toastStore", () => {
       "selection:draw:2",
     );
     expect(kept.map((item) => item.message)).toEqual(["강좌 2 오류"]);
-  });
-
-  test("전역 알림을 같은 id로 갱신하고 공개 참관 중에는 background 알림만 숨긴다", () => {
-    const base: ToastItem = {
-      id: "device-requests",
-      kind: "manual",
-      tone: "info",
-      badge: "기기 승인 요청",
-      message: "승인을 기다리는 기기가 1대 있습니다.",
-      dedupeKey: "global:device-requests",
-      category: "background",
-      revision: 1,
-    };
-    const updated = upsertGlobalToastItem([base], {
-      ...base,
-      message: "승인을 기다리는 기기가 2대 있습니다.",
-    });
-    expect(updated).toHaveLength(1);
-    expect(updated[0].message).toBe("승인을 기다리는 기기가 2대 있습니다.");
-    expect(updated[0].revision).toBe(1);
-
-    const local: ToastItem = {
-      id: "t-1",
-      kind: "manual",
-      tone: "error",
-      message: "추첨하지 못했습니다",
-      dedupeKey: "manual:error::추첨하지 못했습니다",
-      category: "default",
-      revision: 1,
-    };
-
-    expect(visibleToasts(updated, [local], DEFAULT_TOAST_LAYOUT)).toHaveLength(
-      2,
-    );
-    expect(
-      visibleToasts(updated, [local], {
-        audienceMode: true,
-        sidebarOpen: false,
-      }).map((item) => item.id),
-    ).toEqual(["t-1"]);
   });
 });

@@ -11,6 +11,7 @@ import { ModalDialog } from "../../../components/overlay/ModalDialog";
 import { useToast } from "../../../components/overlay/useToast";
 import { NoticeBanner } from "../../../components/surface/NoticeBanner";
 import { Button } from "../../../components/ui/Button";
+import { failureModal, joinToastParts } from "../../../lib/toastMessage";
 import { useCan } from "../../gate/auth";
 import { courseName } from "../courses";
 import { TermBar } from "../terms";
@@ -22,7 +23,7 @@ import {
 } from "./api";
 import {
   applicationDeletedToast,
-  lotteryCancelledToast,
+  lotteryCancelledModal,
   priorityRequests,
   priorityUpdatedToast,
   splitSubmittedNotices,
@@ -41,10 +42,6 @@ import { DeleteApplicationDialog } from "./DeleteApplicationDialog";
 import { MemberPicker } from "./MemberPicker";
 import { RuleViolationDialog } from "./RuleViolationDialog";
 import { useTermApplicationData } from "./useTermApplicationData";
-
-const APPLICATIONS_SUBMIT_ERROR_KEY = "applications:submit";
-const APPLICATIONS_DELETE_ERROR_KEY = "applications:delete";
-const APPLICATIONS_PRIORITY_ERROR_KEY = "applications:priority";
 
 interface SubmitPayload {
   termId: number;
@@ -163,9 +160,6 @@ export function ApplicationsPage() {
         overrideReason: payload.overrideReason,
         priorities: [...payload.priorities],
       }),
-    onMutate: () => {
-      toast.dismissByKey(APPLICATIONS_SUBMIT_ERROR_KEY);
-    },
     onSuccess: (response, payload) => {
       const notices = splitSubmittedNotices(
         payload.memberName,
@@ -176,8 +170,8 @@ export function ApplicationsPage() {
       if (notices.auto !== null) {
         toast.ok(notices.auto);
       }
-      for (const manualNotice of notices.manual) {
-        toast.manual(manualNotice, { tone: "info" });
+      if (notices.modal !== null) {
+        toast.modal(notices.modal);
       }
       if (isSameTarget(payload.termId, payload.memberId)) {
         clearChoices();
@@ -209,9 +203,11 @@ export function ApplicationsPage() {
         if (sameTarget) {
           setViolations(null);
         }
-        toast.error(
-          { title: "신청 실패", detail: failure.message },
-          { dedupeKey: APPLICATIONS_SUBMIT_ERROR_KEY },
+        toast.modal(
+          failureModal("신청 실패", failure.message, {
+            subject: payload.memberName,
+            note: "신청은 저장되지 않았습니다.",
+          }),
         );
       }
     },
@@ -220,9 +216,6 @@ export function ApplicationsPage() {
   const remove = useMutation({
     mutationFn: (payload: DeletePayload) =>
       deleteApplication(payload.applicationId, { reason: payload.reason }),
-    onMutate: () => {
-      toast.dismissByKey(APPLICATIONS_DELETE_ERROR_KEY);
-    },
     onSuccess: (_, payload) => {
       toast.ok(applicationDeletedToast(payload.memberName, payload.courseName));
       setDeleting((current) =>
@@ -248,9 +241,10 @@ export function ApplicationsPage() {
       setDeleting((current) =>
         current?.id === payload.applicationId ? null : current,
       );
-      toast.error(
-        { title: "신청 삭제 실패", detail: failure.message },
-        { dedupeKey: APPLICATIONS_DELETE_ERROR_KEY },
+      toast.modal(
+        failureModal("신청 삭제 실패", failure.message, {
+          subject: joinToastParts([payload.memberName, payload.courseName]),
+        }),
       );
       void queryClient.invalidateQueries({
         queryKey: ["applications", payload.termId, payload.memberId],
@@ -261,14 +255,9 @@ export function ApplicationsPage() {
   const changePriority = useMutation({
     mutationFn: (payload: PendingPriority) =>
       setPriorityReasons(payload.application.id, payload.reasonIds),
-    onMutate: () => {
-      toast.dismissByKey(APPLICATIONS_PRIORITY_ERROR_KEY);
-    },
     onSuccess: (result, payload) => {
       if (result.lotteryCancelled) {
-        toast.manual(lotteryCancelledToast(payload.courseName), {
-          tone: "info",
-        });
+        toast.modal(lotteryCancelledModal(payload.courseName));
       } else {
         toast.ok(priorityUpdatedToast(payload.memberName, payload.courseName));
       }
@@ -291,9 +280,10 @@ export function ApplicationsPage() {
       setPendingPriority((current) =>
         current?.application.id === payload.application.id ? null : current,
       );
-      toast.error(
-        { title: "우선 배정 수정 실패", detail: failure.message },
-        { dedupeKey: APPLICATIONS_PRIORITY_ERROR_KEY },
+      toast.modal(
+        failureModal("우선 배정 수정 실패", failure.message, {
+          subject: joinToastParts([payload.memberName, payload.courseName]),
+        }),
       );
       void queryClient.invalidateQueries({
         queryKey: ["applications", payload.termId, payload.memberId],

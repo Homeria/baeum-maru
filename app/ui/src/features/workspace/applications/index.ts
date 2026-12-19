@@ -12,6 +12,7 @@ export {
   togglePriority,
   type ChosenPriorities,
   type SplitSubmissionNotices,
+  type SubmissionNotices,
 } from "./applicationsData";
 export {
   clearSlotFrom,

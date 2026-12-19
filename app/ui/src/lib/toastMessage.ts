@@ -6,6 +6,51 @@ export interface ToastMessage {
   detail?: string;
 }
 
+/** 가운데 알림 모달의 대기 순번 한 줄. */
+export interface NoticeWaitlistItem {
+  /** 강좌 이름. */
+  course: string;
+  /** 강조할 순번 문구(예: "대기 3번째"). */
+  value: string;
+  /** 항목별 보조 안내(예: "자리가 방금 찼습니다"). */
+  note?: string;
+}
+
+/** 읽어야 넘어가는 가운데 알림 모달의 성격. */
+export type NoticeModalTone = "info" | "warn" | "error";
+
+/** 읽어야 넘어가는 가운데 알림 모달의 입력. */
+export interface NoticeModalItem {
+  tone: NoticeModalTone;
+  /** 굵은 제목(예: "대기로 접수", "추첨 취소", "신청 실패"). */
+  title: string;
+  /** 누구의 무엇인지 나타내는 대상(예: "더미회원1", "서예 초급 1반"). */
+  subject?: string;
+  /** 대기 순번 목록. 1개면 크게, 2개면 2열, 3개 이상이면 줄로 쌓는다. */
+  items?: readonly NoticeWaitlistItem[];
+  /** 강조 상자 문구(추첨 취소 안내, 서버 실패 이유, 저장 취소 안내 등). */
+  callout?: string;
+  /** 하단 보조 설명 문장. */
+  note?: string;
+}
+
+/** 실패 알림 모달 입력을 만든다. 이유는 서버 문장을 그대로 넘긴다. */
+export function failureModal(
+  title: string,
+  reason: string,
+  options?: { subject?: string; note?: string },
+): NoticeModalItem {
+  const subject = options?.subject?.trim() || undefined;
+  const note = options?.note?.trim() || undefined;
+  return {
+    tone: "error",
+    title,
+    subject,
+    callout: reason,
+    note,
+  };
+}
+
 /** 수정 비교 결과 한 칸. */
 export type EditFieldChange =
   | {

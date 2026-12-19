@@ -1,5 +1,4 @@
 import { useId, useRef, useState, type ReactNode } from "react";
-import { useToastSidebar } from "../overlay/useToast";
 import appIconUrl from "./appIcon.png";
 import { OrganizationName } from "./OrganizationName";
 import styles from "./AppShell.module.css";
@@ -83,6 +82,8 @@ export interface AppShellProps<K extends string> {
   headerStatus?: ReactNode;
   /** 머리줄 오른쪽에 둘 주 버튼이나 작은 탭. */
   headerActions?: ReactNode;
+  /** 제목줄 바로 아래에 둘 한 줄 상태 띠(연결 끊김, 기기 승인 요청, 백업 실패 등). */
+  statusBands?: ReactNode;
   /** 왼쪽 메뉴 맨 위 브랜드 아래에 둘 기관 이름. 없으면 배움마루만 보여 준다. */
   organizationName?: string | null;
   /** 기관 이름 옆(또는 비었을 때 그 자리)에 둘 관리자 전용 동작 버튼. */
@@ -115,6 +116,7 @@ export function AppShell<K extends string>({
   pageTitle,
   headerStatus,
   headerActions,
+  statusBands,
   organizationName,
   organizationAction,
   hostStatus,
@@ -132,7 +134,6 @@ export function AppShell<K extends string>({
   const expandButtonRef = useRef<HTMLButtonElement>(null);
 
   const isCollapsed = controlledCollapsed ?? uncontrolledCollapsed;
-  useToastSidebar(!isCollapsed);
 
   function setCollapsed(next: boolean) {
     if (controlledCollapsed === undefined) {
@@ -281,6 +282,8 @@ export function AppShell<K extends string>({
             <div className={styles.headerActions}>{headerActions}</div>
           )}
         </header>
+
+        {statusBands}
 
         <main className={styles.main}>{children}</main>
       </div>

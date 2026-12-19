@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Session } from "../api/session";
-import {
-  useGlobalToast,
-  useToast,
-  useToastAudience,
-} from "../components/overlay/useToast";
+import { useToast, useToastAudience } from "../components/overlay/useToast";
 import {
   AppShell,
   type AppShellNavSection,
 } from "../components/shell/AppShell";
+import {
+  StatusBandList,
+  type StatusBandItem,
+} from "../components/shell/StatusBand";
 import { Button } from "../components/ui/Button";
 import { StatusPill } from "../components/ui/StatusPill";
 import {
@@ -164,62 +164,58 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
   ];
 
   const lastFailure = backups.data?.lastFailure ?? null;
+  const statusBands: StatusBandItem[] = [];
 
-  useGlobalToast(
-    connection === "lost"
-      ? {
-          id: "connection-lost",
-          kind: "persistent",
-          tone: "error",
-          badge: "연결 끊김",
-          message:
-            "호스트와 연결이 끊겼습니다. 다시 연결하는 중입니다. 그동안 다른 PC가 바꾼 내용은 화면에 보이지 않습니다.",
-        }
-      : null,
-  );
+  if (connection === "lost") {
+    statusBands.push({
+      id: "connection-lost",
+      tone: "error",
+      label: "연결 끊김",
+      message:
+        "호스트와 연결이 끊겼습니다. 다시 연결하는 중입니다. 그동안 다른 PC가 바꾼 내용은 화면에 보이지 않습니다.",
+    });
+  }
 
-  useGlobalToast(
+  if (
+    !audienceMode &&
     approvesDevices &&
-      openRequests > 0 &&
-      dismissedRequestCount !== openRequests
-      ? {
-          id: "device-requests",
-          kind: "manual",
-          tone: "info",
-          badge: "기기 승인 요청",
-          category: "background",
-          message: `승인을 기다리는 기기가 ${openRequests}대 있습니다.`,
-          actionLabel: "확인하기",
-          onAction: () => {
-            setMenu("system");
-            setSystemTab("devices");
-          },
-          onDismiss: () => setDismissedRequestCount(openRequests),
-        }
-      : null,
-  );
+    openRequests > 0 &&
+    dismissedRequestCount !== openRequests
+  ) {
+    statusBands.push({
+      id: "device-requests",
+      tone: "info",
+      label: "기기 승인 요청",
+      message: `승인을 기다리는 기기가 ${openRequests}대 있습니다.`,
+      actionLabel: "확인하기",
+      onAction: () => {
+        setMenu("system");
+        setSystemTab("devices");
+      },
+      onDismiss: () => setDismissedRequestCount(openRequests),
+    });
+  }
 
-  useGlobalToast(
+  if (
+    !audienceMode &&
     manageBackups &&
-      !session.locked &&
-      lastFailure !== null &&
-      dismissedBackupAt !== lastFailure.at
-      ? {
-          id: "backup-failure",
-          kind: "manual",
-          tone: "error",
-          badge: "백업 오류",
-          category: "background",
-          message: `최근 ${BACKUP_KIND_LABELS[lastFailure.kind]}에 실패했습니다. 백업 상태를 확인해 주세요.`,
-          actionLabel: "확인하기",
-          onAction: () => {
-            setMenu("system");
-            setSystemTab("backups");
-          },
-          onDismiss: () => setDismissedBackupAt(lastFailure.at),
-        }
-      : null,
-  );
+    !session.locked &&
+    lastFailure !== null &&
+    dismissedBackupAt !== lastFailure.at
+  ) {
+    statusBands.push({
+      id: "backup-failure",
+      tone: "error",
+      label: "백업 실패",
+      message: `최근 ${BACKUP_KIND_LABELS[lastFailure.kind]}에 실패했습니다. 백업 상태를 확인해 주세요.`,
+      actionLabel: "확인하기",
+      onAction: () => {
+        setMenu("system");
+        setSystemTab("backups");
+      },
+      onDismiss: () => setDismissedBackupAt(lastFailure.at),
+    });
+  }
 
   useToastAudience(audienceMode);
 
@@ -242,6 +238,9 @@ export function MainScreen({ session, organizationName }: MainScreenProps) {
         }}
         pageTitle={MENU_TITLES[menu]}
         headerStatus={isViewOnly ? <ViewOnlyNotice /> : undefined}
+        statusBands={
+          <StatusBandList items={statusBands} floating={audienceMode} />
+        }
         headerActions={
           menu === "courses" ? (
             <CourseViewToggle value={courseView} onChange={setCourseView} />

@@ -11,12 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { TOAST_AUTO_DISMISS_MS } from "./toastStore";
 import { ToastProvider, ToastScope } from "./ToastProvider";
-import {
-  useGlobalToast,
-  useToast,
-  useToastAudience,
-  useToastSidebar,
-} from "./useToast";
+import { useToast, useToastAudience } from "./useToast";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -305,127 +300,6 @@ test("키보드로 닫는 알림을 닫으면 인접 카드의 버튼으로 포�
   await waitFor(() => expect(remaining).toHaveFocus());
 });
 
-test("전역 알림과 왼쪽 메뉴·참관 모드 배치가 연동되고 참관 중에는 배경 알림만 숨긴다", async () => {
-  const user = userEvent.setup();
-  const onAction = vi.fn();
-
-  function GlobalHarness() {
-    const [count, setCount] = useState(2);
-    const [tick, setTick] = useState(0);
-    const [sidebarOpen, setSidebarOpen] = useState(true);
-    const [audience, setAudience] = useState(false);
-    const [dismissed, setDismissed] = useState<number | null>(null);
-    const toast = useToast();
-
-    useGlobalToast({
-      id: "connection-lost",
-      kind: "persistent",
-      tone: "error",
-      badge: "연결 끊김",
-      message: "호스트와 연결이 끊겼습니다.",
-    });
-    useGlobalToast(
-      dismissed !== count
-        ? {
-            id: "device-requests",
-            kind: "manual",
-            tone: "info",
-            badge: "기기 승인 요청",
-            category: "background",
-            message: `승인을 기다리는 기기가 ${count}대 있습니다.`,
-            actionLabel: "확인하기",
-            onAction: () => onAction(count),
-            onDismiss: () => setDismissed(count),
-          }
-        : null,
-    );
-    useToastSidebar(sidebarOpen);
-    useToastAudience(audience);
-
-    return (
-      <div>
-        <button type="button" onClick={() => setCount(3)}>
-          대수 늘리기
-        </button>
-        <button type="button" onClick={() => setTick((prev) => prev + 1)}>
-          무관한 재렌더 {tick}
-        </button>
-        <button type="button" onClick={() => setSidebarOpen((prev) => !prev)}>
-          메뉴 전환
-        </button>
-        <button type="button" onClick={() => setAudience((prev) => !prev)}>
-          참관 전환
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            toast.error({ title: "추첨 실패", detail: "추첨 오류" })
-          }
-        >
-          추첨 오류
-        </button>
-      </div>
-    );
-  }
-
-  render(
-    <ToastProvider>
-      <GlobalHarness />
-    </ToastProvider>,
-  );
-
-  const region = screen.getByRole("region", { name: "알림" });
-  const alertRegion = screen.getByRole("alert");
-  const statusRegion = screen.getByRole("status");
-
-  expect(region).toHaveAttribute("data-sidebar-open", "true");
-  expect(alertRegion).toHaveTextContent("호스트와 연결이 끊겼습니다.");
-  expect(
-    within(alertRegion).queryByRole("button", { name: "닫기" }),
-  ).not.toBeInTheDocument();
-  expect(statusRegion).toHaveTextContent(
-    "승인을 기다리는 기기가 2대 있습니다.",
-  );
-
-  // 전역 알림은 상위 화면이 다시 그려지거나 대수가 갱신돼도 같은 카드 DOM을 유지해 효과를 반복하지 않는다
-  const connectionCardBefore = alertRegion.firstElementChild;
-  const requestCardBefore = statusRegion.firstElementChild;
-  await user.click(screen.getByRole("button", { name: /무관한 재렌더/ }));
-  expect(alertRegion.firstElementChild).toBe(connectionCardBefore);
-  expect(statusRegion.firstElementChild).toBe(requestCardBefore);
-
-  // 왼쪽 메뉴를 접으면 본문 전체 기준으로 가운데를 다시 맞춘다
-  await user.click(screen.getByRole("button", { name: "메뉴 전환" }));
-  expect(region).not.toHaveAttribute("data-sidebar-open");
-  await user.click(screen.getByRole("button", { name: "메뉴 전환" }));
-  expect(region).toHaveAttribute("data-sidebar-open", "true");
-
-  await user.click(screen.getByRole("button", { name: "대수 늘리기" }));
-  expect(statusRegion).toHaveTextContent(
-    "승인을 기다리는 기기가 3대 있습니다.",
-  );
-  expect(statusRegion.firstElementChild).toBe(requestCardBefore);
-  expect(alertRegion.firstElementChild).toBe(connectionCardBefore);
-
-  await user.click(screen.getByRole("button", { name: "확인하기" }));
-  expect(onAction).toHaveBeenCalledWith(3);
-
-  // 참관 모드로 전환하면 배경 관리 알림만 숨기고 오른쪽 아래 88px로 옮긴다
-  await user.click(screen.getByRole("button", { name: "추첨 오류" }));
-  await user.click(screen.getByRole("button", { name: "참관 전환" }));
-  expect(region).toHaveAttribute("data-audience-lifted", "true");
-  expect(region).not.toHaveAttribute("data-sidebar-open");
-  expect(statusRegion).not.toHaveTextContent("승인을 기다리는 기기");
-  expect(alertRegion).toHaveTextContent("추첨 오류");
-
-  // 참관 모드를 끄고 닫기를 누르면 사라진다
-  await user.click(screen.getByRole("button", { name: "참관 전환" }));
-  expect(region).not.toHaveAttribute("data-audience-lifted");
-  expect(region).toHaveAttribute("data-sidebar-open", "true");
-  await user.click(within(statusRegion).getByRole("button", { name: "닫기" }));
-  expect(statusRegion).toBeEmptyDOMElement();
-});
-
 test("ToastScope는 canShow가 false일 때 범위 안의 새 토스트만 차단하고 바깥 토스트는 허용한다", async () => {
   const user = userEvent.setup();
   let allowed = true;
@@ -470,26 +344,16 @@ test("ToastScope는 canShow가 false일 때 범위 안의 새 토스트만 차�
   expect(screen.getByRole("status")).toHaveTextContent("게이트 알림");
 });
 
-test("useToastAudience와 useToastSidebar를 쓴 화면이 언마운트되면 기본 배치로 돌아간다", async () => {
+test("useToastAudience를 쓴 화면이 언마운트되면 기본 배치로 돌아간다", async () => {
   const user = userEvent.setup();
 
   function AudienceChild() {
-    useToastSidebar(true);
     useToastAudience(true);
     return <p>공개 참관 중</p>;
   }
 
   function Harness() {
     const [mounted, setMounted] = useState(true);
-    useGlobalToast({
-      id: "device-requests",
-      kind: "manual",
-      tone: "info",
-      badge: "기기 승인 요청",
-      category: "background",
-      message: "승인을 기다리는 기기가 1대 있습니다.",
-      onDismiss: () => undefined,
-    });
     return (
       <div>
         {mounted && <AudienceChild />}
@@ -507,14 +371,8 @@ test("useToastAudience와 useToastSidebar를 쓴 화면이 언마운트되면 �
   );
 
   const region = screen.getByRole("region", { name: "알림" });
-  const statusRegion = screen.getByRole("status");
   expect(region).toHaveAttribute("data-audience-lifted", "true");
-  expect(statusRegion).toBeEmptyDOMElement();
 
   await user.click(screen.getByRole("button", { name: "화면 종료" }));
   expect(region).not.toHaveAttribute("data-audience-lifted");
-  expect(region).not.toHaveAttribute("data-sidebar-open");
-  expect(statusRegion).toHaveTextContent(
-    "승인을 기다리는 기기가 1대 있습니다.",
-  );
 });

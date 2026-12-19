@@ -156,7 +156,7 @@ describe("추가 신청 (BR-X1, BR-X2)", () => {
         title: "신청",
         detail: "홍길동 · 강좌 1개 · 요가 → 대기 4번째",
       },
-      manual: [],
+      modal: null,
     });
 
     // 추가 신청만 있으면 제목이 '추가 신청'이다
@@ -172,30 +172,40 @@ describe("추가 신청 (BR-X1, BR-X2)", () => {
         title: "추가 신청",
         detail: "홍길동 · 요가 → 바로 당첨",
       },
-      manual: [],
+      modal: null,
     });
   });
 
-  test("바로 당첨으로 보았는데 대기로 받았으면 자리가 찼다고 2번 문구로 알린다", () => {
+  test("바로 당첨으로 보았는데 대기로 받았으면 여러 강좌라도 알림 모달 하나로 모은다", () => {
     const split = splitSubmittedNotices(
       "홍길동",
-      [{ id: 11, courseId: 1, additional: waitlisted(1) }],
-      new Map([[1, { kind: "selected" } as const]]),
+      [
+        { id: 11, courseId: 1, additional: waitlisted(1) },
+        { id: 12, courseId: 2, additional: waitlisted(3) },
+      ],
+      new Map([
+        [1, { kind: "selected" } as const],
+        [2, { kind: "selected" } as const],
+      ]),
       courses,
     );
 
     expect(split).toEqual({
       auto: null,
-      manual: [
-        {
-          title: "대기로 접수",
-          detail: "홍길동 · 요가 → 대기 1번째 · 자리가 방금 찼습니다",
-        },
-      ],
+      modal: {
+        tone: "info",
+        title: "대기로 접수",
+        subject: "홍길동",
+        items: [
+          { course: "요가", value: "대기 1번째" },
+          { course: "한글교실", value: "대기 3번째" },
+        ],
+        note: "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요.",
+      },
     });
   });
 
-  test("보통 신청과 동시 마감 대기 전환이 섞이면 1번과 2번 토스트 문구로 나눈다", () => {
+  test("보통 신청과 동시 마감 대기 전환이 섞이면 알약과 알림 모달로 나눈다", () => {
     const split = splitSubmittedNotices(
       "홍길동",
       [
@@ -208,12 +218,13 @@ describe("추가 신청 (BR-X1, BR-X2)", () => {
 
     expect(split).toEqual({
       auto: { title: "신청", detail: "홍길동 · 강좌 1개" },
-      manual: [
-        {
-          title: "대기로 접수",
-          detail: "홍길동 · 요가 → 대기 2번째 · 자리가 방금 찼습니다",
-        },
-      ],
+      modal: {
+        tone: "info",
+        title: "대기로 접수",
+        subject: "홍길동",
+        items: [{ course: "요가", value: "대기 2번째" }],
+        note: "자리가 방금 찼습니다. 회원에게 대기 순번을 알려 주세요.",
+      },
     });
   });
 });

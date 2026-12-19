@@ -57,18 +57,15 @@ export interface ToastItem {
   revision: number;
 }
 
-/** 토스트 층의 위치와 배경 알림 숨김 설정. */
+/** 토스트 층의 위치 설정. */
 export interface ToastLayout {
-  /** 공개 참관 모드 활성화 여부. 참이면 닫는 알림은 오른쪽 아래 88px, 완료 알약은 아래 가운데 88px로 올리고 배경 관리 알림을 숨긴다. */
+  /** 공개 참관 모드 활성화 여부. 참이면 완료 알약을 아래 가운데 88px로 올린다. */
   audienceMode: boolean;
-  /** 왼쪽 주 메뉴가 펼쳐져 있는지 여부. 일반 화면에서 닫는 알림을 본문 영역 가운데에 맞추는 데 쓴다. */
-  sidebarOpen: boolean;
 }
 
 /** 기본 토스트 층 설정. */
 export const DEFAULT_TOAST_LAYOUT: ToastLayout = {
   audienceMode: false,
-  sidebarOpen: false,
 };
 
 /** 중복 제자리 교체 기본 키를 만든다. */
@@ -167,29 +164,4 @@ export function removeToastsByKeyPrefix(
     return [...items];
   }
   return items.filter((item) => !matches(item));
-}
-
-/** 전역 상태 토스트 목록에 같은 id를 덮어쓰거나 끝에 더한다. */
-export function upsertGlobalToastItem(
-  items: readonly ToastItem[],
-  item: ToastItem,
-): ToastItem[] {
-  const index = items.findIndex((existing) => existing.id === item.id);
-  if (index === -1) {
-    return [...items, item];
-  }
-  return items.map((existing, i) => (i === index ? item : existing));
-}
-
-/** 공개 참관 모드 여부에 따라 화면에 보여 줄 카드 토스트 목록을 고른다. */
-export function visibleToasts(
-  globalItems: readonly ToastItem[],
-  localItems: readonly ToastItem[],
-  layout: ToastLayout,
-): ToastItem[] {
-  const merged = [...globalItems, ...localItems];
-  if (!layout.audienceMode) {
-    return merged;
-  }
-  return merged.filter((item) => item.category !== "background");
 }

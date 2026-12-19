@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { clearSession, setSession } from "../api/session";
+import { clearSession, lockSession, setSession } from "../api/session";
 import { useToast, type ToastActions } from "../components/overlay/useToast";
 import { fetchSetupStatus } from "../features/gate/auth";
 import { startupState } from "../features/gate/broken-db";
@@ -33,7 +33,13 @@ vi.mock("../features/gate/handover", () => ({
         <p>호스트 넘기기 화면</p>
         <button
           type="button"
-          onClick={() => toast.manual({ detail: "저장하지 않았습니다." })}
+          onClick={() =>
+            toast.modal({
+              tone: "info",
+              title: "넘기기 파일 저장 취소",
+              callout: "저장하지 않았습니다.",
+            })
+          }
         >
           게이트 알림
         </button>
@@ -68,6 +74,19 @@ vi.mock("./MainScreen", () => ({
           onClick={() => toast.ok({ title: "회원 추가", detail: "회원1" })}
         >
           작업 알림
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            toast.modal({
+              tone: "info",
+              title: "대기로 접수",
+              subject: "회원1",
+              items: [{ course: "요가 초급", value: "대기 1번째" }],
+            })
+          }
+        >
+          작업 모달
         </button>
       </div>
     );
@@ -116,28 +135,55 @@ test("App은 별도 래퍼 없이 토스트를 띄우고, 세션이 끝나면 �
   expect(await screen.findByText("메인 작업 화면")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "작업 알림" }));
   expect(screen.getByRole("status")).toHaveTextContent("회원 추가 회원1");
+  await user.click(screen.getByRole("button", { name: "작업 모달" }));
+  expect(
+    screen.getByRole("alertdialog", { name: "대기로 접수" }),
+  ).toBeInTheDocument();
 
   const staleMainToast = capturedMainToast;
   expect(staleMainToast).not.toBeNull();
 
-  // 로그아웃·세션 만료 시 떠 있던 토스트를 모두 지운다
+  // 화면 잠금 시 떠 있던 모달과 알약이 모두 사라지고, 잠금 중 늦은 응답도 모달을 띄우지 못한다
+  act(() => {
+    lockSession();
+  });
+  expect(
+    screen.queryByRole("alertdialog", { name: "대기로 접수" }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  act(() => {
+    staleMainToast?.modal({
+      tone: "error",
+      title: "신청 실패",
+      subject: "회원1",
+      callout: "잠금 중 도착한 실패",
+    });
+  });
+  expect(
+    screen.queryByRole("alertdialog", { name: "신청 실패" }),
+  ).not.toBeInTheDocument();
+
+  // 로그아웃·세션 만료 시 떠 있던 토스트·모달을 모두 지우고 늦은 응답도 막는다
   act(() => {
     clearSession();
   });
   expect(await screen.findByText("로그인 화면")).toBeInTheDocument();
   expect(screen.getByRole("status")).toBeEmptyDOMElement();
-  expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 
-  // 세션 종료 뒤 늦게 도착한 응답이 작업 화면 toast를 불러도 로그인 화면에 뜨지 않는다
   act(() => {
-    staleMainToast?.error({ title: "저장 실패", detail: "세션이 끝났습니다" });
+    staleMainToast?.modal({
+      tone: "error",
+      title: "저장 실패",
+      callout: "세션이 끝났습니다",
+    });
     staleMainToast?.ok({ title: "회원 수정", detail: "회원2" });
   });
-  expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   expect(screen.getByRole("status")).toBeEmptyDOMElement();
 });
 
-test("로그인 전 게이트 화면의 토스트는 세션이 없어도 정상적으로 뜬다", async () => {
+test("로그인 전 게이트 화면의 알림 모달은 세션이 없어도 정상적으로 뜬다", async () => {
   const user = userEvent.setup();
   vi.mocked(useRunMode).mockReturnValue({
     data: { mode: "handing_over", leftoverData: false },
@@ -149,5 +195,7 @@ test("로그인 전 게이트 화면의 토스트는 세션이 없어도 정상�
 
   expect(await screen.findByText("호스트 넘기기 화면")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "게이트 알림" }));
-  expect(screen.getByRole("status")).toHaveTextContent("저장하지 않았습니다.");
+  expect(
+    screen.getByRole("alertdialog", { name: "넘기기 파일 저장 취소" }),
+  ).toHaveTextContent("저장하지 않았습니다.");
 });
