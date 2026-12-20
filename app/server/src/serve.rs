@@ -46,21 +46,53 @@ const MEMO_PURGE_EVERY: Duration = Duration::from_secs(10 * 60);
 
 /// 서버를 띄워 끝날 때까지 돈다. 포트를 열지 못하면 로그만 남긴다.
 ///
-/// 30일 지난 공용 메모 지우기도 서버와 함께 돈다. 서버가 뜨는 때는 이 PC가 호스트로 켜진 때뿐이다.
+/// 포트를 여는 곳은 여기 하나다. 연 포트를 [`serve_on`]에 넘겨 나머지를 맡긴다.
 pub async fn serve(host: Version, db: SqlitePool, backups: Backups) {
+    let http = bind(HTTP_ADDR)
+        .await
+        .inspect_err(|error| tracing::error!(%error, "서버를 시작하지 못했습니다 (포트 {PORT})"))
+        .ok();
+    let tls = bind(TLS_ADDR).await.inspect_err(|error| {
+        tracing::error!(%error, "다른 PC의 접속을 받지 못합니다 (포트 {TLS_PORT})");
+    });
+    serve_on(host, db, backups, http, tls.ok()).await;
+}
+
+async fn bind(addr: SocketAddr) -> io::Result<TcpListener> {
+    TcpListener::bind(addr).await
+}
+
+/// 이미 열린 포트로 서버를 띄워 끝날 때까지 돈다. `None`인 쪽은 받지 않는다.
+///
+/// - `http`: 이 PC의 화면만 붙는 포트(BR-K18)
+/// - `tls`: 다른 PC가 암호화해서 붙는 포트(ADR 0029)
+///
+/// 30일 지난 공용 메모 지우기도 서버와 함께 돈다. 서버가 뜨는 때는 이 PC가 호스트로 켜진 때뿐이다.
+/// 포트를 열린 채로 받으므로, 부르는 쪽이 포트 0으로 열어 실제 포트를 알아낼 수 있다.
+pub(crate) async fn serve_on(
+    host: Version,
+    db: SqlitePool,
+    backups: Backups,
+    http: Option<TcpListener>,
+    tls: Option<TcpListener>,
+) {
     let data_dir = backups.data_dir().to_owned();
     // 두 포트가 같은 변경 알림을 쓰도록 라우터는 하나만 만든다
     let state = AppState::new(host, db.clone(), backups);
     let notices = state.changes();
     let app = router(state);
     let http = async {
-        if let Err(error) = listen(app.clone()).await {
-            tracing::error!(%error, "서버를 시작하지 못했습니다 (포트 {PORT})");
+        if let Some(listener) = http
+            && let Err(error) = serve_local(listener, app.clone()).await
+        {
+            tracing::error!(%error, "서버가 멈췄습니다");
         }
     };
     let tls = async {
-        if let Err(error) = listen_tls(&db, app.clone()).await {
-            tracing::error!(%error, "다른 PC의 접속을 받지 못합니다 (포트 {TLS_PORT})");
+        if let Some(listener) = tls
+            && let Err(error) = serve_encrypted(&db, listener, app.clone()).await
+        {
+            tracing::error!(%error, "다른 PC의 접속을 받지 못합니다");
         }
     };
     tokio::join!(http, tls, purge_memos_forever(&db, &data_dir, &notices));
@@ -109,9 +141,8 @@ async fn purge_memos_once(
     }
 }
 
-async fn listen(app: Router) -> io::Result<()> {
-    let listener = TcpListener::bind(HTTP_ADDR).await?;
-    tracing::info!(addr = %HTTP_ADDR, version = crate::infra::version::CURRENT, "서버 시작");
+async fn serve_local(listener: TcpListener, app: Router) -> io::Result<()> {
+    tracing::info!(addr = %listener.local_addr()?, version = crate::infra::version::CURRENT, "서버 시작");
     serve_http(listener, app).await
 }
 
@@ -126,12 +157,11 @@ async fn serve_http(listener: TcpListener, app: Router) -> io::Result<()> {
     .await
 }
 
-async fn listen_tls(db: &SqlitePool, app: Router) -> io::Result<()> {
+async fn serve_encrypted(db: &SqlitePool, listener: TcpListener, app: Router) -> io::Result<()> {
     let certificate = host_certificate::load_or_create(db, OffsetDateTime::now_utc())
         .await
         .map_err(io::Error::other)?;
-    let listener = TcpListener::bind(TLS_ADDR).await?;
-    tracing::info!(addr = %TLS_ADDR, "암호화 포트 열림");
+    tracing::info!(addr = %listener.local_addr()?, "암호화 포트 열림");
     serve_tls(listener, certificate, app).await
 }
 

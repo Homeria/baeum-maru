@@ -34,6 +34,49 @@ async fn http_port_refuses_requests_for_other_sites() {
     assert!(other.contains("421"), "{other}");
 }
 
+#[tokio::test]
+async fn serve_on_answers_on_ports_it_was_given() {
+    let (dir, db) = crate::infra::db::open_temp().await;
+    let http = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let tls = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let (http_addr, tls_addr) = (http.local_addr().unwrap(), tls.local_addr().unwrap());
+    assert_ne!(http_addr.port(), PORT);
+    assert_ne!(tls_addr.port(), TLS_PORT);
+    let backups = Backups::new(db.clone(), dir.path());
+    let host = crate::infra::version::CURRENT.parse().unwrap();
+    let server = tokio::spawn(serve_on(host, db, backups, Some(http), Some(tls)));
+
+    let mut stream = TcpStream::connect(http_addr).await.unwrap();
+    let request = format!(
+        "GET /api/login/staff HTTP/1.1\r\nHost: {http_addr}\r\nx-baeum-version: {}\r\nConnection: close\r\n\r\n",
+        crate::infra::version::CURRENT
+    );
+    stream.write_all(request.as_bytes()).await.unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).await.unwrap();
+
+    assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+    // 암호화 포트도 열려 있다
+    assert!(TcpStream::connect(tls_addr).await.is_ok());
+    server.abort();
+}
+
+#[tokio::test]
+async fn serve_on_skips_ports_that_were_not_given() {
+    let (dir, db) = crate::infra::db::open_temp().await;
+    let http = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let http_addr = http.local_addr().unwrap();
+    let backups = Backups::new(db.clone(), dir.path());
+    let host = crate::infra::version::CURRENT.parse().unwrap();
+    let server = tokio::spawn(serve_on(host, db, backups, Some(http), None));
+
+    // 암호화 포트를 주지 않았으니 HTTP만 답한다
+    let status = status_line(http_addr, &http_addr.to_string()).await;
+
+    assert!(status.contains("404") || status.contains("409"), "{status}");
+    server.abort();
+}
+
 mod purge_memos {
     use baeum_domain::SharedMemoContent;
     use time::Duration;
