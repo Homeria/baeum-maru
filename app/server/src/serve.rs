@@ -22,6 +22,8 @@ use crate::features::handover::service::run_mode::{self, RunMode};
 use crate::features::shared_memos::repository as shared_memos;
 use crate::http::changes::{ChangeKind, ChangeNotices};
 use crate::http::local_site::require_local_site;
+use crate::infra::backup_file::name::BackupKind;
+use crate::infra::db::{self, WalMerge};
 use crate::infra::host_certificate::{self, HostCertificate};
 use crate::infra::version::Version;
 use crate::router::{AppState, router};
@@ -98,7 +100,16 @@ pub async fn serve_on(
     tokio::join!(http, tls, purge_memos_forever(&db, &data_dir, &notices));
 }
 
-/// 켤 때 한 번, 그 뒤 [`MEMO_PURGE_EVERY`]마다 30일 지난 공용 메모를 지운다. 끝나지 않는다.
+/// 앱을 끌 때 부른다. 종료 백업을 만든 뒤 WAL을 비워, 방금 지운 글의 옛 사본이 `-wal` 파일에 남지 않게 한다(#222).
+///
+/// 앱은 이벤트 루프가 끝나면 풀을 닫지 않고 바로 끝나서 SQLite가 마지막 연결을 닫을 때 하는 WAL 정리가 일어나지 않는다.
+/// 읽는 연결과 겹쳐도 [`db::merge_wal`]이 짧게 기다리고 포기하므로 끄는 것을 오래 막지 않는다.
+pub async fn shutdown(backups: &Backups, now: OffsetDateTime) {
+    backups.make(BackupKind::Exit, now).await;
+    merge_wal_once(backups.data_dir()).await;
+}
+
+/// 켤 때 한 번, 그 뒤 [`MEMO_PURGE_EVERY`]마다 30일 지난 공용 메모를 지우고 WAL을 비운다. 끝나지 않는다.
 async fn purge_memos_forever(db: &SqlitePool, data_dir: &Path, notices: &ChangeNotices) {
     let mut ticks = interval(MEMO_PURGE_EVERY);
     // 절전에서 깨어났을 때 밀린 만큼 몰아서 하지 않는다
@@ -107,6 +118,21 @@ async fn purge_memos_forever(db: &SqlitePool, data_dir: &Path, notices: &ChangeN
         // 첫 tick은 바로 온다: 켤 때 지우기
         ticks.tick().await;
         purge_memos_once(db, data_dir, notices, OffsetDateTime::now_utc()).await;
+        // 지운 글의 옛 쪽 사본이 WAL에 오래 남지 않게 한다(#222)
+        merge_wal_once(data_dir).await;
+    }
+}
+
+/// WAL을 본 파일에 합치고 비운다. 이 PC가 호스트로 켜져 있을 때만 한다([`purge_memos_once`]와 같다).
+/// 읽는 연결과 겹쳐 다 못 하면 다음 차례에 다시 한다. 실패하면 로그만 남긴다.
+async fn merge_wal_once(data_dir: &Path) {
+    if run_mode::resolve(data_dir) != Some(RunMode::Host) {
+        return;
+    }
+    match db::merge_wal(data_dir).await {
+        Ok(WalMerge::Done) => {}
+        Ok(WalMerge::Busy) => tracing::debug!("읽는 중이라 WAL을 다음 차례에 비웁니다"),
+        Err(error) => tracing::warn!(%error, "WAL을 비우지 못했습니다"),
     }
 }
 

@@ -82,6 +82,23 @@ just e2e         # 실제 서버와 Chrome으로 화면 통합 테스트 실행 
 
 추첨은 하지 않은 상태다. 데이터를 바꾸려면 `app/server/src/seed/`를 고친다.
 
+## 지운 글이 파일에 남는지
+
+DB는 연결을 열 때 `secure_delete`를 켠다(`app/server/src/infra/db.rs`). 지운 글은 DB 파일에서도 0으로 덮인다. 글을 처음 쓸 때의 쪽 사본은 WAL(`-wal` 파일)에 남으므로 따로 비운다.
+
+- 켤 때와 10분마다: 공용 메모 정리 루프(`serve::purge_memos_forever`)가 호스트일 때 `db::merge_wal`을 불러 WAL을 본 파일에 합치고 비운다. 읽는 연결과 겹치면 0.25초만 기다리고 다음 차례로 미룬다.
+- 앱을 끌 때: launcher의 `RunEvent::Exit`가 `baeum_server::shutdown`을 불러 종료 백업 뒤에 한 번 더 비운다. 이 앱은 끌 때 DB 연결을 닫지 않고 바로 끝나서 SQLite가 알아서 비우지 않는다.
+- 테스트(`app/server/src/infra/db/tests.rs`, `app/server/src/serve/tests.rs`)
+  - `deleted_text_is_not_left_in_db_or_wal_file`: 더미 글을 쓰고 지운 뒤 DB와 `-wal` 파일 바이트에 글이 남는지
+  - `every_pooled_connection_has_secure_delete_on`: 풀의 연결이 모두 켜졌는지
+  - `merge_wal_*`: 합치기가 사본을 없애는지, 읽는 연결이 있으면 바쁨으로 짧게 포기하는지
+  - `host_empties_wal_of_deleted_text`, `br_h1_does_not_merge_wal_unless_host`: 호스트일 때만 비우는지
+  - `purge_loop_empties_wal_when_it_starts`, `shutdown_*`: 정리 루프가 시작할 때, 끌 때 비우는지
+- 한계
+  - 지운 뒤 다음에 비울 때까지(보통 최대 10분, 바쁨이면 더) 사본이 WAL에 남는다. 정전이나 강제 종료 때도 남고 다시 켤 때 비워진다.
+  - 켜기 전에 지워진 조각, 지우기 전에 만든 백업, 두 번째 위치의 백업, 복원 때 남긴 깨진 DB 사본(`baeum-maru.broken.db`), 넘겨받기 때 옮겨 둔 `baeum-maru.before-take-over.db`에는 지운 글이 남아 있다. 파일 시스템이나 SSD 수준의 잔존은 이 설정이 못 다룬다.
+  - 실제 앱 창을 닫는 `RunEvent::Exit` 연결은 창이 필요해 테스트하지 못했다.
+
 ## 자주 걸리는 것
 
 - **ts-rs 비교 실패**: 응답 구조체를 고치고 생성 파일을 커밋하지 않았다. `just check-bindings`가 다시 만든 파일을 확인하고 함께 스테이징한다.
