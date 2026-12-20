@@ -12,6 +12,7 @@
   - 읽지 않는 것: handler 본문, service, repository
   - 테스트 도우미와 dev-dependencies는 서버·Rust 담당이 넣는다.
 - 화면 통합 테스트
-  - 읽는 것: 업무 규칙, 선택 기록, `app/ui/src/api/` 타입, 실제 화면에 보이는 문구와 접근성 이름(역할, 라벨). 시안은 참고만 한다(실제 문구가 시안과 다를 수 있다)
-  - 읽지 않는 것: 부품과 화면의 안쪽 코드
+  - 위치: 저장소 맨 위 `tools/e2e/` (실행 명령 `just e2e`, 기본 픽스처 `tools/e2e/fixtures.mjs`)
+  - 읽는 것: 업무 규칙, 선택 기록, `app/ui/src/api/` 타입, `tools/e2e/fixtures.mjs`, `docs/development.md`의 더미 계정, 실제 화면에 보이는 문구와 접근성 이름(역할, 라벨). 시안은 참고만 한다(실제 문구가 시안과 다를 수 있다)
+  - 읽지 않는 것: `app/ui/src/` 구현 코드(부품과 화면의 안쪽 코드)
 - Rust 개념 설명은 하지 않는다.

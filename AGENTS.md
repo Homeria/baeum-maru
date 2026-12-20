@@ -51,7 +51,7 @@
 | 화면 | `docs/agents/ui.md` | `app/ui`(`api/generated/`와 화면 통합 테스트 제외), 부품·한 화면 테스트, 순수 함수 테스트, 시안 | API가 더 필요하면 서버·Rust 담당에게 요청한다 | `just check-names check-ui` |
 | 웹·블로그 | `docs/agents/site.md` | `site/` | 필요한 사실이 없으면 코드 담당이나 유지보수자에게 묻는다 | `site/README.md`의 검사 명령 |
 | 서버 통합 테스트 | `docs/agents/integration-test.md` | `app/server/tests/` | 버그는 실패 재현 테스트를 넣은 이슈 초안으로 쓰고, 고치는 일은 서버·Rust 담당이 한다 | `just check` |
-| 화면 통합 테스트 | `docs/agents/integration-test.md` | 화면 통합 테스트 파일과 그 도우미 | 버그는 실패 재현 테스트를 넣은 이슈 초안으로 쓰고, 고치는 일은 화면 담당이 한다 | `just check-names check-ui` |
+| 화면 통합 테스트 | `docs/agents/integration-test.md` | `tools/e2e/`(화면 통합 테스트 파일과 그 도우미) | 버그는 실패 재현 테스트를 넣은 이슈 초안으로 쓰고, 고치는 일은 화면 담당이 한다 | `just check-names check-ui e2e` |
 
 - 화면 테스트의 경계: 화면 담당은 부품 하나와 한 화면 안의 동작을, 화면 통합 테스트는 여러 화면·탭을 가로지르는 업무 흐름(예: 회원 등록, 신청, 추첨, 결과)을 본다.
 - 같은 파일을 두 역할이 고치지 않는다. 남의 영역은 "파일·줄·바꿀 문장"으로 제안한다.

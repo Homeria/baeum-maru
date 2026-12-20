@@ -10,6 +10,7 @@
 | Node.js | 22 (`.node-version`) | [nodejs.org](https://nodejs.org/) 또는 버전 관리 도구 |
 | just | 1.38 이상 (레시피의 작업 폴더 지정) | `cargo install --locked just` |
 | cargo-deny | 최신 | `cargo install --locked cargo-deny` |
+| Google Chrome | 시스템 설치 | `just look`과 `just e2e`가 쓴다. 다른 경로에 있으면 `CHROME_PATH` 환경변수로 지정한다 |
 
 Linux에서는 Tauri가 쓰는 시스템 라이브러리도 필요하다. Ubuntu/Debian:
 
@@ -21,7 +22,7 @@ sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev
 
 ## 폴더
 
-앱 코드는 `app/` 아래에 있다(ADR 0023). `app/launcher`(창, 앱 명령), `app/server`(DB, HTTP 서버, 백업), `app/domain`(업무 규칙), `app/ui`(화면). Rust 작업 공간과 빌드 결과(`app/target/`)도 `app/`에 있다. 명령은 저장소 맨 위에서 `just`로 친다.
+앱 코드는 `app/` 아래에 있다(ADR 0023). `app/launcher`(창, 앱 명령), `app/server`(DB, HTTP 서버, 백업), `app/domain`(업무 규칙), `app/ui`(화면). Rust 작업 공간과 빌드 결과(`app/target/`)도 `app/`에 있다. `tools/`에는 실제 서버·시스템 Chrome으로 화면을 보는 도구(`look/`)와 화면 통합 테스트(`e2e/`)를 독립 `package.json`으로 두어 출시 빌드에 섞이지 않게 한다. 명령은 저장소 맨 위에서 `just`로 친다.
 
 ## 명령
 
@@ -34,6 +35,9 @@ just seed     # 화면 확인용 더미 데이터 넣기 (아래 참고)
 just seed-clear  # 더미 데이터 지우기
 just break-db    # 복원 화면 확인용: 더미 데이터의 DB 망가뜨리기 (아래 참고)
 just reset       # 처음 설치한 상태로: 더미 데이터와 앱 데이터 폴더를 모두 지움 (아래 참고)
+just tools-setup # 처음 한 번: 화면 확인 도구·통합 테스트 패키지 설치 (시스템 Chrome 사용)
+just look members # 실제 서버와 Chrome으로 한 화면의 접근성 트리·넘침·겹침·스크린샷 경로 보기 (--list, --viewport, --full)
+just e2e         # 실제 서버와 Chrome으로 화면 통합 테스트 실행 (tools/e2e/)
 ```
 
 `just`만 치면 전체 목록이 나온다. 웹사이트(`site/`) 명령(`just site-setup`, `site-dev`, `site-preview`, `site-check`)은 [site/README.md](../site/README.md)에 정리되어 있다.
