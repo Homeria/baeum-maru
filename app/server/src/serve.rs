@@ -22,6 +22,7 @@ use crate::features::handover::service::run_mode::{self, RunMode};
 use crate::features::shared_memos::repository as shared_memos;
 use crate::http::changes::{ChangeKind, ChangeNotices};
 use crate::http::local_site::require_local_site;
+use crate::infra::backup_file::name::BackupKind;
 use crate::infra::db::{self, WalMerge};
 use crate::infra::host_certificate::{self, HostCertificate};
 use crate::infra::version::Version;
@@ -97,6 +98,15 @@ pub async fn serve_on(
         }
     };
     tokio::join!(http, tls, purge_memos_forever(&db, &data_dir, &notices));
+}
+
+/// 앱을 끌 때 부른다. 종료 백업을 만든 뒤 WAL을 비워, 방금 지운 글의 옛 사본이 `-wal` 파일에 남지 않게 한다(#222).
+///
+/// 앱은 이벤트 루프가 끝나면 풀을 닫지 않고 바로 끝나서 SQLite가 마지막 연결을 닫을 때 하는 WAL 정리가 일어나지 않는다.
+/// 읽는 연결과 겹쳐도 [`db::merge_wal`]이 짧게 기다리고 포기하므로 끄는 것을 오래 막지 않는다.
+pub async fn shutdown(backups: &Backups, now: OffsetDateTime) {
+    backups.make(BackupKind::Exit, now).await;
+    merge_wal_once(backups.data_dir()).await;
 }
 
 /// 켤 때 한 번, 그 뒤 [`MEMO_PURGE_EVERY`]마다 30일 지난 공용 메모를 지우고 WAL을 비운다. 끝나지 않는다.

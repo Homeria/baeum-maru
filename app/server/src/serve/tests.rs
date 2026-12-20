@@ -249,4 +249,70 @@ mod purge_memos {
             assert!(wal_has(dir.path(), marker), "{mode:?}");
         }
     }
+    #[tokio::test]
+    async fn shutdown_makes_exit_backup_then_empties_wal() {
+        let marker = "더미종료마커";
+        let (dir, pool) = with_deleted_text_in_wal(marker).await;
+        run_mode::save(dir.path(), RunMode::Host).unwrap();
+        let backups = Backups::new(pool.clone(), dir.path());
+
+        shutdown(&backups, now()).await;
+
+        assert!(!wal_has(dir.path(), marker), "WAL에 남음");
+        let kinds: Vec<BackupKind> = backups
+            .list()
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|backup| backup.name.kind)
+            .collect();
+        assert_eq!(kinds, [BackupKind::Exit]);
+    }
+
+    #[tokio::test]
+    async fn shutdown_does_not_wait_long_for_open_readers() {
+        let (dir, pool) = with_deleted_text_in_wal("더미종료마커").await;
+        run_mode::save(dir.path(), RunMode::Host).unwrap();
+        let backups = Backups::new(pool.clone(), dir.path());
+        // 읽는 트랜잭션이 열린 채 쓰기가 더 들어와 합치기가 끝까지 갈 수 없다
+        let mut reader = pool.begin().await.unwrap();
+        sqlx::query("SELECT count(*) FROM shared_memos")
+            .fetch_one(&mut *reader)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO shared_memos (staff_id, content, created_at) SELECT id, 'x', 'x' FROM staff")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let started = std::time::Instant::now();
+        shutdown(&backups, now()).await;
+
+        assert!(started.elapsed() < std::time::Duration::from_secs(3));
+        reader.rollback().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn purge_loop_empties_wal_when_it_starts() {
+        let marker = "더미반복마커";
+        let (dir, pool) = with_deleted_text_in_wal(marker).await;
+        run_mode::save(dir.path(), RunMode::Host).unwrap();
+        let data_dir = dir.path().to_owned();
+        let task = tokio::spawn(async move {
+            purge_memos_forever(&pool, &data_dir, &ChangeNotices::new()).await;
+        });
+
+        // 첫 차례는 바로 온다. 끝나지 않는 반복이라 지켜보다가 끈다
+        let mut emptied = false;
+        for _ in 0..100 {
+            if !wal_has(dir.path(), marker) {
+                emptied = true;
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        task.abort();
+
+        assert!(emptied, "반복이 WAL을 비우지 않음");
+    }
 }

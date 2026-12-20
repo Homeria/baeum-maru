@@ -25,4 +25,4 @@ pub use infra::backup_file::name::BackupKind;
 pub use infra::{startup, version};
 #[cfg(feature = "dev-seed")]
 pub use serve::serve_on;
-pub use serve::{PORT, TLS_PORT, serve};
+pub use serve::{PORT, TLS_PORT, serve, shutdown};

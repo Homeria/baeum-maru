@@ -11,7 +11,6 @@ use tauri::Manager;
 use time::OffsetDateTime;
 use tracing_subscriber::EnvFilter;
 
-use baeum_server::BackupKind;
 use baeum_server::backup::Backups;
 
 /// 앱을 시작한다. 창을 닫으면 돌아온다.
@@ -64,10 +63,11 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event
                 && let Some(backups) = app.try_state::<Backups>()
             {
-                // 창이 다 닫힌 뒤라 기다려도 직원은 기다리지 않는다
-                tauri::async_runtime::block_on(
-                    backups.make(BackupKind::Exit, OffsetDateTime::now_utc()),
-                );
+                // 창이 다 닫힌 뒤라 기다려도 직원은 기다리지 않는다. 종료 백업을 만들고 WAL을 비운다
+                tauri::async_runtime::block_on(baeum_server::shutdown(
+                    &backups,
+                    OffsetDateTime::now_utc(),
+                ));
             }
         });
 }
