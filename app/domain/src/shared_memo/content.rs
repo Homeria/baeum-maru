@@ -24,7 +24,7 @@ impl SharedMemoContent {
     ///
     /// # Errors
     ///
-    /// 비었으면 [`SharedMemoError::EmptyContent`], 500자를 넘으면 [`SharedMemoError::ContentTooLong`].
+    /// 비었으면 [`SharedMemoError::EmptyContent`], 500자를 넘으면 [`SharedMemoError::ContentTooLong`], NUL 글자가 있으면 [`SharedMemoError::ContentInvalidChar`].
     ///
     /// # Examples
     ///

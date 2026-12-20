@@ -15,7 +15,7 @@ impl PriorityReasonName {
     ///
     /// # Errors
     ///
-    /// 비었으면 [`PriorityError::EmptyName`], 30자를 넘으면 [`PriorityError::NameTooLong`].
+    /// 비었으면 [`PriorityError::EmptyName`], 30자를 넘으면 [`PriorityError::NameTooLong`], NUL 글자가 있으면 [`PriorityError::NameInvalidChar`].
     pub fn parse(input: &str) -> Result<Self, PriorityError> {
         required_text(
             input,

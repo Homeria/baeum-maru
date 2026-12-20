@@ -24,7 +24,7 @@ impl Reason {
     ///
     /// # Errors
     ///
-    /// 100자를 넘으면 [`ReasonError::TooLong`].
+    /// 100자를 넘으면 [`ReasonError::TooLong`], NUL 글자가 있으면 [`ReasonError::InvalidChar`].
     pub fn parse(input: &str) -> Result<Option<Self>, ReasonError> {
         optional_text(
             input,

@@ -17,7 +17,7 @@ impl InstructorMemo {
     ///
     /// # Errors
     ///
-    /// 200자를 넘으면 [`InstructorError::MemoTooLong`].
+    /// 200자를 넘으면 [`InstructorError::MemoTooLong`], NUL 글자가 있으면 [`InstructorError::MemoInvalidChar`].
     ///
     /// # Examples
     ///

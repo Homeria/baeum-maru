@@ -15,7 +15,7 @@ impl CategoryName {
     ///
     /// # Errors
     ///
-    /// 20자를 넘으면 [`SubjectError::CategoryTooLong`].
+    /// 20자를 넘으면 [`SubjectError::CategoryTooLong`], NUL 글자가 있으면 [`SubjectError::CategoryInvalidChar`].
     pub fn parse(input: &str) -> Result<Option<Self>, SubjectError> {
         optional_text(
             input,

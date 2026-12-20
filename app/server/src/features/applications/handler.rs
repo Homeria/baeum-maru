@@ -437,7 +437,7 @@ fn course_priorities(priorities: &[CoursePrioritiesRequest]) -> Vec<CoursePriori
         .collect()
 }
 
-/// 사유 칸을 확인한다. 비었으면 `None`, 너무 길면 `field` 칸의 422.
+/// 사유 칸을 확인한다. 비었으면 `None`, 너무 길거나 NUL 글자가 있으면 `field` 칸의 422.
 fn parse_reason(input: Option<&str>, field: &'static str) -> Result<Option<Reason>, ApiError> {
     Reason::parse(input.unwrap_or("")).map_err(|error| field_error(field, error.to_string()))
 }

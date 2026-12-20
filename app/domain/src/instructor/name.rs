@@ -15,7 +15,7 @@ impl InstructorName {
     ///
     /// # Errors
     ///
-    /// 비었으면 [`InstructorError::EmptyName`], 20자를 넘으면 [`InstructorError::NameTooLong`].
+    /// 비었으면 [`InstructorError::EmptyName`], 20자를 넘으면 [`InstructorError::NameTooLong`], NUL 글자가 있으면 [`InstructorError::NameInvalidChar`].
     pub fn parse(input: &str) -> Result<Self, InstructorError> {
         required_text(
             input,

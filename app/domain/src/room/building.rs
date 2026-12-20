@@ -15,7 +15,7 @@ impl BuildingName {
     ///
     /// # Errors
     ///
-    /// 비었으면 [`RoomError::EmptyBuilding`], 20자를 넘으면 [`RoomError::BuildingTooLong`].
+    /// 비었으면 [`RoomError::EmptyBuilding`], 20자를 넘으면 [`RoomError::BuildingTooLong`], NUL 글자가 있으면 [`RoomError::BuildingInvalidChar`].
     pub fn parse(input: &str) -> Result<Self, RoomError> {
         required_text(
             input,

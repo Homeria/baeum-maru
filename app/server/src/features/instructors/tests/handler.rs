@@ -200,3 +200,16 @@ async fn announces_instructor_change() {
         Some(r#""instructor""#)
     );
 }
+
+#[tokio::test]
+async fn nul_char_error_is_attached_to_its_own_field() {
+    let (_dir, _db, router) = app().await;
+
+    for (name, memo, field) in [("강사\0", None, "name"), ("강사", Some("메\0모"), "memo")] {
+        let body = instructor(name, "010-0000-9001", memo);
+        let response = post(router.clone(), "/api/instructors", &body).await;
+
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(fields(&json_body(response).await), [field]);
+    }
+}

@@ -217,3 +217,18 @@ async fn br_r2_room_used_by_schedule_is_conflict() {
     assert_eq!(body["code"], "ROOM_IN_USE");
     assert_eq!(body["rule"], "BR-R2");
 }
+
+#[tokio::test]
+async fn nul_char_error_is_attached_to_its_own_field() {
+    let (_dir, _db, router) = app().await;
+
+    for (building, name, field) in [("본관\0", "큰방", "building"), ("본관", "큰\0방", "name")]
+    {
+        let response = post(router.clone(), "/api/rooms", &room(building, Some(1), name)).await;
+
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let body = json_body(response).await;
+        assert_eq!(body["fields"].as_array().unwrap().len(), 1, "{field}");
+        assert_eq!(body["fields"][0]["field"], field);
+    }
+}

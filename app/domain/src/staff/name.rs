@@ -15,7 +15,7 @@ impl StaffName {
     ///
     /// # Errors
     ///
-    /// 비었으면 [`StaffError::EmptyName`], 20자를 넘으면 [`StaffError::NameTooLong`].
+    /// 비었으면 [`StaffError::EmptyName`], 20자를 넘으면 [`StaffError::NameTooLong`], NUL 글자가 있으면 [`StaffError::NameInvalidChar`].
     pub fn parse(input: &str) -> Result<Self, StaffError> {
         required_text(
             input,

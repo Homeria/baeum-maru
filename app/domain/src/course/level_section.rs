@@ -15,7 +15,7 @@ impl LevelName {
     ///
     /// # Errors
     ///
-    /// 20자를 넘으면 [`CourseError::LevelTooLong`].
+    /// 20자를 넘으면 [`CourseError::LevelTooLong`], NUL 글자가 있으면 [`CourseError::LevelInvalidChar`].
     pub fn parse(input: &str) -> Result<Option<Self>, CourseError> {
         optional_text(
             input,
@@ -44,7 +44,7 @@ impl SectionName {
     ///
     /// # Errors
     ///
-    /// 20자를 넘으면 [`CourseError::SectionTooLong`].
+    /// 20자를 넘으면 [`CourseError::SectionTooLong`], NUL 글자가 있으면 [`CourseError::SectionInvalidChar`].
     pub fn parse(input: &str) -> Result<Option<Self>, CourseError> {
         optional_text(
             input,
