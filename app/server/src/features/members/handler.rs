@@ -21,7 +21,7 @@ use super::error::SaveMemberError;
 use super::repository;
 use crate::features::auth::middleware::CurrentStaff;
 use crate::http::changes::{ChangeKind, ChangeNotices, notifies};
-use crate::http::error::{ApiError, ErrorResponse};
+use crate::http::error::{ApiError, ErrorResponse, field_error};
 use crate::http::paging::Paging;
 use crate::infra::clock::local_date;
 
@@ -63,7 +63,7 @@ where
     responses(
         (status = 200, body = MemberListResponse),
         (status = 400, description = "본문이나 주소의 모양이 틀림", body = ErrorResponse),
-        (status = 422, description = "쪽 번호나 한 쪽 개수가 범위 밖 (fields)", body = ErrorResponse),
+        (status = 422, description = "쪽 번호나 한 쪽 개수가 범위 밖, 검색어에 NUL 글자 (fields)", body = ErrorResponse),
         (status = 500, description = "서버 오류", body = ErrorResponse),
     ),
 )]
@@ -76,6 +76,13 @@ async fn search_members(
         Paging::parse(params.page, params.page_size, DEFAULT_PAGE_SIZE)?;
 
     let query = params.query.as_deref().unwrap_or("");
+    // SQLite LIKE는 패턴을 NUL 앞에서 끊어 읽어 엉뚱한 회원이 나온다. 저장하지 않는 글이라도 막는다
+    if query.contains('\0') {
+        return Err(field_error(
+            "query",
+            "검색어에는 쓸 수 없는 글자가 들어 있습니다".to_owned(),
+        ));
+    }
     let found = repository::search(&db, query, page, page_size)
         .await
         .map_err(ApiError::internal)?;

@@ -119,7 +119,7 @@
             }
           },
           "422": {
-            "description": "쪽 번호나 한 쪽 개수가 범위 밖 (fields)",
+            "description": "쪽 번호나 한 쪽 개수가 범위 밖, 검색어에 NUL 글자 (fields)",
             "content": {
               "application/json": {
                 "schema": {

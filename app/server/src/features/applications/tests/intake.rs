@@ -319,3 +319,24 @@ async fn announces_member_and_application_changes() {
         Some(r#""application""#)
     );
 }
+
+#[tokio::test]
+async fn nul_char_in_override_reason_is_invalid_input_and_saves_nothing() {
+    let (_dir, db, router) = app().await;
+    let s = setup(&db).await;
+
+    let response = post(
+        router,
+        &uri(s.term_id),
+        &body("20001", "접수회원", &[s.yoga_basic], Some("사유\0")).to_string(),
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        json_body(response).await["fields"][0]["field"],
+        "overrideReason"
+    );
+    assert_eq!(members(&db).await, 0);
+    assert_eq!(applications(&db).await, 0);
+}
