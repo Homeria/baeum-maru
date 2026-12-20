@@ -29,7 +29,7 @@ export default defineConfig({
   server: {
     // 개발 중에는 이 PC에서 띄운 서버로 보냄
     proxy: {
-      "/api": "http://127.0.0.1:47800",
+      "/api": process.env.VITE_API_TARGET ?? "http://127.0.0.1:47800",
     },
   },
   test: {
