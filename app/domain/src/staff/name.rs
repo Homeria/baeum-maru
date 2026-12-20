@@ -22,6 +22,7 @@ impl StaffName {
             Self::MAX_CHARS,
             StaffError::EmptyName,
             StaffError::NameTooLong,
+            StaffError::NameInvalidChar,
         )
         .map(StaffName)
     }

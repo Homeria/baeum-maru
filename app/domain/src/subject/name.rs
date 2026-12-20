@@ -22,6 +22,7 @@ impl SubjectName {
             Self::MAX_CHARS,
             SubjectError::EmptyName,
             SubjectError::NameTooLong,
+            SubjectError::NameInvalidChar,
         )
         .map(SubjectName)
     }

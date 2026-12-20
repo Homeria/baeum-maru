@@ -22,6 +22,7 @@ impl TermName {
             Self::MAX_CHARS,
             TermError::EmptyName,
             TermError::NameTooLong,
+            TermError::NameInvalidChar,
         )
         .map(TermName)
     }

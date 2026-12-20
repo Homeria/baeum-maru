@@ -109,6 +109,22 @@ async fn missing_folder_is_invalid_input() {
 }
 
 #[tokio::test]
+async fn second_location_with_nul_char_is_invalid_input() {
+    let (dir, _db, router) = app().await;
+    let path = format!("{}/x\u{0}y", dir.path().display());
+
+    let response = put(
+        router,
+        "/api/backups/second-location",
+        &json!({ "path": path }).to_string(),
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(json_body(response).await["fields"][0]["field"], "path");
+}
+
+#[tokio::test]
 async fn other_pc_sees_but_cannot_change_second_location() {
     let (_dir, db, router) = app().await;
     let router = from_approved_pc(&db, router).await;

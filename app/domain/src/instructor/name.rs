@@ -22,6 +22,7 @@ impl InstructorName {
             Self::MAX_CHARS,
             InstructorError::EmptyName,
             InstructorError::NameTooLong,
+            InstructorError::NameInvalidChar,
         )
         .map(InstructorName)
     }

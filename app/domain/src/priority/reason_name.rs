@@ -22,6 +22,7 @@ impl PriorityReasonName {
             Self::MAX_CHARS,
             PriorityError::EmptyName,
             PriorityError::NameTooLong,
+            PriorityError::NameInvalidChar,
         )
         .map(PriorityReasonName)
     }

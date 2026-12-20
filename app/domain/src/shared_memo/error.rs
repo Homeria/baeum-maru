@@ -9,4 +9,7 @@ pub enum SharedMemoError {
     /// 내용이 너무 길다.
     #[error("메모는 500자까지 씁니다")]
     ContentTooLong,
+    /// 내용에 NUL 글자가 들어 있다.
+    #[error("메모에는 쓸 수 없는 글자가 들어 있습니다")]
+    ContentInvalidChar,
 }

@@ -22,6 +22,7 @@ impl RoomName {
             Self::MAX_CHARS,
             RoomError::EmptyName,
             RoomError::NameTooLong,
+            RoomError::NameInvalidChar,
         )
         .map(RoomName)
     }

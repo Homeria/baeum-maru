@@ -182,7 +182,7 @@ pub struct MemberListResponse {
 pub(crate) fn field_name(error: &MemberError) -> &'static str {
     match error {
         MemberError::InvalidMemberNo => "memberNo",
-        MemberError::EmptyName | MemberError::NameTooLong => "name",
+        MemberError::EmptyName | MemberError::NameTooLong | MemberError::NameInvalidChar => "name",
         MemberError::InvalidPhoneNumber => "phoneNumber",
         MemberError::BirthDateInFuture => "birthDate",
     }

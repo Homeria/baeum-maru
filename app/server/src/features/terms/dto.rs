@@ -161,7 +161,7 @@ pub struct TermListResponse {
 /// 오류가 난 칸의 요청 JSON 이름.
 pub(crate) fn field_name(error: &TermError) -> &'static str {
     match error {
-        TermError::EmptyName | TermError::NameTooLong => "name",
+        TermError::EmptyName | TermError::NameTooLong | TermError::NameInvalidChar => "name",
         TermError::MissingStart => "startsOn",
         TermError::MissingEnd | TermError::EndBeforeStart => "endsOn",
         TermError::MaxApplicationsOutOfRange => "maxApplications",

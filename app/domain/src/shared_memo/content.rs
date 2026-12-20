@@ -41,6 +41,7 @@ impl SharedMemoContent {
             Self::MAX_CHARS,
             SharedMemoError::EmptyContent,
             SharedMemoError::ContentTooLong,
+            SharedMemoError::ContentInvalidChar,
         )
         .map(SharedMemoContent)
     }

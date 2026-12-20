@@ -9,6 +9,9 @@ pub enum StaffError {
     /// 이름이 너무 길다.
     #[error("이름은 20자까지 씁니다")]
     NameTooLong,
+    /// 이름에 NUL 글자가 들어 있다.
+    #[error("이름에는 쓸 수 없는 글자가 들어 있습니다")]
+    NameInvalidChar,
     /// BR-K4: PIN이 숫자 4~8자리가 아니다.
     #[error("PIN은 숫자 4~8자리입니다")]
     InvalidPin,

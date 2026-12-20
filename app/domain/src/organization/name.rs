@@ -23,6 +23,7 @@ impl OrganizationName {
             Self::MAX_CHARS,
             OrganizationError::EmptyName,
             OrganizationError::NameTooLong,
+            OrganizationError::NameInvalidChar,
         )
         .map(OrganizationName)
     }

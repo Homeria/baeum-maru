@@ -17,8 +17,13 @@ impl CategoryName {
     ///
     /// 20자를 넘으면 [`SubjectError::CategoryTooLong`].
     pub fn parse(input: &str) -> Result<Option<Self>, SubjectError> {
-        optional_text(input, Self::MAX_CHARS, SubjectError::CategoryTooLong)
-            .map(|text| text.map(CategoryName))
+        optional_text(
+            input,
+            Self::MAX_CHARS,
+            SubjectError::CategoryTooLong,
+            SubjectError::CategoryInvalidChar,
+        )
+        .map(|text| text.map(CategoryName))
     }
 
     /// 분류 이름 글자.

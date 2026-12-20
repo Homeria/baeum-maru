@@ -9,6 +9,9 @@ pub enum TermError {
     /// 학기 이름이 너무 길다.
     #[error("학기 이름은 30자까지 씁니다")]
     NameTooLong,
+    /// 학기 이름에 NUL 글자가 들어 있다.
+    #[error("학기 이름에는 쓸 수 없는 글자가 들어 있습니다")]
+    NameInvalidChar,
     /// 시작일이 없다.
     #[error("시작일을 입력해 주세요")]
     MissingStart,

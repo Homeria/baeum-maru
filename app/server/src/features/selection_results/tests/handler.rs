@@ -175,6 +175,22 @@ async fn br_w8_only_admin_corrects_with_reason() {
 }
 
 #[tokio::test]
+async fn correction_reason_with_nul_char_is_invalid_input() {
+    let (_dir, db, admin) = app().await;
+    let course = drawn(&db, true).await;
+    let waiting = id(&result(admin.clone(), &course).await["waitlisted"][0]);
+    assert_eq!(
+        withdraw(admin.clone(), waiting).await,
+        StatusCode::NO_CONTENT
+    );
+
+    let (status, body) = correct(admin, waiting, "\u{0}사유").await;
+
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["fields"][0]["field"], "reason");
+}
+
+#[tokio::test]
 async fn br_w8_staff_cannot_correct() {
     let (_dir, db, router) = app_as("staff").await;
     let course = drawn(&db, true).await;

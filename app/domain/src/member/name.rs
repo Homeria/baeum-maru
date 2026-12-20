@@ -22,6 +22,7 @@ impl MemberName {
             Self::MAX_CHARS,
             MemberError::EmptyName,
             MemberError::NameTooLong,
+            MemberError::NameInvalidChar,
         )
         .map(MemberName)
     }

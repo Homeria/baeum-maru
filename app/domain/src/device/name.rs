@@ -38,6 +38,8 @@ impl DeviceName {
             Self::MAX_CHARS,
             DeviceError::EmptyName,
             DeviceError::NameTooLong,
+            // NUL을 포함한 제어 글자는 위에서 공백이 되어 여기까지 오지 않는다
+            DeviceError::EmptyName,
         )
         .map(DeviceName)
     }

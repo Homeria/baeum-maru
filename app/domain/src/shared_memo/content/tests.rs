@@ -44,3 +44,14 @@ fn debug_output_hides_content() {
     assert_eq!(format!("{content:?}"), "***");
     assert_eq!(format!("{:?}", Some(&content)), "Some(***)");
 }
+
+#[test]
+fn br_n1_nul_char_is_rejected() {
+    for input in ["\0가나", "가\0나", "가나\0"] {
+        assert_eq!(
+            SharedMemoContent::parse(input).unwrap_err(),
+            SharedMemoError::ContentInvalidChar,
+            "{input:?}"
+        );
+    }
+}

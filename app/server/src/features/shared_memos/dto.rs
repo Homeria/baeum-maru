@@ -73,7 +73,9 @@ pub struct SharedMemoListResponse {
 /// 오류가 난 칸의 요청 JSON 이름.
 pub(crate) fn field_name(error: &SharedMemoError) -> &'static str {
     match error {
-        SharedMemoError::EmptyContent | SharedMemoError::ContentTooLong => "content",
+        SharedMemoError::EmptyContent
+        | SharedMemoError::ContentTooLong
+        | SharedMemoError::ContentInvalidChar => "content",
     }
 }
 
