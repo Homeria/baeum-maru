@@ -585,3 +585,105 @@ test("추첨과 선발 마감 실패는 강좌 이름과 함께 실패 모달로
   await waitFor(() => expect(closeSelection).toHaveBeenCalledTimes(2));
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 });
+
+test("전원 당첨 뒤에도 마감 전에는 다시 추첨 버튼이 보이고 확인하면 섞지 않고 다시 저장한다", async () => {
+  const user = userEvent.setup();
+  const allWinBefore: CourseLotteryResponse = {
+    capacity: 5,
+    stage: "not_drawn",
+    selectedCount: 0,
+    canDraw: true,
+    entrants: BEFORE_DRAW.entrants.slice(0, 2),
+  };
+  const allWinAfter: CourseLotteryResponse = {
+    ...allWinBefore,
+    stage: "drawn",
+    selectedCount: 2,
+  };
+  vi.mocked(getLottery).mockResolvedValue(allWinBefore);
+  vi.mocked(runLottery).mockResolvedValue(allWinAfter);
+
+  renderPage(true);
+
+  await user.click(await screen.findByRole("button", { name: "전원 당첨" }));
+  expect(runLottery).toHaveBeenCalledTimes(1);
+  expect(runLottery).toHaveBeenLastCalledWith(100);
+  expect(screen.getByRole("button", { name: "다시 추첨" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "선발 마감" })).toBeEnabled();
+
+  await user.click(screen.getByRole("button", { name: "다시 추첨" }));
+  const redrawDialog = screen.getByRole("dialog", {
+    name: "서예 초급 1반을(를) 다시 추첨할까요?",
+  });
+  expect(
+    within(redrawDialog).getByRole("button", { name: "취소" }),
+  ).toHaveFocus();
+  await user.click(
+    within(redrawDialog).getByRole("button", { name: "다시 추첨" }),
+  );
+
+  await waitFor(() => expect(runLottery).toHaveBeenCalledTimes(2));
+  expect(runLottery).toHaveBeenLastCalledWith(100);
+  expect(
+    screen.queryByRole("button", { name: "멈춤" }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "다시 추첨" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "선발 마감" })).toBeEnabled();
+});
+
+test("공개 참관 모드에서도 전원 당첨 뒤 다시 추첨이 보이고 확인하면 섞지 않고 다시 저장한다", async () => {
+  const user = userEvent.setup();
+  const allWinBefore: CourseLotteryResponse = {
+    capacity: 5,
+    stage: "not_drawn",
+    selectedCount: 0,
+    canDraw: true,
+    entrants: BEFORE_DRAW.entrants.slice(0, 2),
+  };
+  const allWinAfter: CourseLotteryResponse = {
+    ...allWinBefore,
+    stage: "drawn",
+    selectedCount: 2,
+  };
+  vi.mocked(getLottery).mockResolvedValue(allWinBefore);
+  vi.mocked(runLottery).mockResolvedValue(allWinAfter);
+
+  renderPage(true);
+
+  await user.click(
+    await screen.findByRole("button", { name: "참관 모드로 크게 보기" }),
+  );
+  const audience = screen.getByRole("region", { name: "공개 참관 추첨" });
+
+  await user.click(within(audience).getByRole("button", { name: "전원 당첨" }));
+  expect(runLottery).toHaveBeenCalledTimes(1);
+  expect(
+    within(audience).getByRole("button", { name: "다시 추첨" }),
+  ).toBeEnabled();
+  expect(
+    within(audience).getByRole("button", { name: "선발 마감" }),
+  ).toBeEnabled();
+
+  await user.click(within(audience).getByRole("button", { name: "다시 추첨" }));
+  const redrawDialog = screen.getByRole("dialog", {
+    name: "서예 초급 1반을(를) 다시 추첨할까요?",
+  });
+  expect(
+    within(redrawDialog).getByRole("button", { name: "취소" }),
+  ).toHaveFocus();
+  await user.click(
+    within(redrawDialog).getByRole("button", { name: "다시 추첨" }),
+  );
+
+  await waitFor(() => expect(runLottery).toHaveBeenCalledTimes(2));
+  expect(runLottery).toHaveBeenLastCalledWith(100);
+  expect(
+    within(audience).queryByRole("button", { name: "멈춤" }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(audience).getByRole("button", { name: "다시 추첨" }),
+  ).toBeEnabled();
+  expect(
+    within(audience).getByRole("button", { name: "선발 마감" }),
+  ).toBeEnabled();
+});
