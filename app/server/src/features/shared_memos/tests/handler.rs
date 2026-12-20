@@ -340,3 +340,20 @@ async fn deleted_memo_id_is_never_reused() {
     assert_eq!(stale.status(), StatusCode::NOT_FOUND);
     assert_eq!(items(router).await.len(), 1);
 }
+
+#[tokio::test]
+async fn nul_char_is_invalid_input_not_server_error() {
+    let (_dir, _db, router) = app().await;
+
+    for content in ["\u{0}가나", "가\u{0}나", "가나\u{0}"] {
+        let response = post(router.clone(), URI, &memo(content)).await;
+
+        assert_eq!(
+            response.status(),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "{content:?}"
+        );
+        assert_eq!(fields(&json_body(response).await), ["content"]);
+    }
+    assert!(items(router).await.is_empty());
+}

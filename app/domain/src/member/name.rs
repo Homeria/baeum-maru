@@ -15,13 +15,14 @@ impl MemberName {
     ///
     /// # Errors
     ///
-    /// 비었으면 [`MemberError::EmptyName`], 30자를 넘으면 [`MemberError::NameTooLong`].
+    /// 비었으면 [`MemberError::EmptyName`], 30자를 넘으면 [`MemberError::NameTooLong`], NUL 글자가 있으면 [`MemberError::NameInvalidChar`].
     pub fn parse(input: &str) -> Result<Self, MemberError> {
         required_text(
             input,
             Self::MAX_CHARS,
             MemberError::EmptyName,
             MemberError::NameTooLong,
+            MemberError::NameInvalidChar,
         )
         .map(MemberName)
     }

@@ -8,6 +8,9 @@ pub enum ReasonError {
     /// 사유가 너무 길다.
     #[error("사유는 100자까지 씁니다")]
     TooLong,
+    /// 사유에 NUL 글자가 들어 있다.
+    #[error("사유에는 쓸 수 없는 글자가 들어 있습니다")]
+    InvalidChar,
 }
 
 /// 규칙 예외(BR-A6)나 신청 삭제(BR-D3)의 사유. 1~100자이고 앞뒤 공백은 지운다.
@@ -21,9 +24,15 @@ impl Reason {
     ///
     /// # Errors
     ///
-    /// 100자를 넘으면 [`ReasonError::TooLong`].
+    /// 100자를 넘으면 [`ReasonError::TooLong`], NUL 글자가 있으면 [`ReasonError::InvalidChar`].
     pub fn parse(input: &str) -> Result<Option<Self>, ReasonError> {
-        optional_text(input, Self::MAX_CHARS, ReasonError::TooLong).map(|text| text.map(Reason))
+        optional_text(
+            input,
+            Self::MAX_CHARS,
+            ReasonError::TooLong,
+            ReasonError::InvalidChar,
+        )
+        .map(|text| text.map(Reason))
     }
 
     /// 사유 글자.

@@ -74,8 +74,10 @@ pub struct InstructorListResponse {
 /// 오류가 난 칸의 요청 JSON 이름.
 pub(crate) fn field_name(error: &InstructorError) -> &'static str {
     match error {
-        InstructorError::EmptyName | InstructorError::NameTooLong => "name",
+        InstructorError::EmptyName
+        | InstructorError::NameTooLong
+        | InstructorError::NameInvalidChar => "name",
         InstructorError::InvalidPhoneNumber => "phone",
-        InstructorError::MemoTooLong => "memo",
+        InstructorError::MemoTooLong | InstructorError::MemoInvalidChar => "memo",
     }
 }

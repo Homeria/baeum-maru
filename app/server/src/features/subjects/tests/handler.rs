@@ -190,3 +190,18 @@ async fn br_j2_subject_used_by_course_is_conflict() {
     assert_eq!(body["code"], "SUBJECT_IN_USE");
     assert_eq!(body["rule"], "BR-J2");
 }
+
+#[tokio::test]
+async fn nul_char_error_is_attached_to_its_own_field() {
+    let (_dir, _db, router) = app().await;
+
+    for (name, category, field) in [("요가\0", None, "name"), ("요가", Some("몸\0"), "category")]
+    {
+        let response = post(router.clone(), "/api/subjects", &subject(name, category)).await;
+
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let body = json_body(response).await;
+        assert_eq!(body["fields"].as_array().unwrap().len(), 1, "{field}");
+        assert_eq!(body["fields"][0]["field"], field);
+    }
+}

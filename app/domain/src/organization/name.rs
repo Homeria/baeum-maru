@@ -16,13 +16,14 @@ impl OrganizationName {
     /// # Errors
     ///
     /// 비었으면 [`OrganizationError::EmptyName`], 40자를 넘으면
-    /// [`OrganizationError::NameTooLong`].
+    /// [`OrganizationError::NameTooLong`], NUL 글자가 있으면 [`OrganizationError::NameInvalidChar`].
     pub fn parse(input: &str) -> Result<Self, OrganizationError> {
         required_text(
             input,
             Self::MAX_CHARS,
             OrganizationError::EmptyName,
             OrganizationError::NameTooLong,
+            OrganizationError::NameInvalidChar,
         )
         .map(OrganizationName)
     }

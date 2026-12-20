@@ -72,8 +72,10 @@ pub struct RoomListResponse {
 /// 오류가 난 칸의 요청 JSON 이름.
 pub(crate) fn field_name(error: &RoomError) -> &'static str {
     match error {
-        RoomError::EmptyName | RoomError::NameTooLong => "name",
-        RoomError::EmptyBuilding | RoomError::BuildingTooLong => "building",
+        RoomError::EmptyName | RoomError::NameTooLong | RoomError::NameInvalidChar => "name",
+        RoomError::EmptyBuilding | RoomError::BuildingTooLong | RoomError::BuildingInvalidChar => {
+            "building"
+        }
         RoomError::InvalidFloor => "floor",
     }
 }

@@ -9,7 +9,13 @@ pub enum SubjectError {
     /// 과목 이름이 너무 길다.
     #[error("과목 이름은 30자까지 씁니다")]
     NameTooLong,
+    /// 과목 이름에 NUL 글자가 들어 있다.
+    #[error("과목 이름에는 쓸 수 없는 글자가 들어 있습니다")]
+    NameInvalidChar,
     /// 분류 이름이 너무 길다.
     #[error("분류 이름은 20자까지 씁니다")]
     CategoryTooLong,
+    /// 분류 이름에 NUL 글자가 들어 있다.
+    #[error("분류 이름에는 쓸 수 없는 글자가 들어 있습니다")]
+    CategoryInvalidChar,
 }

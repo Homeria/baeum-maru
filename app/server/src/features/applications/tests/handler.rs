@@ -484,3 +484,40 @@ async fn br_x1_ended_term_takes_no_additional_application() {
     assert_eq!(body["code"], "TERM_ENDED");
     assert_eq!(body["rule"], "BR-X1");
 }
+
+#[tokio::test]
+async fn nul_char_in_override_reason_is_invalid_input() {
+    let (_dir, db, router) = app().await;
+    let s = setup(&db).await;
+
+    let response = post(
+        router.clone(),
+        &s.uri(),
+        &s.body(&[s.yoga_basic], Some("\0사유")),
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body = json_body(response).await;
+    assert_eq!(body["fields"].as_array().unwrap().len(), 1);
+    assert_eq!(body["fields"][0]["field"], "overrideReason");
+    assert_eq!(s.list(router).await["items"], json!([]));
+}
+
+#[tokio::test]
+async fn nul_char_in_deletion_reason_is_invalid_input_and_keeps_application() {
+    let (_dir, db, router) = app_as("temp_staff").await;
+    let s = setup(&db).await;
+    let response = post(router.clone(), &s.uri(), &s.body(&[s.yoga_basic], None)).await;
+    let id = json_body(response).await["items"][0]["id"]
+        .as_i64()
+        .unwrap();
+    let uri = format!("/api/applications/{id}");
+    let body = json!({ "reason": "잘못\0고름" }).to_string();
+
+    let response = delete_with_body(router.clone(), &uri, &body).await;
+
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(json_body(response).await["fields"][0]["field"], "reason");
+    assert_eq!(s.list(router).await["items"].as_array().unwrap().len(), 1);
+}

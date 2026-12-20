@@ -17,7 +17,7 @@ impl InstructorMemo {
     ///
     /// # Errors
     ///
-    /// 200자를 넘으면 [`InstructorError::MemoTooLong`].
+    /// 200자를 넘으면 [`InstructorError::MemoTooLong`], NUL 글자가 있으면 [`InstructorError::MemoInvalidChar`].
     ///
     /// # Examples
     ///
@@ -29,8 +29,13 @@ impl InstructorMemo {
     /// assert_eq!(InstructorMemo::parse("  ").unwrap(), None);
     /// ```
     pub fn parse(input: &str) -> Result<Option<Self>, InstructorError> {
-        optional_text(input, Self::MAX_CHARS, InstructorError::MemoTooLong)
-            .map(|text| text.map(InstructorMemo))
+        optional_text(
+            input,
+            Self::MAX_CHARS,
+            InstructorError::MemoTooLong,
+            InstructorError::MemoInvalidChar,
+        )
+        .map(|text| text.map(InstructorMemo))
     }
 
     /// 메모 글자.

@@ -265,8 +265,8 @@ pub(crate) fn field_name(error: &CourseError) -> &'static str {
     match error {
         CourseError::NumberOutOfRange => "number",
         CourseError::MissingSubject => "subjectId",
-        CourseError::LevelTooLong => "level",
-        CourseError::SectionTooLong => "section",
+        CourseError::LevelTooLong | CourseError::LevelInvalidChar => "level",
+        CourseError::SectionTooLong | CourseError::SectionInvalidChar => "section",
         CourseError::MissingCapacity
         | CourseError::CapacityOutOfRange
         | CourseError::CapacityOnOpenCourse => "capacity",

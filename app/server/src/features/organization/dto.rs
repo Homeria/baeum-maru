@@ -33,6 +33,8 @@ impl From<&OrganizationName> for OrganizationResponse {
 /// 오류가 난 칸의 요청 JSON 이름.
 pub(crate) fn field_name(error: &OrganizationError) -> &'static str {
     match error {
-        OrganizationError::EmptyName | OrganizationError::NameTooLong => "organizationName",
+        OrganizationError::EmptyName
+        | OrganizationError::NameTooLong
+        | OrganizationError::NameInvalidChar => "organizationName",
     }
 }

@@ -15,9 +15,15 @@ impl LevelName {
     ///
     /// # Errors
     ///
-    /// 20자를 넘으면 [`CourseError::LevelTooLong`].
+    /// 20자를 넘으면 [`CourseError::LevelTooLong`], NUL 글자가 있으면 [`CourseError::LevelInvalidChar`].
     pub fn parse(input: &str) -> Result<Option<Self>, CourseError> {
-        optional_text(input, Self::MAX_CHARS, CourseError::LevelTooLong).map(|text| text.map(Self))
+        optional_text(
+            input,
+            Self::MAX_CHARS,
+            CourseError::LevelTooLong,
+            CourseError::LevelInvalidChar,
+        )
+        .map(|text| text.map(Self))
     }
 
     /// 수준 글자.
@@ -38,10 +44,15 @@ impl SectionName {
     ///
     /// # Errors
     ///
-    /// 20자를 넘으면 [`CourseError::SectionTooLong`].
+    /// 20자를 넘으면 [`CourseError::SectionTooLong`], NUL 글자가 있으면 [`CourseError::SectionInvalidChar`].
     pub fn parse(input: &str) -> Result<Option<Self>, CourseError> {
-        optional_text(input, Self::MAX_CHARS, CourseError::SectionTooLong)
-            .map(|text| text.map(Self))
+        optional_text(
+            input,
+            Self::MAX_CHARS,
+            CourseError::SectionTooLong,
+            CourseError::SectionInvalidChar,
+        )
+        .map(|text| text.map(Self))
     }
 
     /// 반 글자.

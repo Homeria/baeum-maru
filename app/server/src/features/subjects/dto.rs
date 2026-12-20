@@ -68,7 +68,9 @@ pub struct SubjectListResponse {
 /// 오류가 난 칸의 요청 JSON 이름.
 pub(crate) fn field_name(error: &SubjectError) -> &'static str {
     match error {
-        SubjectError::EmptyName | SubjectError::NameTooLong => "name",
-        SubjectError::CategoryTooLong => "category",
+        SubjectError::EmptyName | SubjectError::NameTooLong | SubjectError::NameInvalidChar => {
+            "name"
+        }
+        SubjectError::CategoryTooLong | SubjectError::CategoryInvalidChar => "category",
     }
 }

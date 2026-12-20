@@ -22,3 +22,11 @@ fn name_counts_characters_not_bytes() {
         Err(MemberError::NameTooLong)
     );
 }
+
+#[test]
+fn nul_char_is_rejected() {
+    assert_eq!(
+        MemberName::parse("회\0원"),
+        Err(MemberError::NameInvalidChar)
+    );
+}

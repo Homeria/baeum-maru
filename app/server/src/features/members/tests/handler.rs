@@ -352,3 +352,24 @@ async fn br_m5_member_with_application_record_is_conflict() {
     assert_eq!(body["rule"], "BR-M5");
     assert_eq!(count(&db).await, 1);
 }
+
+#[tokio::test]
+async fn query_with_nul_char_is_invalid_input_not_every_member() {
+    let (_dir, _db, router) = app().await;
+    post(router.clone(), "/api/members", &valid("00001")).await;
+    post(router.clone(), "/api/members", &valid("00002")).await;
+
+    // 앞, 가운데, 뒤. %00은 NUL이다. SQLite LIKE가 패턴을 NUL에서 끊어 전체 회원이 나오던 틈
+    for query in ["%00없는이름", "회원%00없는이름", "회원%00"] {
+        let response = get(router.clone(), &format!("/api/members?query={query}")).await;
+
+        assert_eq!(
+            response.status(),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "{query}"
+        );
+        let body = json_body(response).await;
+        assert_eq!(body["code"], "INVALID_INPUT");
+        assert_eq!(body["fields"][0]["field"], "query");
+    }
+}

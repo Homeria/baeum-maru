@@ -315,7 +315,7 @@ async fn correct_confirmation(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// 사유 칸을 확인한다. 비었으면 `None`, 너무 길면 `reason` 칸의 422.
+/// 사유 칸을 확인한다. 비었으면 `None`, 너무 길거나 NUL 글자가 있으면 `reason` 칸의 422.
 fn parse_reason(input: Option<&str>) -> Result<Option<Reason>, ApiError> {
     Reason::parse(input.unwrap_or("")).map_err(|error| field_error("reason", error.to_string()))
 }

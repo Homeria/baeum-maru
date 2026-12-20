@@ -451,3 +451,25 @@ async fn br_t9_course_with_application_cannot_become_open() {
     let still = json_body(get(router, &uri).await).await;
     assert_eq!(still["takesApplications"], true);
 }
+
+#[tokio::test]
+async fn nul_char_error_is_attached_to_its_own_field() {
+    let (_dir, _db, router) = app().await;
+    let (term_id, subject_id, room_id) = setup(&router).await;
+
+    for (level, section, field) in [("초\0급", "A", "level"), ("초급", "A\0", "section")] {
+        let body = json!({
+            "subjectId": subject_id,
+            "level": level,
+            "section": section,
+            "capacity": 20,
+            "schedules": [{ "weekday": 1, "start": "10:00", "end": "11:00", "roomId": room_id }],
+        })
+        .to_string();
+
+        let response = post(router.clone(), &courses_uri(term_id), &body).await;
+
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(field_names(&json_body(response).await), [field]);
+    }
+}

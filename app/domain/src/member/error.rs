@@ -12,6 +12,9 @@ pub enum MemberError {
     /// 이름이 너무 길다.
     #[error("이름은 30자까지 씁니다")]
     NameTooLong,
+    /// 이름에 NUL 글자가 들어 있다.
+    #[error("이름에는 쓸 수 없는 글자가 들어 있습니다")]
+    NameInvalidChar,
     /// 연락처가 전화번호 모양이 아니다.
     #[error("연락처는 0으로 시작하는 숫자 9~11자리입니다")]
     InvalidPhoneNumber,

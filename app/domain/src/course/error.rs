@@ -14,9 +14,15 @@ pub enum CourseError {
     /// 수준 이름이 너무 길다.
     #[error("수준은 20자까지 씁니다")]
     LevelTooLong,
+    /// 수준에 NUL 글자가 들어 있다.
+    #[error("수준에는 쓸 수 없는 글자가 들어 있습니다")]
+    LevelInvalidChar,
     /// 반 이름이 너무 길다.
     #[error("반은 20자까지 씁니다")]
     SectionTooLong,
+    /// 반에 NUL 글자가 들어 있다.
+    #[error("반에는 쓸 수 없는 글자가 들어 있습니다")]
+    SectionInvalidChar,
     /// 정원을 넣지 않았다.
     #[error("정원을 입력해 주세요")]
     MissingCapacity,

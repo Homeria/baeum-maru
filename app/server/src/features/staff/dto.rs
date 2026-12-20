@@ -154,7 +154,7 @@ pub struct StaffListResponse {
 /// 오류가 난 칸의 요청 JSON 이름. 처음 설정도 함께 쓴다.
 pub(crate) fn field_name(error: &StaffError) -> &'static str {
     match error {
-        StaffError::EmptyName | StaffError::NameTooLong => "name",
+        StaffError::EmptyName | StaffError::NameTooLong | StaffError::NameInvalidChar => "name",
         StaffError::InvalidPin | StaffError::AdminPinTooShort => "pin",
         StaffError::MissingValidUntil => "validUntil",
     }
