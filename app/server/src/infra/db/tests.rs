@@ -1270,3 +1270,76 @@ async fn br_t9_open_course_has_no_capacity() {
     assert!(insert(0, Some(20), "개방2").await.is_err());
     assert!(insert(1, None, "초급").await.is_err());
 }
+
+/// 데이터 폴더의 DB 파일(또는 보조 파일 `-wal`)에 `needle` 글자가 그대로 들어 있는지.
+fn file_contains(dir: &std::path::Path, tail: &str, needle: &str) -> bool {
+    let path = dir.join(format!("{FILE_NAME}{tail}"));
+    std::fs::read(path).is_ok_and(|bytes| {
+        bytes
+            .windows(needle.len())
+            .any(|window| window == needle.as_bytes())
+    })
+}
+
+async fn add_instructor(pool: &SqlitePool, memo: &str) {
+    sqlx::query(
+        "INSERT INTO instructors (name, phone, memo, created_at, updated_at)
+         VALUES ('더미강사', '01000000000', ?, 'x', 'x')",
+    )
+    .bind(memo)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+async fn merge_wal(pool: &SqlitePool) {
+    sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn deleted_text_is_not_left_in_db_or_wal_file() {
+    let (dir, pool) = open_temp().await;
+    let marker = "더미지움마커";
+    add_instructor(&pool, marker).await;
+    // 이슈의 순서: WAL을 본 파일로 합친 뒤 지운다
+    merge_wal(&pool).await;
+    assert!(
+        file_contains(dir.path(), "", marker),
+        "합친 뒤에는 본 파일에 있다"
+    );
+
+    sqlx::query("DELETE FROM instructors")
+        .execute(&pool)
+        .await
+        .unwrap();
+    // 지운 글이 든 쪽이 그대로 WAL에 실리면 안 된다
+    assert!(!file_contains(dir.path(), "-wal", marker), "WAL에 남음");
+    merge_wal(&pool).await;
+
+    assert!(!file_contains(dir.path(), "", marker), "DB 파일에 남음");
+    assert!(
+        !file_contains(dir.path(), "-wal", marker),
+        "합친 뒤 WAL에 남음"
+    );
+}
+
+#[tokio::test]
+async fn every_pooled_connection_has_secure_delete_on() {
+    let (_dir, pool) = open_temp().await;
+
+    // 풀이 연결을 최대 8개까지 새로 만들도록 동시에 잡는다
+    let mut held = Vec::new();
+    for _ in 0..8 {
+        held.push(pool.acquire().await.unwrap());
+    }
+    for conn in &mut held {
+        let on: i64 = sqlx::query_scalar("PRAGMA secure_delete")
+            .fetch_one(&mut **conn)
+            .await
+            .unwrap();
+        assert_eq!(on, 1);
+    }
+}

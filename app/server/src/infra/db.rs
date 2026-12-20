@@ -128,7 +128,10 @@ pub async fn open(dir: &Path) -> Result<SqlitePool, DbError> {
         .journal_mode(SqliteJournalMode::Wal)
         .synchronous(SqliteSynchronous::Full)
         .busy_timeout(Duration::from_secs(5))
-        .foreign_keys(true);
+        .foreign_keys(true)
+        // 지운 글을 그 자리에서 0으로 덮어쓴다(이슈 #222). 연결마다 켜는 값이라 풀의 모든 연결에 걸린다.
+        // FAST가 아니라 ON: FAST는 통째로 비는 쪽(긴 글이 걸친 쪽)은 덮지 않는다
+        .pragma("secure_delete", "ON");
 
     let pool = SqlitePoolOptions::new()
         .max_connections(8)

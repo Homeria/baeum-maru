@@ -82,6 +82,13 @@ just e2e         # 실제 서버와 Chrome으로 화면 통합 테스트 실행 
 
 추첨은 하지 않은 상태다. 데이터를 바꾸려면 `app/server/src/seed/`를 고친다.
 
+## 지운 글이 파일에 남는지
+
+DB는 연결을 열 때 `secure_delete`를 켠다(`app/server/src/infra/db.rs`). 지운 글은 DB 파일에서도 0으로 덮인다.
+
+- 확인: `app/server/src/infra/db/tests.rs`의 `deleted_text_is_not_left_in_db_or_wal_file`이 더미 글을 쓰고 지운 뒤 DB와 `-wal` 파일 바이트에 글이 남는지 본다.
+- 한계: 켜기 전에 지워진 조각, 지우기 전에 만든 백업, 두 번째 위치의 백업, 복원 때 남긴 깨진 DB 사본에는 지운 글이 남아 있다. 파일 시스템이나 SSD 수준의 잔존은 이 설정이 못 다룬다.
+
 ## 자주 걸리는 것
 
 - **ts-rs 비교 실패**: 응답 구조체를 고치고 생성 파일을 커밋하지 않았다. `just check-bindings`가 다시 만든 파일을 확인하고 함께 스테이징한다.
