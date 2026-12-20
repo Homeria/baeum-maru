@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use time::{OffsetDateTime, UtcOffset};
 
-use sqlx::SqlitePool;
 use sqlx::migrate::Migrator;
+use sqlx::{ConnectOptions, Connection, SqlitePool};
 
 use crate::infra::backup_file::{self, name::BackupKind, name::BackupName, store::BackupError};
 use crate::infra::clock;
@@ -142,6 +142,43 @@ pub async fn open(dir: &Path) -> Result<SqlitePool, DbError> {
     }
     MIGRATOR.run(&pool).await?;
     Ok(pool)
+}
+
+/// [`merge_wal`]이 읽는 연결을 기다리는 시간. 쓰기를 오래 막지 않도록 짧다.
+const MERGE_BUSY_WAIT: Duration = Duration::from_millis(250);
+
+/// [`merge_wal`]의 결과.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WalMerge {
+    /// WAL을 모두 본 파일에 합치고 비웠다.
+    Done,
+    /// 읽는 중인 연결이 있어 다 하지 못했다. 다음에 다시 하면 된다.
+    Busy,
+}
+
+/// WAL에 남은 옛 쪽 사본(지운 글이 든 것)을 없앤다(이슈 #222). 본 파일에 합치고 WAL 파일을 비운다.
+///
+/// 풀과 따로 짧은 연결을 열어 쓴다. 읽는 연결이 있으면 풀의 대기 시간(5초)이 아니라 [`MERGE_BUSY_WAIT`]만
+/// 기다리고 [`WalMerge::Busy`]로 돌아온다. 합치는 동안 새 쓰기가 기다리는 시간도 그만큼으로 줄인다.
+pub async fn merge_wal(dir: &Path) -> Result<WalMerge, sqlx::Error> {
+    let mut conn = SqliteConnectOptions::new()
+        .filename(file(dir))
+        .busy_timeout(MERGE_BUSY_WAIT)
+        .connect()
+        .await?;
+    // 돌려주는 줄: (바쁨 1이면 다 못 함, WAL 쪽 수, 합친 쪽 수)
+    let row: Result<(i64, i64, i64), sqlx::Error> =
+        sqlx::query_as("PRAGMA wal_checkpoint(TRUNCATE)")
+            .fetch_one(&mut conn)
+            .await;
+    // 닫다 실패해도 합친 결과가 중요하다
+    let _ = conn.close().await;
+    let (busy, _, _) = row?;
+    Ok(if busy == 0 {
+        WalMerge::Done
+    } else {
+        WalMerge::Busy
+    })
 }
 
 /// 아직 적용하지 않은 구조 변경이 있으면 먼저 백업한다(ADR 0005, 0011). 만든 백업 이름을 돌려준다.

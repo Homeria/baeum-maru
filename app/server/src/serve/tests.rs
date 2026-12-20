@@ -202,4 +202,51 @@ mod purge_memos {
 
         assert!(receiver.try_recv().is_err());
     }
+    fn wal_has(dir: &Path, needle: &str) -> bool {
+        std::fs::read(dir.join("baeum-maru.db-wal")).is_ok_and(|bytes| {
+            bytes
+                .windows(needle.len())
+                .any(|window| window == needle.as_bytes())
+        })
+    }
+
+    /// 더미 메모를 쓰고 지워, 처음 쓴 때의 쪽 사본이 WAL에 남은 상태를 만든다.
+    async fn with_deleted_text_in_wal(marker: &str) -> (tempfile::TempDir, SqlitePool) {
+        let (dir, pool) = open_temp().await;
+        let staff_id = insert_staff(&pool, "작성자", "staff", None).await.unwrap();
+        let content = SharedMemoContent::parse(marker).unwrap();
+        memos::insert(&pool, staff_id, &content, now())
+            .await
+            .unwrap();
+        sqlx::query("DELETE FROM shared_memos")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(wal_has(dir.path(), marker), "처음 상태");
+        (dir, pool)
+    }
+
+    #[tokio::test]
+    async fn host_empties_wal_of_deleted_text() {
+        let marker = "더미정리마커";
+        let (dir, _pool) = with_deleted_text_in_wal(marker).await;
+        run_mode::save(dir.path(), RunMode::Host).unwrap();
+
+        merge_wal_once(dir.path()).await;
+
+        assert!(!wal_has(dir.path(), marker));
+    }
+
+    #[tokio::test]
+    async fn br_h1_does_not_merge_wal_unless_host() {
+        for mode in [RunMode::HandingOver, RunMode::HandedOver, RunMode::Remote] {
+            let marker = "더미정리마커";
+            let (dir, _pool) = with_deleted_text_in_wal(marker).await;
+            run_mode::save(dir.path(), mode).unwrap();
+
+            merge_wal_once(dir.path()).await;
+
+            assert!(wal_has(dir.path(), marker), "{mode:?}");
+        }
+    }
 }

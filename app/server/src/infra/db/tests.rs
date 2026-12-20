@@ -1292,7 +1292,7 @@ async fn add_instructor(pool: &SqlitePool, memo: &str) {
     .unwrap();
 }
 
-async fn merge_wal(pool: &SqlitePool) {
+async fn checkpoint_truncate(pool: &SqlitePool) {
     sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
         .execute(pool)
         .await
@@ -1305,7 +1305,7 @@ async fn deleted_text_is_not_left_in_db_or_wal_file() {
     let marker = "더미지움마커";
     add_instructor(&pool, marker).await;
     // 이슈의 순서: WAL을 본 파일로 합친 뒤 지운다
-    merge_wal(&pool).await;
+    checkpoint_truncate(&pool).await;
     assert!(
         file_contains(dir.path(), "", marker),
         "합친 뒤에는 본 파일에 있다"
@@ -1317,7 +1317,7 @@ async fn deleted_text_is_not_left_in_db_or_wal_file() {
         .unwrap();
     // 지운 글이 든 쪽이 그대로 WAL에 실리면 안 된다
     assert!(!file_contains(dir.path(), "-wal", marker), "WAL에 남음");
-    merge_wal(&pool).await;
+    checkpoint_truncate(&pool).await;
 
     assert!(!file_contains(dir.path(), "", marker), "DB 파일에 남음");
     assert!(
@@ -1342,4 +1342,53 @@ async fn every_pooled_connection_has_secure_delete_on() {
             .unwrap();
         assert_eq!(on, 1);
     }
+}
+
+#[tokio::test]
+async fn merge_wal_removes_text_left_in_wal_file() {
+    let (dir, pool) = open_temp().await;
+    let marker = "더미합치기마커";
+    add_instructor(&pool, marker).await;
+    sqlx::query("DELETE FROM instructors")
+        .execute(&pool)
+        .await
+        .unwrap();
+    // 처음 쓴 때의 쪽 사본이 WAL에 남아 있다(secure_delete로도 못 덮는다)
+    assert!(file_contains(dir.path(), "-wal", marker), "처음 상태");
+
+    let result = merge_wal(dir.path()).await.unwrap();
+
+    assert_eq!(result, WalMerge::Done);
+    assert!(!file_contains(dir.path(), "-wal", marker), "WAL에 남음");
+}
+
+#[tokio::test]
+async fn merge_wal_gives_up_quickly_while_a_reader_is_open() {
+    let (dir, pool) = open_temp().await;
+    let marker = "더미읽는중마커";
+    add_instructor(&pool, marker).await;
+    // 읽는 트랜잭션이 열린 뒤에 쓰기가 더 들어온다: 합치기가 끝까지 갈 수 없다
+    let mut reader = pool.begin().await.unwrap();
+    sqlx::query("SELECT count(*) FROM instructors")
+        .fetch_one(&mut *reader)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM instructors")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let started = std::time::Instant::now();
+    let busy = merge_wal(dir.path()).await.unwrap();
+
+    assert_eq!(busy, WalMerge::Busy);
+    // 쓰기를 오래 막지 않는다(DB 연결 대기 5초가 아니라 짧게 포기)
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "{:?}",
+        started.elapsed()
+    );
+    reader.rollback().await.unwrap();
+    assert_eq!(merge_wal(dir.path()).await.unwrap(), WalMerge::Done);
+    assert!(!file_contains(dir.path(), "-wal", marker));
 }
