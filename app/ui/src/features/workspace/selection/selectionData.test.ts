@@ -134,7 +134,7 @@ describe("lotteryButtons", () => {
     );
   });
 
-  test("추첨한 뒤 정원 초과면 다시 추첨·마감, 정원 이하면 마감만", () => {
+  test("추첨한 뒤에는 정원 초과와 정원 이하 모두 다시 추첨·마감", () => {
     expect(lotteryButtons(lottery({ stage: "drawn", selectedCount: 2 }))).toBe(
       "redraw",
     );
@@ -142,7 +142,7 @@ describe("lotteryButtons", () => {
       lotteryButtons(
         lottery({ stage: "drawn", entrants: entrants(2), selectedCount: 2 }),
       ),
-    ).toBe("closeOnly");
+    ).toBe("redraw");
   });
 
   test("마감, 신청 없음, 이 PC·역할로 할 수 없음은 버튼 없음", () => {

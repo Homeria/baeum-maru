@@ -303,6 +303,8 @@ export function AudienceLotteryView({
                   key="redraw"
                   type="button"
                   variant="secondary"
+                  busy={draw.isPending}
+                  busyLabel="처리하는 중…"
                   disabled={actionDisabled}
                   onClick={() => setAsking("redraw")}
                 >
