@@ -96,6 +96,8 @@ for (const [key, role] of Object.entries(ROLES)) {
     for (const name of ["회원", "강좌", "신청", "추첨", "선발 결과", "공용 메모", "학기", "기초 정보"]) {
       await expect(menu(page, name)).toBeVisible();
     }
+    // 기관 이름이 보이면 헤더 영역도 그려진 것이다 (기관 이름 고치기 버튼 부재를 보기 전 신호)
+    await expect(page.getByRole("complementary", { name: "주 메뉴" }).getByText("배움 문화센터")).toBeVisible();
     // 메뉴: 직원 관리, 기기·백업, 기관 이름 고치기는 관리자만, 신규 접수는 조회 전용에게 없다
     await expectPresence(menu(page, "직원 관리"), role.adminMenus, "직원 관리 메뉴");
     await expectPresence(menu(page, "기기·백업"), role.adminMenus, "기기·백업 메뉴");
