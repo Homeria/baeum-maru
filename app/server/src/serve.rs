@@ -69,7 +69,7 @@ async fn bind(addr: SocketAddr) -> io::Result<TcpListener> {
 ///
 /// 30일 지난 공용 메모 지우기도 서버와 함께 돈다. 서버가 뜨는 때는 이 PC가 호스트로 켜진 때뿐이다.
 /// 포트를 열린 채로 받으므로, 부르는 쪽이 포트 0으로 열어 실제 포트를 알아낼 수 있다.
-pub(crate) async fn serve_on(
+pub async fn serve_on(
     host: Version,
     db: SqlitePool,
     backups: Backups,

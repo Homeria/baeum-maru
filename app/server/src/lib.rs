@@ -23,4 +23,6 @@ pub use features::handover::service::{hand_over as handover, run_mode, take_over
 pub use http::version::VERSION_HEADER;
 pub use infra::backup_file::name::BackupKind;
 pub use infra::{startup, version};
+#[cfg(feature = "dev-seed")]
+pub use serve::serve_on;
 pub use serve::{PORT, TLS_PORT, serve};
