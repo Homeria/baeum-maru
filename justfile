@@ -156,3 +156,7 @@ tools-setup:
 # 실제 서버와 시스템 Chrome으로 한 화면의 접근성 트리·넘침·겹침·스크린샷 경로를 보여 준다
 look screen="members" *args:
     node tools/look/look.mjs {{screen}} {{args}}
+
+# 실제 서버와 시스템 Chrome으로 화면 통합 테스트를 돌린다
+e2e *args:
+    npm --prefix tools run test -- {{args}}
