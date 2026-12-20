@@ -10,6 +10,7 @@
 | Node.js | 22 (`.node-version`) | [nodejs.org](https://nodejs.org/) 또는 버전 관리 도구 |
 | just | 1.38 이상 (레시피의 작업 폴더 지정) | `cargo install --locked just` |
 | cargo-deny | 최신 | `cargo install --locked cargo-deny` |
+| Google Chrome | 시스템 설치 | `just look`과 `just e2e`가 쓴다. 다른 경로에 있으면 `CHROME_PATH` 환경변수로 지정한다 |
 
 Linux에서는 Tauri가 쓰는 시스템 라이브러리도 필요하다. Ubuntu/Debian:
 
@@ -21,7 +22,7 @@ sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev
 
 ## 폴더
 
-앱 코드는 `app/` 아래에 있다(ADR 0023). `app/launcher`(창, 앱 명령), `app/server`(DB, HTTP 서버, 백업), `app/domain`(업무 규칙), `app/ui`(화면). Rust 작업 공간과 빌드 결과(`app/target/`)도 `app/`에 있다. 명령은 저장소 맨 위에서 `just`로 친다.
+앱 코드는 `app/` 아래에 있다(ADR 0023). `app/launcher`(창, 앱 명령), `app/server`(DB, HTTP 서버, 백업), `app/domain`(업무 규칙), `app/ui`(화면). Rust 작업 공간과 빌드 결과(`app/target/`)도 `app/`에 있다. `tools/`에는 실제 서버·시스템 Chrome으로 화면을 보는 도구(`look/`)와 화면 통합 테스트(`e2e/`)를 독립 `package.json`으로 두어 출시 빌드에 섞이지 않게 한다. 명령은 저장소 맨 위에서 `just`로 친다.
 
 ## 명령
 
@@ -34,6 +35,9 @@ just seed     # 화면 확인용 더미 데이터 넣기 (아래 참고)
 just seed-clear  # 더미 데이터 지우기
 just break-db    # 복원 화면 확인용: 더미 데이터의 DB 망가뜨리기 (아래 참고)
 just reset       # 처음 설치한 상태로: 더미 데이터와 앱 데이터 폴더를 모두 지움 (아래 참고)
+just tools-setup # 처음 한 번: 화면 확인 도구·통합 테스트 패키지 설치 (시스템 Chrome 사용)
+just look members # 실제 서버와 Chrome으로 한 화면의 접근성 트리·넘침·겹침·스크린샷 경로 보기 (--list, --viewport, --full)
+just e2e         # 실제 서버와 Chrome으로 화면 통합 테스트 실행 (tools/e2e/)
 ```
 
 `just`만 치면 전체 목록이 나온다. 웹사이트(`site/`) 명령(`just site-setup`, `site-dev`, `site-preview`, `site-check`)은 [site/README.md](../site/README.md)에 정리되어 있다.
@@ -56,6 +60,11 @@ just reset       # 처음 설치한 상태로: 더미 데이터와 앱 데이터
 - 폴더가 비어 있지 않으면 아무것도 넣지 않고 멈춘다. 다시 넣으려면 먼저 지운다.
 - 개발용 `dev-seed` 기능을 켜야 빌드되므로 출시 빌드에는 들어가지 않는다.
 - DB가 깨졌을 때의 복원 화면을 보려면 앱을 끄고 `just break-db`를 친 뒤 `just dev`로 켠다. 이 폴더의 DB만 망가뜨린다. 앱이 켜져 있거나 되돌릴 백업이 없으면 멈춘다. 백업은 `just dev`로 한 번 켜면 하루 백업이 생긴다.
+- 앱 창 없이 서버만 임시 폴더에 띄우려면 `cargo run -p baeum-server --features dev-seed --bin serve-dev -- <빈 폴더>`를 쓴다(화면을 실제 서버와 맞춰 보는 도구가 부른다).
+  - 폴더가 없거나 비어 있으면 더미 데이터를 넣고, 파일이 하나라도 있으면 아무것도 열지 않고 종료 코드 1로 끝난다.
+  - 포트는 운영체제가 고른 빈 포트이고 이 PC만 접속한다. 앱이 47800을 쓰는 중에도 겹치지 않는다.
+  - 준비되면 표준 출력에 `{"ready":true,"url":"http://127.0.0.1:포트","port":포트,"dataDir":"…"}` 한 줄을 쓴다. 로그는 표준 오류에 나오고 `RUST_LOG`로 단계를 고른다.
+  - 끝내려면 프로세스를 끈다. 폴더는 지우지 않는다.
 - 실행 모드 고르기 화면부터 다시 보려면 앱을 끄고 `just reset`을 친다. 더미 데이터 폴더와 이 PC의 앱 데이터 폴더(리눅스는 `~/.local/share/io.github.homeria.baeummaru`)를 지운다. 지우기 전에 한 번 묻고, 앱이 켜져 있으면 멈춘다. 두 번째 위치의 백업은 건드리지 않는다.
 
 넣는 것:
