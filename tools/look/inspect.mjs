@@ -65,6 +65,26 @@ export async function inspectLayout(page) {
       return val === "auto" || val === "scroll";
     }
 
+    function isClippedOverflow(style, axis) {
+      const val = axis === "x" ? style.overflowX : style.overflowY;
+      return val === "hidden" || val === "clip";
+    }
+
+    function hasScrollableAncestor(el, axis) {
+      let cur = el.parentElement;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        const s = getComputedStyle(cur);
+        if (isClippedOverflow(s, axis)) {
+          return false;
+        }
+        if (isScrollContainer(s, axis)) {
+          return true;
+        }
+        cur = cur.parentElement;
+      }
+      return false;
+    }
+
     function isEllipsisOrClamped(el, style) {
       if (style.textOverflow === "ellipsis") {
         return true;
@@ -145,7 +165,7 @@ export async function inspectLayout(page) {
     }
 
     const overflowSelector =
-      "h1, h2, h3, h4, p, span, a, button, label, th, td, li, [role='tab'], [role='button']";
+      "div, h1, h2, h3, h4, p, span, a, button, label, th, td, li, [role='tab'], [role='button']";
     const candidates = Array.from(
       scopeRoot.querySelectorAll(overflowSelector),
     );
@@ -171,15 +191,19 @@ export async function inspectLayout(page) {
       if (!hasDirectText && !isInteractive) {
         continue;
       }
-      if (
-        !isScrollContainer(style, "x") &&
-        el.scrollWidth > el.clientWidth + TOLERANCE
-      ) {
+      const skipOverflowX =
+        isScrollContainer(style, "x") ||
+        (!isClippedOverflow(style, "x") && hasScrollableAncestor(el, "x"));
+      const skipOverflowY =
+        isScrollContainer(style, "y") ||
+        (!isClippedOverflow(style, "y") && hasScrollableAncestor(el, "y"));
+
+      if (!skipOverflowX && el.scrollWidth > el.clientWidth + TOLERANCE) {
         overflow.push(
           `${describeElement(el)} 가로 넘침 (${el.scrollWidth} > ${el.clientWidth})`,
         );
       } else if (
-        !isScrollContainer(style, "y") &&
+        !skipOverflowY &&
         el.clientHeight > 0 &&
         el.scrollHeight > el.clientHeight + TOLERANCE
       ) {
